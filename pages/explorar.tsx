@@ -46,6 +46,7 @@ const STATIC_CATEGORIES: Category[] = [
     { id: 'traslado', slug: 'traslado', nombre: 'Traslado', icono: '' },
     { id: 'fotografia', slug: 'fotografia', nombre: 'Fotografía de Mascotas', icono: '' },
     { id: 'veterinario', slug: 'veterinario', nombre: 'Veterinario a Domicilio', icono: '' },
+    { id: 'servicios-funerarios', slug: 'servicios-funerarios', nombre: 'Servicios funerarios', icono: '' },
 ];
 
 // PR2 sprint PRODUCTO-1 (2026-07-31) — cross-links por síntoma entre
