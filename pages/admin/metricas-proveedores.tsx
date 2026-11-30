@@ -15,6 +15,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { supabase } from '../../lib/supabaseClient';
 import RoleGuard from '../../components/Shared/RoleGuard';
+import AdminLayout from '../../components/Admin/AdminLayout';
 import {
     ArrowLeft, Target, TrendingUp, TrendingDown, Minus, MapPin, Tag, Clock, Loader2, AlertTriangle,
 } from 'lucide-react';
@@ -100,21 +101,18 @@ function MetricasPanel() {
     const maxCom = Math.max(...data.por_comuna.map((c) => c.n), 1);
 
     return (
-        <div className="min-h-screen bg-slate-50 py-8">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-                {/* Header */}
-                <div className="mb-6 flex items-center justify-between">
-                    <div>
-                        <Link href="/admin" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700">
-                            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                            Volver al panel
-                        </Link>
-                        <h1 className="mt-2 text-2xl font-bold text-slate-900">Métricas de proveedores</h1>
-                        <p className="mt-1 text-sm text-slate-600">
-                            Avance hacia la meta de 100 proveedores activos para activar campañas pagadas.
-                        </p>
-                    </div>
-                </div>
+        <AdminLayout>
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) — Opción A del plan
+                (descartar header rojo-slate + migrar a AdminLayout). El
+                breadcrumb "Volver al panel" sale porque el sidebar ya expone
+                el link /admin + resaltado activo. El h1 se queda arriba del
+                main para uniformidad con /admin + /admin/eventos. */}
+            <div className="mb-6">
+                <h1 className="text-2xl font-bold text-slate-900">Métricas de proveedores</h1>
+                <p className="mt-1 text-sm text-slate-600">
+                    Avance hacia la meta de 100 proveedores activos para activar campañas pagadas.
+                </p>
+            </div>
 
                 {/* Card meta 100 */}
                 <div className="bg-white border border-slate-200 rounded-lg p-6 mb-6">
@@ -253,11 +251,10 @@ function MetricasPanel() {
                     <p className="text-xs text-slate-500 mt-4">Top 15. Solo cuenta proveedores con comuna declarada.</p>
                 </div>
 
-                <p className="text-xs text-slate-400">
-                    Datos en tiempo real. La página se recarga en cada visita; no cachea en el browser.
-                </p>
-            </div>
-        </div>
+            <p className="text-xs text-slate-400">
+                Datos en tiempo real. La página se recarga en cada visita; no cachea en el browser.
+            </p>
+        </AdminLayout>
     );
 }
 
