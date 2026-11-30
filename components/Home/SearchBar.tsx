@@ -15,6 +15,7 @@ const CATEGORIAS = [
     { slug: 'traslado', label: 'Traslado' },
     { slug: 'fotografia', label: 'Fotografía de Mascotas' },
     { slug: 'retratos', label: 'Retratos de Mascotas' },
+    { slug: 'servicios-funerarios', label: 'Servicios funerarios' },
 ];
 
 interface SearchBarProps {

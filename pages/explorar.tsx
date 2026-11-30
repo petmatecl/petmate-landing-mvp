@@ -46,6 +46,7 @@ const STATIC_CATEGORIES: Category[] = [
     { id: 'traslado', slug: 'traslado', nombre: 'Traslado', icono: '' },
     { id: 'fotografia', slug: 'fotografia', nombre: 'Fotografía de Mascotas', icono: '' },
     { id: 'veterinario', slug: 'veterinario', nombre: 'Veterinario a Domicilio', icono: '' },
+    { id: 'servicios-funerarios', slug: 'servicios-funerarios', nombre: 'Servicios funerarios', icono: '' },
 ];
 
 // PR2 sprint PRODUCTO-1 (2026-07-31) — cross-links por síntoma entre
@@ -605,7 +606,12 @@ export default function ExplorarPage() {
             </Head>
 
             {/* ── MOBILE: botón flotante Filtros ── */}
-            <div className="lg:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-40">
+            {/* Sprint cookie-banner-fix hotfix (2026-11-30) — bottom-6 estático
+                quedaba tapado cuando el CookieBanner (fixed bottom-0 z-50) era
+                visible en /explorar mobile. Cubro con --cookie-banner-h como el
+                resto de superficies sticky/fixed del repo (FeedbackWidget, CTA
+                ficha, modales). Fallback 0px cuando el banner no está visible. */}
+            <div className="lg:hidden fixed left-1/2 -translate-x-1/2 z-40 bottom-[calc(1.5rem+var(--cookie-banner-h,0px))]">
                 <button
                     onClick={() => setMobileFiltersOpen(true)}
                     className="flex items-center gap-2 bg-slate-900 text-white font-medium tracking-wide px-6 py-3 rounded-full shadow-lg text-sm"
