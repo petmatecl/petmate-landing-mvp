@@ -3,6 +3,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabaseClient';
 import RoleGuard from '../../components/Shared/RoleGuard';
+import AdminLayout from '../../components/Admin/AdminLayout';
 import { trackEvent } from '../../lib/gtag';
 import {
     ArrowLeft, Search, Star, MessageSquareWarning,
@@ -203,27 +204,20 @@ function GestionEvaluaciones() {
     };
 
     return (
-        <div className="min-h-screen bg-[#F8FAFC] font-sans pb-12">
+        <AdminLayout>
             <Head><title>Evaluaciones | Admin</title></Head>
 
-            <header className="bg-slate-900 text-white p-6 sticky top-0 z-30">
-                <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4 justify-between items-center">
-                    <div className="flex items-center gap-4">
-                        <Link href="/admin" className="text-slate-500 hover:text-white transition-colors bg-slate-800 p-2 rounded-lg">
-                            <ArrowLeft size={20} />
-                        </Link>
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                                <MessageSquareWarning className="text-amber-400" />
-                                Evaluaciones
-                            </h1>
-                            <p className="text-sm text-slate-500">Revisión de feedback de usuarios a proveedores</p>
-                        </div>
-                    </div>
-                </div>
-            </header>
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) — Opción A del plan.
+                Header rojo-slate removido; sidebar AdminLayout expone back link. */}
+            <div className="mb-6 flex items-center gap-3">
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                    <MessageSquareWarning className="text-amber-500" aria-hidden="true" />
+                    Evaluaciones
+                </h1>
+            </div>
+            <p className="text-sm text-slate-600 mb-6">Revisión de feedback de usuarios a proveedores</p>
 
-            <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-top-8">
+            <div className="max-w-5xl mx-auto">
 
                 {/* Estadísticas Rápidas */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 mt-6">
@@ -465,7 +459,7 @@ function GestionEvaluaciones() {
             {/* Sprint toast-fix (2026-09-04) — Toaster local removido.
                 Sonner es global: los toast() se enrutan al canonico
                 de pages/_app.tsx:80. NO REAGREGAR (crea duplicado). */}
-        </div>
+        </AdminLayout>
     );
 }
 
