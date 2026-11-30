@@ -3,7 +3,6 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabaseClient';
 import RoleGuard from '../../components/Shared/RoleGuard';
-import AdminLayout from '../../components/Admin/AdminLayout';
 import { useModalDialog } from '../../lib/useModalDialog';
 import {
     ArrowLeft, Search, CheckCircle2, XCircle, Clock, AlertTriangle,
@@ -278,20 +277,27 @@ function GestionProveedores() {
     };
 
     return (
-        <AdminLayout>
+        <div className="min-h-screen bg-slate-50 font-sans">
             <Head><title>Gestión de Proveedores | Admin</title></Head>
 
-            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) — Opción A del plan.
-                Header rojo-slate removido; sidebar AdminLayout expone back link. */}
-            <div className="mb-6 flex items-center gap-3">
-                <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                    <ShieldCheck className="text-accent-600" aria-hidden="true" />
-                    Gestión de Proveedores
-                </h1>
-            </div>
-            <p className="text-sm text-slate-600 mb-6">Panel administrativo de perfiles</p>
+            <header className="bg-slate-900 text-white p-6 sticky top-0 z-30">
+                <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4 justify-between items-center">
+                    <div className="flex items-center gap-4">
+                        <Link href="/admin" className="text-slate-500 hover:text-white transition-colors bg-slate-800 p-2 rounded-lg">
+                            <ArrowLeft size={20} />
+                        </Link>
+                        <div>
+                            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+                                <ShieldCheck className="text-accent-600" />
+                                Gestión de Proveedores
+                            </h1>
+                            <p className="text-sm text-slate-500">Panel administrativo de perfiles</p>
+                        </div>
+                    </div>
+                </div>
+            </header>
 
-            <div className="max-w-7xl mx-auto">
+            <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
                 {/* Controles y Filtros */}
                 <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-6">
                     <div className="flex flex-col lg:flex-row gap-4 justify-between">
@@ -683,7 +689,7 @@ function GestionProveedores() {
             {/* Sprint toast-fix (2026-09-04) — Toaster local removido.
                 Sonner es global: los toast() se enrutan al canonico
                 de pages/_app.tsx:80. NO REAGREGAR (crea duplicado). */}
-        </AdminLayout>
+        </div>
     );
 }
 
