@@ -3,6 +3,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabaseClient';
 import RoleGuard from '../../components/Shared/RoleGuard';
+import AdminLayout from '../../components/Admin/AdminLayout';
 import {
     ArrowLeft, Search, Briefcase, Eye, EyeOff, CheckCircle2,
     XCircle, Clock, BarChart3, TrendingUp, AlertTriangle, ShieldCheck, Tag
@@ -192,27 +193,20 @@ function GestionServicios() {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 font-sans pb-12">
+        <AdminLayout>
             <Head><title>Catálogo de Servicios | Admin</title></Head>
 
-            <header className="bg-slate-900 text-white p-6 sticky top-0 z-30">
-                <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4 justify-between items-center">
-                    <div className="flex items-center gap-4">
-                        <Link href="/admin" className="text-slate-500 hover:text-white transition-colors bg-slate-800 p-2 rounded-lg">
-                            <ArrowLeft size={20} />
-                        </Link>
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-                                <Briefcase className="text-indigo-400" />
-                                Gestión de Servicios
-                            </h1>
-                            <p className="text-sm text-slate-500">Moderación de catálogo publicado</p>
-                        </div>
-                    </div>
-                </div>
-            </header>
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) — Opción A del plan.
+                Header rojo-slate removido; sidebar AdminLayout expone back link. */}
+            <div className="mb-6 flex items-center gap-3">
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                    <Briefcase className="text-indigo-500" aria-hidden="true" />
+                    Gestión de Servicios
+                </h1>
+            </div>
+            <p className="text-sm text-slate-600 mb-6">Moderación de catálogo publicado</p>
 
-            <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+            <div className="max-w-7xl mx-auto">
 
                 {/* Grid Superior de Estadisticas Rápidas */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
@@ -496,7 +490,7 @@ function GestionServicios() {
             {/* Sprint toast-fix (2026-09-04) — Toaster local removido.
                 Sonner es global: los toast() se enrutan al canonico
                 de pages/_app.tsx:80. NO REAGREGAR (crea duplicado). */}
-        </div>
+        </AdminLayout>
     );
 }
 

@@ -477,6 +477,28 @@ export const CAMPOS_POR_CATEGORIA: Record<string, CampoDinamico[]> = {
         ] },
         { key: 'notas', label: 'Detalles adicionales (opcional)', tipo: 'textarea', placeholder: 'Ej: Estilo artístico, materiales, tipos de encargo especiales...' },
     ],
+    // Sprint SERVICIOS-FUNERARIOS (2026-11-30) — plan docs/sprints/servicios-funerarios-plan-20261127.md.
+    // Recomendación conservadora §1: 3 modalidades (multiselect) + 2 booleanos
+    // (retiro, eutanasia a domicilio) + campos operativos (cobertura, experiencia,
+    // urgencias, notas). Copy sobrio, tuteo, cero lenguaje comercial.
+    'servicios-funerarios': [
+        { key: 'modalidades', label: 'Modalidades que ofreces', tipo: 'multiselect', opciones: [
+            { value: 'cremacion_individual', label: 'Cremación individual' },
+            { value: 'cremacion_colectiva',  label: 'Cremación colectiva' },
+            { value: 'velorio',              label: 'Velorio / acompañamiento' },
+            { value: 'entierro',             label: 'Entierro' },
+        ], requerido: true },
+        { key: 'incluye_retiro', label: 'Incluye retiro del cuerpo a domicilio', tipo: 'boolean' },
+        { key: 'incluye_eutanasia_domicilio', label: 'Incluye eutanasia a domicilio (con veterinario titulado)', tipo: 'boolean' },
+        { key: 'radio_cobertura_km', label: 'Radio de cobertura (km)', tipo: 'number', placeholder: 'Ej: 30' },
+        { key: 'anios_experiencia', label: 'Años de experiencia', tipo: 'number', placeholder: 'Ej: 8' },
+        { key: 'horario_urgencias', label: 'Atención de urgencias', tipo: 'select', opciones: [
+            { value: '24_7',              label: '24 horas, todos los días' },
+            { value: 'horario_extendido', label: 'Horario extendido (hasta 22:00)' },
+            { value: 'horario_habil',     label: 'Solo horario hábil' },
+        ] },
+        { key: 'notas', label: 'Detalles adicionales (opcional)', tipo: 'textarea', placeholder: 'Ej: Zonas que cubres, tipos de urna disponibles, procesos de duelo que acompañas...' },
+    ],
 };
 
 /**
@@ -559,6 +581,7 @@ export const TOP_CAMPOS_POR_CATEGORIA: Record<string, string[] | Record<string, 
     traslado:      ['tipo_vehiculo', 'capacidad_mascotas', 'radio_cobertura_km'],
     fotografia:    ['anios_experiencia', 'duracion_sesion', 'fotos_entregadas'],
     retratos:      ['anios_experiencia', 'plazo_entrega', 'formatos'],
+    'servicios-funerarios': ['modalidades', 'radio_cobertura_km', 'anios_experiencia', 'horario_urgencias'],
 };
 
 /** Discriminated union para el resultado del helper. */
