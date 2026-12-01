@@ -686,18 +686,20 @@ export default function ExplorarPage() {
                     {/* ÁREA DE RESULTADOS */}
                     <div className="flex-1 min-w-0">
 
-                        {/* Sprint SLIDER-CATEGORIAS (2026-12-01) — fila
-                            horizontal de categorías sobre las tarjetas.
-                            Mobile: swipe. Desktop: flechas. Mantiene al
-                            sidebar como filtros complementarios (duplica
-                            el selector de categoría intencionalmente en
-                            esta primera iteración; propuesta de sacar el
-                            del sidebar queda en el body del PR). */}
-                        <div className="mb-6 -mx-4 sm:-mx-6 lg:mx-0 lg:-mt-4">
+                        {/* Sprint SLIDER-CATEGORIAS (2026-12-01) — slider
+                            SOLO en mobile (lg:hidden). En desktop el sidebar
+                            de la izquierda ya muestra el selector de categoría
+                            y se duplicaba. Mobile: sincroniza con el drawer
+                            de filtros via `filters.categoria` como single
+                            source of truth — ambos leen y escriben el mismo
+                            state, así que cualquier cambio desde el drawer
+                            se refleja aquí y viceversa (revisión PO 2026-12-01). */}
+                        <div className="lg:hidden mb-6 -mx-4 sm:-mx-6">
                             <CategorySlider
                                 categories={categories}
                                 activeSlug={filters.categoria}
                                 onSelect={(slug) => updateQueryParams({ categoria: slug })}
+                                variant="filtro"
                             />
                         </div>
 

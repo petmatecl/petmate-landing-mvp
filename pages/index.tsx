@@ -488,8 +488,15 @@ interface HomePageProps {
 export default function HomePage({ featuredServices, stats, totalVisitasMes, sliderCategorias }: HomePageProps) {
   const router = useRouter();
 
-  // Sprint SLIDER-CATEGORIAS (2026-12-01) — lista estática eliminada,
-  // el slider ahora lee `sliderCategorias` (gSSP, categorias_servicio).
+  // Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01) — filtrado in-place.
+  // Al seleccionar una categoría, las franjas del home filtran sin navegar;
+  // "Todas" (null) muestra todas. "Ver todos" lleva a /explorar?categoria=<slug>.
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  // Nombre humano de la categoría seleccionada — para el header "Servicios de X"
+  // y el estado vacío ("Aún no tenemos X en Pawnecta").
+  const selectedCategoryName = selectedCategory
+    ? (sliderCategorias.find(c => c.slug === selectedCategory)?.nombre ?? selectedCategory)
+    : null;
 
   return (
     <div className="min-h-screen bg-white">
@@ -615,12 +622,39 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
       </section>
 
       {/* ═══════════════════════════════════════════
-          SECCIÓN 1.5 — WIDGET EVENTOS COMUNIDAD
-          Sprint EVENTOS MVP (2026-11-24): entre Hero y Explorar
-          por categoría (Q6). Fallback 0 eventos = widget OCULTO
-          (zero DOM reservado). Fetch client-side con anon key.
+          SECCIÓN 1.5 — SLIDER DE CATEGORÍAS (vitrina)
+          Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01): posición
+          debajo del hero + arriba de las tarjetas (franjas). Filtrado
+          in-place sin navegar. "Todas" (null) muestra todas las franjas.
+          Enlace "Ver todos" lleva a /explorar?categoria=<slug>.
+          Formato vitrina: icono grande arriba + nombre abajo, más aire.
       ═══════════════════════════════════════════ */}
-      <EventosWidget />
+      {sliderCategorias.length > 0 && (
+        <section aria-labelledby="home-slider-vitrina" className="bg-white py-8 border-b border-slate-100">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4 flex items-end justify-between gap-3">
+            <h2 id="home-slider-vitrina" className="text-lg md:text-xl font-semibold text-slate-900">
+              {selectedCategoryName ? `Servicios de ${selectedCategoryName}` : 'Explora por categoría'}
+            </h2>
+            {selectedCategory && (
+              <Link
+                href={`/explorar?categoria=${selectedCategory}`}
+                className="text-sm font-medium text-accent-700 hover:text-accent-800 shrink-0"
+              >
+                Ver todos →
+              </Link>
+            )}
+          </div>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <CategorySlider
+              categories={sliderCategorias}
+              activeSlug={selectedCategory}
+              onSelect={(slug) => setSelectedCategory(slug)}
+              variant="vitrina"
+              ariaLabel="Explorar servicios por categoría"
+            />
+          </div>
+        </section>
+      )}
 
       {/* ═══════════════════════════════════════════
           SECCIÓN 2 — FRANJAS POR CATEGORÍA (pares)
@@ -629,6 +663,10 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           primero porque son el acceso directo al catálogo; el
           bloque de confianza pasa a servir de refuerzo DESPUÉS
           de ver los servicios reales.
+
+          Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01): las
+          franjas se filtran según `selectedCategory` del slider.
+          Si categoría sin servicios → estado vacío con CTA proveedor.
       ═══════════════════════════════════════════ */}
       {(() => {
         if (!featuredServices || featuredServices.length === 0) return <PrelaunchDemandCapture />;
@@ -652,9 +690,51 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
             { titulo: 'Traslado y Fotografía', IconA: Car, IconB: Camera, slugA: 'traslado', slugB: 'fotografia', labelA: 'Traslado', labelB: 'Fotografía' },
           ];
 
+        // Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01) — filtrar
+        // pares según selectedCategory. null ("Todas"): todas las franjas.
+        // Otro slug: solo franjas que contienen ese slug como slugA o slugB.
+        const pairsVisibles = selectedCategory
+          ? pairs.filter(p => p.slugA === selectedCategory || p.slugB === selectedCategory)
+          : pairs;
+
+        // Estado vacío: la categoría seleccionada no está en ningún par
+        // (ej. etologia, servicios-funerarios, fotografia, retratos) o
+        // sí está pero sin servicios reales. Muestra invitación a proveedor.
+        const hayServiciosVisibles = pairsVisibles.some(p => {
+          const sA = get(p.slugA);
+          const sB = get(p.slugB);
+          const matchA = !selectedCategory || p.slugA === selectedCategory;
+          const matchB = !selectedCategory || p.slugB === selectedCategory;
+          return (matchA && sA.length > 0) || (matchB && sB.length > 0);
+        });
+
+        if (selectedCategory && !hayServiciosVisibles) {
+          return (
+            <section className="bg-white py-16 px-4 sm:px-6 lg:px-8">
+              <div className="max-w-2xl mx-auto text-center">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-accent-50 text-accent-600 mb-4">
+                  <PlusCircle size={32} strokeWidth={1.5} />
+                </div>
+                <h3 className="text-xl font-semibold text-slate-900 mb-2">
+                  Aún no tenemos {selectedCategoryName} en Pawnecta
+                </h3>
+                <p className="text-sm text-slate-500 leading-relaxed mb-6">
+                  ¿Ofreces este servicio? Publica tu perfil y aparece primero cuando los tutores busquen.
+                </p>
+                <Link
+                  href="/register?rol=proveedor"
+                  className="inline-flex items-center justify-center h-12 rounded-xl bg-accent-600 px-6 text-sm font-semibold text-white hover:bg-accent-700 transition-colors"
+                >
+                  Publicar mi servicio
+                </Link>
+              </div>
+            </section>
+          );
+        }
+
         return (
           <div className="bg-white">
-            {pairs.map((p) => {
+            {pairsVisibles.map((p) => {
               const sA = get(p.slugA);
               const sB = get(p.slugB);
               if (sA.length + sB.length === 0) return null;
@@ -679,6 +759,15 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           </div>
         );
       })()}
+
+      {/* ═══════════════════════════════════════════
+          SECCIÓN 2.25 — WIDGET EVENTOS COMUNIDAD
+          Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01): widget movido
+          desde justo-debajo-del-hero (donde separaba el slider nuevo de
+          las tarjetas) a después de las franjas. La comunidad eventos
+          complementa pero no interrumpe el flow slider→tarjetas.
+      ═══════════════════════════════════════════ */}
+      <EventosWidget />
 
 
       {/* ═══════════════════════════════════════════
@@ -720,29 +809,6 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════
-          SECCIÓN 3 — SLIDER DE CATEGORÍAS (acceso directo)
-          Sprint SLIDER-CATEGORIAS (2026-12-01) — reemplaza el grid
-          flex-wrap previo. Fila horizontal (icon + nombre) con
-          mobile-swipe + desktop-arrows. Fuente: `categorias_servicio`
-          activas (no lista fija) → nuevas categorías (ej. Tiendas
-          próximo sprint) aparecen automáticamente.
-      ═══════════════════════════════════════════ */}
-      <section aria-labelledby="home-slider-categorias" className="bg-white border-y border-slate-100 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4">
-          <h2 id="home-slider-categorias" className="text-xs font-medium text-slate-500 uppercase tracking-widest">
-            Explorar por categoría
-          </h2>
-        </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <CategorySlider
-            categories={sliderCategorias}
-            activeSlug={null}
-            onSelect={(slug) => router.push(slug ? `/explorar?categoria=${slug}` : '/explorar')}
-          />
         </div>
       </section>
 
