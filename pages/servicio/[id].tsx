@@ -57,10 +57,11 @@ export const getStaticPaths: GetStaticPaths = async () => {
     try {
         // Fetch servicios activos cuyo proveedor esté aprobado (cruce vía
         // proveedores_publicos — la view ya filtra por estado='aprobado').
-        const { data: aprobados } = await supabase
+        const { data: aprobados, error: aprobadosErr } = await supabase
             .from('proveedores_publicos')
             .select('id');
-        if (!aprobados || aprobados.length === 0) {
+        if (aprobadosErr || !aprobados || aprobados.length === 0) {
+            if (aprobadosErr) console.error('[getStaticPaths servicio] aprobados error:', aprobadosErr);
             return { paths: [], fallback: 'blocking' };
         }
         const aprobadosIds = aprobados.map(p => p.id);
@@ -69,7 +70,10 @@ export const getStaticPaths: GetStaticPaths = async () => {
             .select('id')
             .eq('activo', true)
             .in('proveedor_id', aprobadosIds);
-        if (error || !servicios) return { paths: [], fallback: 'blocking' };
+        if (error || !servicios) {
+            if (error) console.error('[getStaticPaths servicio] servicios error:', error);
+            return { paths: [], fallback: 'blocking' };
+        }
         return {
             paths: servicios.map(s => ({ params: { id: s.id } })),
             fallback: 'blocking',
