@@ -83,6 +83,24 @@ export default function RegisterWizard() {
   const [descripcion, setDescripcion] = useState('');
   const [aceptaPolitica, setAceptaPolitica] = useState(false);
 
+  // Sprint TIENDAS opción A PR C (2026-12-01) — captura mínima de tienda
+  // en el wizard. Campos avanzados (horario editor, mapa lat/lng,
+  // categorías multi-select) se completan post-signup desde el dashboard
+  // del proveedor para no cargar el wizard en el primer contacto.
+  const [tipoPerfil, setTipoPerfil] = useState<'servicios' | 'tienda' | 'ambos'>('servicios');
+  const [tiendaTipo, setTiendaTipo] = useState<'fisica' | 'virtual' | 'ambas'>('fisica');
+  const [tiendaDireccion, setTiendaDireccion] = useState('');
+  const [tiendaSitioWeb, setTiendaSitioWeb] = useState('');
+  const [tiendaZonaDespacho, setTiendaZonaDespacho] = useState<string[]>([]);
+  // REQUISITO del PO 2026-12-01: checkbox explícito de consentimiento para
+  // publicación de dirección y ubicación. Sin este check, el signup de
+  // tienda NO se envía. Ver docs/planes/tiendas-directorio-opcion-a-20261201-plan.md § 10.
+  const [aceptaPublicacionTienda, setAceptaPublicacionTienda] = useState(false);
+
+  const esTiendaWizard = tipoPerfil === 'tienda' || tipoPerfil === 'ambos';
+  const tiendaMuestraDireccion = esTiendaWizard && (tiendaTipo === 'fisica' || tiendaTipo === 'ambas');
+  const tiendaMuestraOnline = esTiendaWizard && (tiendaTipo === 'virtual' || tiendaTipo === 'ambas');
+
   // Sprint 4 Fase 1 / Commit 3: los datos dinamicos por categoria se
   // capturan al crear el primer servicio (campos en servicios_publicados.detalles),
   // no en el wizard de registro. Antes esto poblaba proveedores.datos_especificos
@@ -255,9 +273,30 @@ export default function RegisterWizard() {
     setError("");
 
     if (rol === 'proveedor') {
-      if (!categoria) {
+      // tipo_perfil='servicios' (default) requiere categoría; tiendas puras
+      // no (la taxonomía es distinta — categorias_tienda).
+      if (tipoPerfil === 'servicios' && !categoria) {
         showError('Por favor selecciona tu categoría principal de servicio.');
         return;
+      }
+      // Validación tienda: aviso de publicación es REQUISITO (PO 2026-12-01).
+      if (esTiendaWizard) {
+        if (!aceptaPublicacionTienda) {
+          showError('Debes aceptar que la dirección y ubicación de tu tienda serán públicas.');
+          return;
+        }
+        if (tiendaMuestraDireccion && !tiendaDireccion.trim()) {
+          showError('La dirección de la tienda es obligatoria para locales físicos o mixtos.');
+          return;
+        }
+        if (tiendaMuestraOnline && !tiendaSitioWeb.trim()) {
+          showError('El sitio web (o enlace de contacto) es obligatorio para tiendas online o mixtas.');
+          return;
+        }
+        if (tiendaMuestraOnline && tiendaZonaDespacho.length === 0) {
+          showError('Indica al menos una comuna de despacho para tiendas online o mixtas.');
+          return;
+        }
       }
     }
 
@@ -317,6 +356,16 @@ export default function RegisterWizard() {
             // Commit 3: deprecado). Los detalles del rubro se llenan al crear
             // el primer servicio.
             descripcion: descripcion.trim() || undefined,
+            // Sprint TIENDAS opción A PR C (2026-12-01) — campos tienda.
+            // Solo enviados si tipo_perfil !== 'servicios' (el default). El
+            // backend valida + aterriza en INSERT inicial a proveedores.
+            tipo_perfil: tipoPerfil,
+            ...(esTiendaWizard ? {
+              tienda_tipo: tiendaTipo,
+              tienda_direccion: tiendaMuestraDireccion && tiendaDireccion.trim() ? tiendaDireccion.trim() : undefined,
+              tienda_sitio_web: tiendaMuestraOnline && tiendaSitioWeb.trim() ? tiendaSitioWeb.trim() : undefined,
+              tienda_zona_despacho: tiendaMuestraOnline && tiendaZonaDespacho.length > 0 ? tiendaZonaDespacho : undefined,
+            } : {}),
           } : {}),
         }),
       });
@@ -490,6 +539,35 @@ export default function RegisterWizard() {
                   </div>
                 )}
 
+                {/* Sprint TIENDAS opción A PR C (2026-12-01) — selector tipo_perfil */}
+                {rol === 'proveedor' && (
+                  <div className="mb-6">
+                    <label id="register-tipo-perfil-label" className="block text-sm font-semibold text-slate-700 mb-2">
+                      ¿Qué quieres publicar?
+                    </label>
+                    <div role="radiogroup" aria-labelledby="register-tipo-perfil-label" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <button type="button" role="radio" aria-checked={tipoPerfil === 'servicios'}
+                        onClick={() => setTipoPerfil('servicios')}
+                        className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPerfil === 'servicios' ? 'border-accent-600 bg-accent-50' : 'border-slate-200 hover:border-slate-300'}`}>
+                        <p className="font-semibold text-slate-900 text-sm">Servicios</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Ofreces cuidado, paseos, veterinaria, etc.</p>
+                      </button>
+                      <button type="button" role="radio" aria-checked={tipoPerfil === 'tienda'}
+                        onClick={() => setTipoPerfil('tienda')}
+                        className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPerfil === 'tienda' ? 'border-accent-600 bg-accent-50' : 'border-slate-200 hover:border-slate-300'}`}>
+                        <p className="font-semibold text-slate-900 text-sm">Tienda</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Vendes productos (física u online)</p>
+                      </button>
+                      <button type="button" role="radio" aria-checked={tipoPerfil === 'ambos'}
+                        onClick={() => setTipoPerfil('ambos')}
+                        className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPerfil === 'ambos' ? 'border-accent-600 bg-accent-50' : 'border-slate-200 hover:border-slate-300'}`}>
+                        <p className="font-semibold text-slate-900 text-sm">Ambos</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Tienda que también ofrece servicios</p>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {rol === 'proveedor' && tipoEntidad === 'empresa' && (
                   <div className="space-y-4 p-4 bg-slate-50 rounded-xl border border-slate-200 mb-6">
                     <div>
@@ -652,8 +730,10 @@ export default function RegisterWizard() {
                   </div>
                 </div>
 
-                {/* Categoría — solo proveedores */}
-                {rol === 'proveedor' && (
+                {/* Categoría — solo proveedores que ofrezcan servicios
+                    (tipo_perfil servicios o ambos). Tiendas puras no tienen
+                    categoría de servicio — su taxonomía es categorias_tienda. */}
+                {rol === 'proveedor' && tipoPerfil !== 'tienda' && (
                   <div>
                     <label htmlFor="register-categoria" className="block text-sm font-medium text-slate-700 mb-1">Categoría principal de servicio *</label>
                     <select
@@ -734,6 +814,93 @@ export default function RegisterWizard() {
                     El proveedor define su rubro aqui en el wizard, pero los
                     detalles concretos (capacidad, certificaciones, etc.) viven
                     en servicios_publicados.detalles. */}
+
+                {/* Sprint TIENDAS opción A PR C (2026-12-01) — campos tienda */}
+                {esTiendaWizard && (
+                  <div className="space-y-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                    <h3 className="text-sm font-semibold text-slate-900">Datos de tu tienda</h3>
+
+                    <div>
+                      <label id="register-tienda-tipo-label" className="block text-sm font-medium text-slate-700 mb-2">
+                        Modalidad de la tienda
+                      </label>
+                      <div role="radiogroup" aria-labelledby="register-tienda-tipo-label" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {(['fisica', 'virtual', 'ambas'] as const).map(t => (
+                          <button key={t} type="button" role="radio" aria-checked={tiendaTipo === t}
+                            onClick={() => setTiendaTipo(t)}
+                            className={`p-3 rounded-lg border text-sm text-left transition-colors ${tiendaTipo === t ? 'border-accent-600 bg-accent-50 text-accent-800 font-semibold' : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'}`}>
+                            {t === 'fisica' ? 'Local físico' : t === 'virtual' ? 'Solo online' : 'Ambas'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {tiendaMuestraDireccion && (
+                      <div>
+                        <label htmlFor="register-tienda-direccion" className="block text-sm font-medium text-slate-700 mb-1">Dirección del local *</label>
+                        <input
+                          id="register-tienda-direccion"
+                          type="text"
+                          value={tiendaDireccion}
+                          onChange={e => setTiendaDireccion(e.target.value)}
+                          placeholder="Ej: Av. Providencia 1234, Providencia"
+                          className={inputClass}
+                        />
+                      </div>
+                    )}
+
+                    {tiendaMuestraOnline && (
+                      <>
+                        <div>
+                          <label htmlFor="register-tienda-sitio" className="block text-sm font-medium text-slate-700 mb-1">Sitio web o link de contacto *</label>
+                          <input
+                            id="register-tienda-sitio"
+                            type="text"
+                            value={tiendaSitioWeb}
+                            onChange={e => setTiendaSitioWeb(e.target.value)}
+                            placeholder="https://tutienda.cl  ·  https://instagram.com/tutienda"
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="register-tienda-zona" className="block text-sm font-medium text-slate-700 mb-1">
+                            Comunas donde haces despacho * <span className="font-normal text-slate-500">(separadas por coma)</span>
+                          </label>
+                          <input
+                            id="register-tienda-zona"
+                            type="text"
+                            value={tiendaZonaDespacho.join(', ')}
+                            onChange={e => setTiendaZonaDespacho(
+                              e.target.value.split(',').map(s => s.trim()).filter(Boolean)
+                            )}
+                            placeholder="Providencia, Las Condes, Ñuñoa"
+                            className={inputClass}
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {/* REQUISITO PO 2026-12-01: aviso explícito de publicación
+                        de dirección y ubicación. Sin este check el submit falla. */}
+                    <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
+                      <p className="text-xs text-amber-900 leading-relaxed mb-2">
+                        <strong>Importante:</strong> al publicar tu tienda, su <strong>dirección exacta</strong> y <strong>ubicación en el mapa</strong> aparecerán en Pawnecta. Esto es diferente a un proveedor de servicios, donde la ubicación se muestra aproximada.
+                      </p>
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={aceptaPublicacionTienda}
+                          onChange={e => setAceptaPublicacionTienda(e.target.checked)}
+                          className="mt-0.5 rounded border-amber-400 accent-[#D97706] cursor-pointer"
+                        />
+                        <span className="text-xs text-amber-900">
+                          Acepto que la dirección y ubicación de mi tienda sean públicas en Pawnecta.
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label htmlFor="register-descripcion" className="block text-sm font-medium text-slate-700 mb-1">Cuéntanos sobre tu experiencia (opcional)</label>
