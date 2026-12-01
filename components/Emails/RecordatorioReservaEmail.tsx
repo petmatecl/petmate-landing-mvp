@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Html, Head, Preview, Body, Container, Section, Text, Button, Hr, Img } from '@react-email/components';
+import UnsubscribeFooter from './_shared/UnsubscribeFooter';
 
 // TREN RECORDATORIOS DE CITA — R4.2: dirección de arte con fecha protagonista.
 //
@@ -57,6 +58,7 @@ interface RecordatorioReservaEmailProps {
     // Solo tutor.
     copyCancelacion?: string | null;
     panelUrl: string;
+    unsubscribeUrl?: string | null;
 }
 
 export const RecordatorioReservaEmail = ({
@@ -73,6 +75,7 @@ export const RecordatorioReservaEmail = ({
     donde,
     copyCancelacion,
     panelUrl,
+    unsubscribeUrl,
 }: RecordatorioReservaEmailProps) => {
     const esTutor = destinatario === 'tutor';
     const esRango = familia === 'F2';
@@ -146,6 +149,10 @@ export const RecordatorioReservaEmail = ({
                             Pawnecta · El lugar seguro para el cuidado de mascotas.<br />
                             Si tienes dudas, contáctanos a soporte@pawnecta.com
                         </Text>
+                        <UnsubscribeFooter
+                            unsubscribeUrl={unsubscribeUrl}
+                            categoryLabel="de recordatorios"
+                        />
                     </Section>
                 </Container>
             </Body>

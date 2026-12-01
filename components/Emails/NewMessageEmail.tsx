@@ -11,18 +11,20 @@ import {
     Img,
     Hr,
 } from '@react-email/components';
+import UnsubscribeFooter from './_shared/UnsubscribeFooter';
 
 interface NewMessageEmailProps {
     recipientName: string;
     senderName: string;
     messagePreview: string;
     chatUrl: string;
+    unsubscribeUrl?: string | null;
 }
 
 // Deuda emails 2026-08-18: React.FC → signature explícita (ver comentario
 // en AprobacionProveedorEmail.tsx).
 export function NewMessageEmail(props: Readonly<NewMessageEmailProps>): React.ReactElement {
-    const { recipientName, senderName, messagePreview, chatUrl } = props;
+    const { recipientName, senderName, messagePreview, chatUrl, unsubscribeUrl } = props;
     const baseUrl = 'https://www.pawnecta.com';
 
     return (
@@ -73,6 +75,10 @@ export function NewMessageEmail(props: Readonly<NewMessageEmailProps>): React.Re
                     <Text style={{ fontSize: '12px', color: '#9ca3af', textAlign: 'center' }}>
                         Este es un mensaje enviado automáticamente, por favor no respondas a este correo.
                     </Text>
+                    <UnsubscribeFooter
+                        unsubscribeUrl={unsubscribeUrl}
+                        categoryLabel="de mensajes"
+                    />
                 </Container>
             </Body>
         </Html>

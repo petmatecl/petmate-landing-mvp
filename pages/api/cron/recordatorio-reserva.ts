@@ -61,6 +61,8 @@ import {
 import { resolverDonde } from '../../../lib/emails/resolvers';
 import { RecordatorioReservaEmail } from '../../../components/Emails/RecordatorioReservaEmail';
 import { hasOptedOut } from '../../../lib/emailOptOuts';
+import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
+import { buildUnsubscribeHeaders } from '../../../lib/emails/unsubscribeHeaders';
 
 const BATCH_LIMIT = 30;
 const SUB_BATCH = 5;
@@ -593,10 +595,16 @@ async function enviarRecordatorio(
         ? `Se coordina por chat con ${nombreOtro}`
         : e.donde;
 
+    // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 — link opt-out firmado
+    // + header List-Unsubscribe RFC 2369. authId del destinatario.
+    const unsubscribeUrl = buildUnsubscribeUrl(destinatarioAuthId, 'recordatorios');
+    const unsubscribeHeaders = buildUnsubscribeHeaders(unsubscribeUrl);
+
     await resend.emails.send({
         from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
         to,
         subject: emailSubject,
+        ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
         react: RecordatorioReservaEmail({
             destinatario,
             familia: e.familia,
@@ -611,6 +619,7 @@ async function enviarRecordatorio(
             donde,
             copyCancelacion,
             panelUrl,
+            unsubscribeUrl,
         }) as React.ReactElement,
     });
 
