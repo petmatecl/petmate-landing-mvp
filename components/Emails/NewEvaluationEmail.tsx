@@ -1,11 +1,13 @@
 import * as React from 'react';
 import { Html, Head, Preview, Body, Container, Section, Text, Button, Hr, Img } from '@react-email/components';
+import UnsubscribeFooter from './_shared/UnsubscribeFooter';
 
 interface NewEvaluationEmailProps {
     nombre: string;
     servicioTitulo: string;
     rating: number;
     comentario: string;
+    unsubscribeUrl?: string | null;
 }
 
 export const NewEvaluationEmail = ({
@@ -13,6 +15,7 @@ export const NewEvaluationEmail = ({
     servicioTitulo,
     rating,
     comentario,
+    unsubscribeUrl,
 }: NewEvaluationEmailProps) => {
     return (
         <Html>
@@ -55,6 +58,10 @@ export const NewEvaluationEmail = ({
                             Pawnecta SpA • El lugar seguro para el cuidado de mascotas.<br />
                             Si tienes dudas, contáctanos a soporte@pawnecta.com
                         </Text>
+                        <UnsubscribeFooter
+                            unsubscribeUrl={unsubscribeUrl}
+                            categoryLabel="de reseñas"
+                        />
                     </Section>
                 </Container>
             </Body>

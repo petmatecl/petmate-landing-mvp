@@ -8,6 +8,8 @@ import { newMessageSchema } from '../../../lib/validations';
 import { verifySession } from '../../../lib/apiAuth';
 import { logSupabaseError } from '../../../lib/logSupabaseError';
 import { hasOptedOut } from '../../../lib/emailOptOuts';
+import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
+import { buildUnsubscribeHeaders } from '../../../lib/emails/unsubscribeHeaders';
 
 /**
  * Notifica por email al recipient de un nuevo mensaje de chat. Disparado
@@ -185,10 +187,23 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             process.env.EMAIL_NOTIFICATIONS_FROM
             || process.env.EMAIL_FROM
             || 'Pawnecta <hola@pawnecta.com>';
+
+        // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 — link opt-out firmado
+        // + header `List-Unsubscribe` RFC 2369 para Gmail/Outlook/Yahoo.
+        // El endpoint de new-message usa HTML inline (no NewMessageEmail
+        // template); el footer se compone acá a mano consistente con los
+        // otros 3 templates React Email.
+        const unsubscribeUrl = buildUnsubscribeUrl(recipientAuthId, 'mensajes');
+        const unsubscribeHeaders = buildUnsubscribeHeaders(unsubscribeUrl);
+        const unsubFooterHtml = unsubscribeUrl
+            ? `<p style="color:#94a3b8;font-size:12px;margin-top:8px;text-align:center">¿No quieres recibir más emails de mensajes? <a href="${escapeHtml(unsubscribeUrl)}" style="color:#64748b;text-decoration:underline">Dejar de recibir</a></p>`
+            : '';
+
         await resend.emails.send({
             from: notificationsFrom,
             to: email,
             subject: `${escapeHtml(senderName)} te envió un mensaje`,
+            ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
             html: `
                 <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
                     <h2 style="color:#0f172a;margin-bottom:8px">Nuevo mensaje en Pawnecta</h2>
@@ -198,6 +213,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
                         Ver mensaje
                     </a>
                     <p style="color:#94a3b8;font-size:12px;margin-top:24px">Pawnecta · Chile</p>
+                    ${unsubFooterHtml}
                 </div>
             `,
         });
