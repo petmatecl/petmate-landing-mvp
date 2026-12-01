@@ -7,6 +7,7 @@ import NewEvaluationEmail from '../../../components/Emails/NewEvaluationEmail';
 import { emailLimiter } from '../../../lib/rateLimit';
 import { evaluacionNotifySchema } from '../../../lib/validations';
 import { verifySession, isAdmin, maskUid } from '../../../lib/apiAuth';
+import { hasOptedOut } from '../../../lib/emailOptOuts';
 
 /**
  * Notifica al proveedor de una evaluacion recibida. Dos paths semanticos
@@ -86,6 +87,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         if (authErr || !authUser?.user?.email) {
             console.error('[evaluaciones/notify] email inaccesible:', authErr);
             return res.status(200).json({ skipped: true, reason: 'no_email' });
+        }
+
+        // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 (2026-12-01) — chequeo
+        // opt-out previo al send. Category='resenas'.
+        if (await hasOptedOut(proveedor.auth_user_id, 'resenas', supabaseAdmin)) {
+            return res.status(200).json({ skipped: true, reason: 'opted_out' });
         }
 
         // 4. isFirst: solo aplica al path admin (la review aprobada). Para

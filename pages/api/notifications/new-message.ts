@@ -7,6 +7,7 @@ import { escapeHtml } from '../../../lib/sanitize';
 import { newMessageSchema } from '../../../lib/validations';
 import { verifySession } from '../../../lib/apiAuth';
 import { logSupabaseError } from '../../../lib/logSupabaseError';
+import { hasOptedOut } from '../../../lib/emailOptOuts';
 
 /**
  * Notifica por email al recipient de un nuevo mensaje de chat. Disparado
@@ -82,6 +83,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         if (authErr) return res.status(500).json({ error: 'auth_lookup_failed' });
         const email = authUser?.user?.email;
         if (!email) return res.status(200).json({ skipped: true, reason: 'no_email' });
+
+        // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 (2026-12-01) — chequeo
+        // opt-out previo al send. Si el destinatario hizo opt-out de
+        // 'mensajes' o 'all', skippeamos el envío sin error.
+        // Fail-open: si la query de hasOptedOut falla, deja pasar el envío.
+        if (await hasOptedOut(recipientAuthId, 'mensajes', supabaseAdmin)) {
+            return res.status(200).json({ skipped: true, reason: 'opted_out' });
+        }
 
         // 5. Nombre del sender desde proveedores OR usuarios_buscadores.
         // Sprint hf-name-resolve (2026-11-10, decisión PO) — reemplazamos
