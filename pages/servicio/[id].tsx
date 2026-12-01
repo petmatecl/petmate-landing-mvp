@@ -48,10 +48,37 @@ export default function ServicioPage(props: ServiceDetailProps) {
 // /api/revalidate/servicio. Ninguna prop del gSSP dependía del user logueado
 // (confirmado en el pre-check): favoritos, ownership, reserva son client-side.
 // Fichas desactivadas / eliminadas → notFound:true → Next cachea el 404.
-export const getStaticPaths: GetStaticPaths = async () => ({
-    paths: [],
-    fallback: 'blocking',
-});
+//
+// Sprint CACHE-FICHAS (2026-12-01) — pre-genera todas las fichas de
+// servicios activos de proveedores aprobados en build. Ver nota equivalente
+// en pages/proveedor/[id].tsx. `fallback: 'blocking'` sigue para servicios
+// creados entre builds.
+export const getStaticPaths: GetStaticPaths = async () => {
+    try {
+        // Fetch servicios activos cuyo proveedor esté aprobado (cruce vía
+        // proveedores_publicos — la view ya filtra por estado='aprobado').
+        const { data: aprobados } = await supabase
+            .from('proveedores_publicos')
+            .select('id');
+        if (!aprobados || aprobados.length === 0) {
+            return { paths: [], fallback: 'blocking' };
+        }
+        const aprobadosIds = aprobados.map(p => p.id);
+        const { data: servicios, error } = await supabase
+            .from('servicios_publicados')
+            .select('id')
+            .eq('activo', true)
+            .in('proveedor_id', aprobadosIds);
+        if (error || !servicios) return { paths: [], fallback: 'blocking' };
+        return {
+            paths: servicios.map(s => ({ params: { id: s.id } })),
+            fallback: 'blocking',
+        };
+    } catch (err) {
+        console.error('[getStaticPaths servicio] fetch failed:', err);
+        return { paths: [], fallback: 'blocking' };
+    }
+};
 
 export const getStaticProps: GetStaticProps = async (context) => {
     const { id } = context.params as { id: string };
