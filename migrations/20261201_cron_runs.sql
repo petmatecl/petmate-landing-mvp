@@ -42,7 +42,19 @@ COMMENT ON COLUMN public.cron_runs.details IS
 CREATE INDEX IF NOT EXISTS idx_cron_runs_name_started
     ON public.cron_runs (cron_name, started_at DESC);
 
--- RLS: deny client-side access.
+-- GRANTs. Patrón categorias_servicio: permissive a nivel tabla +
+-- RLS strict controla acceso real.
+-- Sprint CRON-RUNS post-fix (2026-12-01): el intento inicial tenía RLS
+-- + policy admin_select SIN GRANTs → service_role no podía INSERT/UPDATE
+-- (los crons no podían escribir, aunque la policy no afectara service_role)
+-- porque Supabase RLS NO reemplaza los GRANTs a nivel tabla. Fix: GRANT ALL
+-- a service_role (crons escriben), GRANT SELECT a authenticated (dashboard
+-- admin lee sujeto a policy is_admin), NO GRANT a anon (tabla operativa).
+GRANT ALL ON public.cron_runs TO service_role;
+GRANT SELECT ON public.cron_runs TO authenticated;
+
+-- RLS: deny client-side access (anon no tiene GRANT; authenticated solo
+-- SELECT bajo policy admin).
 ALTER TABLE public.cron_runs ENABLE ROW LEVEL SECURITY;
 
 -- Policy admin-only SELECT (para que /admin pueda leer en dashboard futuro).
@@ -53,23 +65,31 @@ CREATE POLICY "cron_runs_admin_select"
     TO authenticated
     USING (public.is_admin());
 
--- service_role tiene bypass RLS automático, no necesita policy explícita.
--- anon rechazado por RLS enabled sin policy FOR anon.
+-- service_role bypassa RLS automáticamente y además tiene GRANT ALL →
+-- los crons con createClient(SUPABASE_SERVICE_ROLE_KEY) pueden INSERT
+-- + UPDATE sin fricción. anon rechazado por falta de GRANT.
 
 -- =============================================================================
 -- VERIFICACIONES POST-APPLY:
 -- =============================================================================
---   SELECT 'table_exists' as m, EXISTS(SELECT 1 FROM information_schema.tables
---                                       WHERE table_schema='public' AND table_name='cron_runs')::text as v;
---   -- Esperado: true
---
---   SELECT 'index_exists' as m, EXISTS(SELECT 1 FROM pg_indexes
---                                       WHERE indexname='idx_cron_runs_name_started')::text as v;
---   -- Esperado: true
---
---   SELECT 'policies' as m, COUNT(*)::text as v FROM pg_policies
---    WHERE tablename='cron_runs';
---   -- Esperado: 1
+--   SELECT
+--     EXISTS(SELECT 1 FROM information_schema.tables
+--             WHERE table_schema='public' AND table_name='cron_runs')              AS tabla,
+--     EXISTS(SELECT 1 FROM pg_indexes
+--             WHERE indexname='idx_cron_runs_name_started')                         AS indice,
+--     (SELECT relrowsecurity FROM pg_class
+--       WHERE relname='cron_runs' AND relnamespace='public'::regnamespace)          AS rls_enabled,
+--     (SELECT COUNT(*) FROM pg_policies WHERE tablename='cron_runs')                AS policies,
+--     (SELECT COUNT(DISTINCT grantee) FROM information_schema.role_table_grants
+--       WHERE table_schema='public' AND table_name='cron_runs'
+--         AND grantee IN ('authenticated','service_role'))                          AS grantees;
+--   -- Esperado: tabla=true, indice=true, rls_enabled=true, policies=1, grantees=2
+
+-- =============================================================================
+-- SQL CORRECTIVO (si ya aplicaste la versión sin GRANTs — fix idempotente):
+-- =============================================================================
+--   GRANT ALL ON public.cron_runs TO service_role;
+--   GRANT SELECT ON public.cron_runs TO authenticated;
 
 -- =============================================================================
 -- ROLLBACK:
