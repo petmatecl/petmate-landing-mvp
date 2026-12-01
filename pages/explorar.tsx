@@ -17,6 +17,7 @@ import { useUser } from "../contexts/UserContext";
 import { toast } from "sonner";
 
 import SidebarFiltros from "../components/Explore/SidebarFiltros";
+import CategorySlider from "../components/Explore/CategorySlider";
 import ServiceCard, { ServiceResult } from "../components/Explore/ServiceCard";
 import ServicePlaceholderCard from "../components/Explore/ServicePlaceholderCard";
 import { mapRpcToServiceResult } from "../lib/serviceMapper";
@@ -684,6 +685,21 @@ export default function ExplorarPage() {
 
                     {/* ÁREA DE RESULTADOS */}
                     <div className="flex-1 min-w-0">
+
+                        {/* Sprint SLIDER-CATEGORIAS (2026-12-01) — fila
+                            horizontal de categorías sobre las tarjetas.
+                            Mobile: swipe. Desktop: flechas. Mantiene al
+                            sidebar como filtros complementarios (duplica
+                            el selector de categoría intencionalmente en
+                            esta primera iteración; propuesta de sacar el
+                            del sidebar queda en el body del PR). */}
+                        <div className="mb-6 -mx-4 sm:-mx-6 lg:mx-0 lg:-mt-4">
+                            <CategorySlider
+                                categories={categories}
+                                activeSlug={filters.categoria}
+                                onSelect={(slug) => updateQueryParams({ categoria: slug })}
+                            />
+                        </div>
 
                         {/* Encabezado */}
                         {/* Sprint EXPLORAR-PRE-CAMPAÑA (2026-11-23) H4: H1 con

@@ -24,6 +24,7 @@ import EventosWidget from "../components/Home/EventosWidget";
 // `totalVisitasMes` se mantiene en getStaticProps por si otras secciones
 // futuras lo reutilizan sin re-escribir la query.
 import ServicePlaceholderCard from "../components/Explore/ServicePlaceholderCard";
+import CategorySlider, { type SliderCategory } from "../components/Explore/CategorySlider";
 
 // ─── PrelaunchDemandCapture ─────────────────────────────────────────────────
 function PrelaunchDemandCapture() {
@@ -480,27 +481,15 @@ interface HomePageProps {
     comunas: number;
     categorias: number;
   };
-  categoryCounts: Record<string, number>;
   totalVisitasMes: number;
+  sliderCategorias: SliderCategory[];
 }
 
-export default function HomePage({ featuredServices, stats, categoryCounts, totalVisitasMes }: HomePageProps) {
+export default function HomePage({ featuredServices, stats, totalVisitasMes, sliderCategorias }: HomePageProps) {
   const router = useRouter();
 
-  const categoriasEstaticas = [
-    { slug: 'cuidado', nombre: 'Cuidado y Hospedaje', descripcion: 'En tu casa, en la del cuidador o en un recinto', Icon: Home },
-    { slug: 'guarderia', nombre: 'Guardería diurna', descripcion: 'Cuidado profesional durante el día', Icon: Sun },
-    { slug: 'paseos', nombre: 'Paseo', descripcion: 'Paseos individuales o grupales cerca', Icon: Footprints },
-    { slug: 'peluqueria', nombre: 'Peluquería', descripcion: 'Baño, corte y estética especializada', Icon: Scissors },
-    { slug: 'adiestramiento', nombre: 'Adiestramiento', descripcion: 'Entrenamiento y corrección conductual', Icon: Award },
-    { slug: 'veterinario', nombre: 'Veterinaria', descripcion: 'Consultas y atención médica cercana', Icon: Stethoscope },
-    { slug: 'traslado', nombre: 'Traslado', descripcion: 'Transporte seguro para tu mascota', Icon: Car },
-    { slug: 'fotografia', nombre: 'Fotografía', descripcion: 'Sesiones fotográficas profesionales para tu mascota', Icon: Camera },
-  ].map(cat => ({
-    ...cat,
-    count: categoryCounts[cat.slug] ?? 0,
-    estado: ((categoryCounts[cat.slug] ?? 0) > 0 ? 'activa' : 'proxima') as 'activa' | 'proxima',
-  }));
+  // Sprint SLIDER-CATEGORIAS (2026-12-01) — lista estática eliminada,
+  // el slider ahora lee `sliderCategorias` (gSSP, categorias_servicio).
 
   return (
     <div className="min-h-screen bg-white">
@@ -735,43 +724,25 @@ export default function HomePage({ featuredServices, stats, categoryCounts, tota
       </section>
 
       {/* ═══════════════════════════════════════════
-          SECCIÓN 3 — GRID DE CATEGORÍAS (acceso secundario)
-          Compacto, cerca del final — patrón ML
+          SECCIÓN 3 — SLIDER DE CATEGORÍAS (acceso directo)
+          Sprint SLIDER-CATEGORIAS (2026-12-01) — reemplaza el grid
+          flex-wrap previo. Fila horizontal (icon + nombre) con
+          mobile-swipe + desktop-arrows. Fuente: `categorias_servicio`
+          activas (no lista fija) → nuevas categorías (ej. Tiendas
+          próximo sprint) aparecen automáticamente.
       ═══════════════════════════════════════════ */}
-      <section className="bg-white border-y border-slate-100 py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-xs font-medium text-slate-500 uppercase tracking-widest mb-5">Explorar por categoría</h2>
-          <div className="flex flex-wrap gap-3">
-            {categoriasEstaticas.map((cat) => {
-              const isProxima = cat.estado === 'proxima';
-              return (
-                <button
-                  key={cat.slug}
-                  onClick={() => !isProxima && router.push(`/explorar?categoria=${cat.slug}`)}
-                  disabled={isProxima}
-                  className={`
-                    inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold
-                    transition-all duration-200
-                    ${isProxima
-                      ? 'bg-slate-50 border-slate-200 text-slate-500 cursor-not-allowed'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-accent-600 hover:text-accent-600 hover:bg-accent-50 hover:shadow-sm cursor-pointer'
-                    }
-                  `}
-                >
-                  <cat.Icon className={`w-4 h-4 ${isProxima ? 'text-slate-300' : 'text-accent-600'}`} />
-                  {cat.nombre}
-                  {!isProxima && cat.count > 0 && (
-                    <span className="text-[11px] font-semibold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full">
-                      {cat.count}
-                    </span>
-                  )}
-                  {isProxima && (
-                    <span className="text-[10px] font-medium uppercase tracking-widest text-slate-500">Pronto</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+      <section aria-labelledby="home-slider-categorias" className="bg-white border-y border-slate-100 py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4">
+          <h2 id="home-slider-categorias" className="text-xs font-medium text-slate-500 uppercase tracking-widest">
+            Explorar por categoría
+          </h2>
+        </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <CategorySlider
+            categories={sliderCategorias}
+            activeSlug={null}
+            onSelect={(slug) => router.push(slug ? `/explorar?categoria=${slug}` : '/explorar')}
+          />
         </div>
       </section>
 
@@ -930,28 +901,38 @@ export async function getStaticProps() {
     console.error("Error fetching total_visitas_mes:", err);
   }
 
-  let categoryCounts: Record<string, number> = {};
+  // Sprint SLIDER-CATEGORIAS (2026-12-01) — `categoryCounts` eliminado:
+  // el grid "Explorar por categoría" con counts fue reemplazado por el
+  // CategorySlider (sin counts, consistente con /explorar). Si futuros
+  // tests dependen del count, reintroducir vía otro gSSP o endpoint.
+  // Sprint SLIDER-CATEGORIAS (2026-12-01) — lista de categorías activas
+  // ordenadas por `orden` ASC para alimentar el CategorySlider del home.
+  // Nuevas categorías (Tiendas próximo sprint) aparecen automáticamente
+  // al activarse en la tabla — cero lista fija en el código.
+  let sliderCategorias: SliderCategory[] = [];
   try {
-    const { data: catData } = await supabase
-      .from('servicios_publicados')
-      .select('categoria:categorias_servicio(slug)')
-      .eq('activo', true);
-    if (catData) {
-      catData.forEach((row: any) => {
-        const slug = row.categoria?.slug;
-        if (slug) categoryCounts[slug] = (categoryCounts[slug] ?? 0) + 1;
-      });
+    const { data } = await supabase
+      .from('categorias_servicio')
+      .select('id, slug, nombre, orden, activa')
+      .eq('activa', true)
+      .order('orden', { ascending: true });
+    if (data && data.length > 0) {
+      sliderCategorias = data.map((c: any) => ({
+        id: c.id,
+        slug: c.slug,
+        nombre: c.nombre,
+      }));
     }
   } catch (err) {
-    console.error('Error fetching category counts:', err);
+    console.error('Error fetching slider categorias:', err);
   }
 
   return {
     props: {
       featuredServices,
       stats: statsObj,
-      categoryCounts,
       totalVisitasMes,
+      sliderCategorias,
     },
     revalidate: 30,
   };
