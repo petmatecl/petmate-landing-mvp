@@ -199,19 +199,26 @@ SELECT 'post_check' as metric, COUNT(*)::text as valor
 4. PO aplica en Studio + confirma verify matrix → acta en `docs/bitacora/incidentes-20261201.md`.
 5. Arranque PRs C-G secuencial post-apply.
 
-## 10. Wizard — avisos de privacidad (deuda del PR tiendas-wizard, futuro)
+## 10. Wizard — aviso explícito de privacidad (REQUISITO del PR tiendas-wizard)
 
-El formulario de alta de tienda debe **avisar explícitamente** al dueño en el paso donde captura `tienda_direccion` + `tienda_lat/lng` que:
+**El aviso NO es deuda. Es requisito del PR del wizard de Tiendas. Sin ese texto, el wizard no se mezcla.** (Decisión PO 2026-12-01 PM — review Tiendas v2 item 2.)
+
+El formulario de alta de tienda debe **avisar explícitamente** al dueño en el paso donde captura `tienda_direccion` + `tienda_lat/lng`:
 
 - La **dirección completa** aparece en la ficha pública + en `/explorar` card.
 - La **ubicación en el mapa** (lat/lng sin redondear) es pública para el pin en la ficha.
-- A diferencia del flow `tipo_perfil='servicios'` (donde `lat/lng` se redondean a 2 decimales en la vista `proveedores_publicos` para preservar privacidad del domicilio del profesional), las tiendas se exponen con **precisión completa** (decisión correcta para local comercial, pero requiere consentimiento claro).
+- A diferencia del flow `tipo_perfil='servicios'` (donde `lat/lng` se redondean a 2 decimales en `proveedores_publicos` para preservar privacidad del domicilio del profesional), las tiendas se exponen con **precisión completa** — correcto para local comercial, pero requiere consentimiento explícito.
 
-Copy sugerido en el step correspondiente:
+Copy mínimo requerido en el step correspondiente:
 
 > "Al publicar tu tienda, su **dirección exacta** y **ubicación en el mapa** aparecerán en Pawnecta. Esto es diferente a un proveedor de servicios, donde la ubicación se muestra aproximada."
 
-Esta nota viene de la revisión del PO 2026-12-01 al SQL Tiendas v2 — item (4) de las 4 observaciones.
+**Criterio de merge del PR tiendas-wizard** (para el reviewer / auditor):
+- [ ] Copy anterior (o equivalente que afirme ambas cosas: dirección exacta + ubicación mapa) visible en el step del wizard.
+- [ ] Captura desktop + 360x640 del step mostrando el aviso adjunta al PR.
+- [ ] Spec e2e opcional que valide la presencia textual del copy.
+
+Sin estos tres ítems, el PR tiendas-wizard NO se mergea.
 
 ---
 
