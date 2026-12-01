@@ -12,6 +12,7 @@
 // ----------------------------------------------------------------------------
 import * as React from 'react';
 import { Html, Head, Preview, Body, Container, Section, Text, Button, Hr, Img } from '@react-email/components';
+import UnsubscribeFooter from './_shared/UnsubscribeFooter';
 
 interface InvitacionResenaEmailProps {
     tutorNombre: string;
@@ -25,6 +26,7 @@ interface InvitacionResenaEmailProps {
     // endpoint del cron la arma en TZ Chile y la pasa lista. Si es null
     // (defensa), el template omite la fecha y usa el copy anterior.
     fechaServicioFormato?: string | null;
+    unsubscribeUrl?: string | null;
 }
 
 export const InvitacionResenaEmail = ({
@@ -34,6 +36,7 @@ export const InvitacionResenaEmail = ({
     mascotaNombre,
     reviewUrl,
     fechaServicioFormato,
+    unsubscribeUrl,
 }: InvitacionResenaEmailProps) => {
     const forMascota = mascotaNombre ? ` para ${mascotaNombre}` : '';
     const previewText = `¿Cómo te fue con ${proveedorNombre}${forMascota}? Cuéntanos tu experiencia.`;
@@ -77,6 +80,10 @@ export const InvitacionResenaEmail = ({
                             Pawnecta SpA • El lugar seguro para el cuidado de mascotas.<br />
                             Si tienes dudas, contáctanos a soporte@pawnecta.com
                         </Text>
+                        <UnsubscribeFooter
+                            unsubscribeUrl={unsubscribeUrl}
+                            categoryLabel="de invitaciones a reseñar"
+                        />
                     </Section>
                 </Container>
             </Body>

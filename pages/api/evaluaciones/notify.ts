@@ -8,6 +8,8 @@ import { emailLimiter } from '../../../lib/rateLimit';
 import { evaluacionNotifySchema } from '../../../lib/validations';
 import { verifySession, isAdmin, maskUid } from '../../../lib/apiAuth';
 import { hasOptedOut } from '../../../lib/emailOptOuts';
+import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
+import { buildUnsubscribeHeaders } from '../../../lib/emails/unsubscribeHeaders';
 
 /**
  * Notifica al proveedor de una evaluacion recibida. Dos paths semanticos
@@ -115,15 +117,22 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             ? 'Recibiste tu primera evaluación en Pawnecta'
             : 'Recibiste una nueva evaluación en Pawnecta';
 
+        // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 — link opt-out firmado
+        // + header `List-Unsubscribe` (RFC 2369) para Gmail/Outlook/Yahoo.
+        const unsubscribeUrl = buildUnsubscribeUrl(proveedor.auth_user_id, 'resenas');
+        const unsubscribeHeaders = buildUnsubscribeHeaders(unsubscribeUrl);
+
         const response = await resend.emails.send({
             from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
             to: authUser.user.email,
             subject,
+            ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
             react: NewEvaluationEmail({
                 nombre: proveedor.nombre || 'Proveedor',
                 servicioTitulo: servicio?.titulo || 'tu servicio',
                 rating: ev.rating,
                 comentario: ev.comentario,
+                unsubscribeUrl,
             }) as React.ReactElement,
         });
 

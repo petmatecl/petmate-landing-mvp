@@ -38,6 +38,8 @@ import { createClient } from '@supabase/supabase-js';
 import { resend } from '../../../lib/resend';
 import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
 import { hasOptedOut } from '../../../lib/emailOptOuts';
+import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
+import { buildUnsubscribeHeaders } from '../../../lib/emails/unsubscribeHeaders';
 import { InvitacionResenaEmail } from '../../../components/Emails/InvitacionResenaEmail';
 import { formatFechaServicioInline } from '../../../lib/formatFecha';
 import { logSupabaseError } from '../../../lib/logSupabaseError';
@@ -199,10 +201,16 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
                 // 3) Envio email (via Resend). El helper `resend.emails.send`
                 //    hace redirect automatico a AUDIT_INBOX en staging (ver
                 //    lib/resend.ts).
+                //    Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 — link opt-out
+                //    firmado + header List-Unsubscribe RFC 2369.
+                const unsubscribeUrl = buildUnsubscribeUrl(e.tutorAuthId, 'invitaciones');
+                const unsubscribeHeaders = buildUnsubscribeHeaders(unsubscribeUrl);
+
                 await resend.emails.send({
                     from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
                     to: authUser.user.email,
                     subject: `¿Cómo te fue con ${e.proveedorNombre}? Cuéntanos tu experiencia`,
+                    ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
                     react: InvitacionResenaEmail({
                         tutorNombre: e.tutorNombre,
                         proveedorNombre: e.proveedorNombre,
@@ -210,6 +218,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
                         mascotaNombre: e.mascotaNombre,
                         reviewUrl,
                         fechaServicioFormato: e.fechaServicioFormato,
+                        unsubscribeUrl,
                     }) as React.ReactElement,
                 });
 
