@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { useUser } from '../../contexts/UserContext';
 import { getProxyImageUrl } from '../../lib/utils';
 import { Loader2, Image as ImageIcon, Plus, X } from 'lucide-react';
+import { revalidateEvento } from '../../lib/revalidate';
 
 // Sprint EVENTOS MVP (2026-11-24) — Form compartido crear/editar.
 // Scope issue #164 Q1-Q4.
@@ -134,16 +135,26 @@ export default function EventoForm({ initial, mode }: Props) {
                 links_referencia: form.links_referencia.filter((l) => l.trim()).map((l) => l.trim()),
                 publicado: form.publicado,
             };
+            // Sprint PERF-EVENTOS-ISR (2026-12-01) — tras insert/update,
+            // trigger revalidate on-demand de /eventos (lista) + /eventos/[id]
+            // (ficha). Fire-and-forget: ver lib/revalidate.ts, fallo silente
+            // porque revalidate 300s cae auto si el endpoint no responde.
+            let eventoId: string | null = null;
             if (mode === 'crear') {
-                const { error: insErr } = await supabase.from('eventos').insert({
+                const { data: inserted, error: insErr } = await supabase.from('eventos').insert({
                     ...payload,
                     created_by: user?.id ?? null,
-                });
+                }).select('id').maybeSingle();
                 if (insErr) throw insErr;
+                eventoId = inserted?.id ?? null;
             } else {
                 if (!form.id) throw new Error('Falta id del evento a editar.');
                 const { error: updErr } = await supabase.from('eventos').update(payload).eq('id', form.id);
                 if (updErr) throw updErr;
+                eventoId = form.id;
+            }
+            if (eventoId) {
+                await revalidateEvento(eventoId, supabase);
             }
             router.push('/admin/eventos');
         } catch (err: any) {

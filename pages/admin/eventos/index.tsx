@@ -7,6 +7,7 @@ import AdminLayout from '../../../components/Admin/AdminLayout';
 import RoleGuard from '../../../components/Shared/RoleGuard';
 import ConfirmDialog from '../../../components/Shared/ConfirmDialog';
 import { Calendar, Plus, Edit2, Trash2, Loader2 } from 'lucide-react';
+import { revalidateEvento } from '../../../lib/revalidate';
 
 // Sprint EVENTOS MVP (2026-11-24) — Admin list page.
 // Scope issue #164 Q4-Q5.
@@ -60,6 +61,10 @@ function AdminEventosContent() {
                 .update({ deleted_at: new Date().toISOString() })
                 .eq('id', deleteTarget.id);
             if (delErr) throw delErr;
+            // Sprint PERF-EVENTOS-ISR (2026-12-01) — revalidate on-demand
+            // post soft-delete: la ficha pública deja de responder (not
+            // found) + la lista re-genera sin el evento.
+            await revalidateEvento(deleteTarget.id, supabase);
             setDeleteTarget(null);
             await fetch();
         } catch (err: any) {

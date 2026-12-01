@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { Calendar, MapPin, Ticket, PawPrint, ChevronRight } from 'lucide-react';
 import { getProxyImageUrl } from '../../lib/utils';
 import { tipoLabel, formatFechaLargaEvento, formatHoraEvento } from '../../lib/eventosFormat';
-import type { GetServerSideProps } from 'next';
+import type { GetStaticProps } from 'next';
 
 // Sprint EVENTOS MVP (2026-11-24) — PR 3 · listado público.
 // Scope issue #164 Q5 + Q6 + Q7.
@@ -42,15 +42,21 @@ interface Props {
     eventos: EventoRow[];
 }
 
-export const getServerSideProps: GetServerSideProps<Props> = async () => {
+// Sprint PERF-EVENTOS-ISR (2026-12-01) — migración getServerSideProps →
+// getStaticProps + revalidate 300s (5 min) + on-demand revalidation via
+// /api/revalidate/evento (patrón F5 de /servicio/[id] + /proveedor/[id]).
+// Trade-off: evento nuevo tarda hasta 5 min en aparecer si el admin no
+// dispara revalidate on-demand. En práctica el flow de create/edit en
+// /admin/eventos hace POST a /api/revalidate/evento → inmediato.
+export const getStaticProps: GetStaticProps<Props> = async () => {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!supabaseUrl || !supabaseAnonKey) {
-        return { props: { eventos: [] } };
+        return { props: { eventos: [] }, revalidate: 300 };
     }
-    // SSR usa anon key — las RLS policies (public_read filtrado por publicado=true AND deleted_at IS NULL) hacen el resto.
+    // Lectura anónima con RLS: policy public_read filtra por publicado=true AND deleted_at IS NULL.
     const supabase = createClient(supabaseUrl, supabaseAnonKey);
-    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    const today = new Date().toISOString().slice(0, 10);
     try {
         const { data, error } = await supabase
             .from('eventos')
@@ -63,13 +69,13 @@ export const getServerSideProps: GetServerSideProps<Props> = async () => {
         if (error) {
             // eslint-disable-next-line no-console
             console.error('[/eventos] query error:', error.message);
-            return { props: { eventos: [] } };
+            return { props: { eventos: [] }, revalidate: 60 };
         }
-        return { props: { eventos: data ?? [] } };
+        return { props: { eventos: data ?? [] }, revalidate: 300 };
     } catch (err: any) {
         // eslint-disable-next-line no-console
         console.error('[/eventos] unexpected error:', err?.message ?? err);
-        return { props: { eventos: [] } };
+        return { props: { eventos: [] }, revalidate: 60 };
     }
 };
 
