@@ -53,7 +53,7 @@ import type React from 'react';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { resend } from '../../../lib/resend';
-import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
+import { skipIfNonProd, validateCronRequest, isBypassEnvAllowed } from '../../../lib/cronGuard';
 import {
     formatRangoNoches, formatRangoNochesPartes, ymdChile,
     formatFechaSinHora, formatHoraCorta, formatBloqueHorarioSinFecha,
@@ -101,7 +101,9 @@ type Elegible = {
 async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!validateCronRequest(req, res)) return;
 
-    const bypassEnv = req.query.bypassEnv === '1';
+    // Sprint RESEND-STAGING-SPLIT addendum (2026-12-01): bypassEnv gate
+    // via isBypassEnvAllowed() — bloqueado en prod aunque CRON_SECRET se filtre.
+    const bypassEnv = req.query.bypassEnv === '1' && isBypassEnvAllowed();
     if (!bypassEnv && skipIfNonProd(req, res)) return;
 
     const dryRun = req.query.dryRun === '1';
