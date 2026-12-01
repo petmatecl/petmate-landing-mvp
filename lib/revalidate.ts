@@ -40,3 +40,19 @@ export async function revalidateProveedor(
         cascadeServicios: !!opts.cascadeServicios,
     }, supabase);
 }
+
+// Sprint PERF-EVENTOS-ISR (2026-12-01) — revalidate on-demand para la ficha
+// pública de evento + la lista. Por default cascade a la lista porque
+// cualquier mutación (nombre/fecha/publicado) afecta el render del listado.
+// Pasar { cascadeLista: false } para saltear la lista (raro).
+export async function revalidateEvento(
+    eventoId: string,
+    supabase: SupabaseClient,
+    opts: { cascadeLista?: boolean } = {},
+): Promise<void> {
+    if (!eventoId) return;
+    return postRevalidate('/api/revalidate/evento', {
+        eventoId,
+        cascadeLista: opts.cascadeLista !== false,
+    }, supabase);
+}

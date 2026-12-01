@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { Calendar, MapPin, Ticket, ArrowLeft, Instagram, ExternalLink } from 'lucide-react';
 import { getProxyImageUrl } from '../../lib/utils';
 import { tipoLabel, formatFechaCompletaEvento, formatHoraEvento } from '../../lib/eventosFormat';
-import type { GetServerSideProps } from 'next';
+import type { GetStaticPaths, GetStaticProps } from 'next';
 
 // Sprint EVENTOS-MVP-PULIDO PR 2 (2026-11-24) — Página detalle individual.
 // Scope issue #164 Q7 fase 2 (post-MVP original): sin esta ruta el usuario
@@ -37,13 +37,24 @@ interface Props {
     siteOrigin: string;
 }
 
-export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
+// Sprint PERF-EVENTOS-ISR (2026-12-01) — migración getServerSideProps →
+// getStaticProps + revalidate 300s + on-demand revalidation via
+// /api/revalidate/evento. fallback: 'blocking' permite que eventos nuevos
+// renderen en el primer hit sin esperar rebuild; cada ficha se cachea
+// edge tras ese primer hit y queda HIT en runs subsiguientes.
+export const getStaticPaths: GetStaticPaths = async () => {
+    // Pre-genera cero paths al build time; fallback blocking SSR al primer
+    // request + cachea edge (patrón F5 de /servicio/[id] + /proveedor/[id]).
+    return { paths: [], fallback: 'blocking' };
+};
+
+export const getStaticProps: GetStaticProps<Props> = async (ctx) => {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || 'https://pawnecta.com';
     const id = typeof ctx.params?.id === 'string' ? ctx.params.id : null;
     if (!supabaseUrl || !supabaseAnonKey || !id) {
-        return { notFound: true };
+        return { notFound: true, revalidate: 60 };
     }
     const supabase = createClient(supabaseUrl, supabaseAnonKey);
     try {
@@ -57,16 +68,16 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
         if (error) {
             // eslint-disable-next-line no-console
             console.error('[/eventos/[id]] query error:', error.message);
-            return { notFound: true };
+            return { notFound: true, revalidate: 60 };
         }
         if (!data) {
-            return { notFound: true };
+            return { notFound: true, revalidate: 60 };
         }
-        return { props: { evento: data, siteOrigin } };
+        return { props: { evento: data, siteOrigin }, revalidate: 300 };
     } catch (err: any) {
         // eslint-disable-next-line no-console
         console.error('[/eventos/[id]] unexpected error:', err?.message ?? err);
-        return { notFound: true };
+        return { notFound: true, revalidate: 60 };
     }
 };
 
