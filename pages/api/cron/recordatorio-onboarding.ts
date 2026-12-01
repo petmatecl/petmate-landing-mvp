@@ -7,6 +7,7 @@ import NudgePerfilEmail from '../../../components/Emails/NudgePerfilEmail';
 import { signUnsubscribeToken } from '../../../lib/unsubscribeToken';
 import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
 import { logSupabaseError } from '../../../lib/logSupabaseError';
+import { withCronRun } from '../../../lib/cronRuns';
 
 /**
  * Cron: Onboarding reminders for providers
@@ -14,13 +15,14 @@ import { logSupabaseError } from '../../../lib/logSupabaseError';
  * - Sends reminder to providers with incomplete profiles (no photo, no bio)
  * Schedule: Run daily via Vercel Cron or external scheduler
  */
-async function handler(req: NextApiRequest, res: NextApiResponse) {
-  if (!validateCronRequest(req, res)) return;
-  if (skipIfNonProd(req, res)) return;
+async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordEnd: (status: 'success'|'error'|'skipped_env'|'skipped_guard', details?: Record<string, unknown>|null) => Promise<void> }) {
+  if (!validateCronRequest(req, res)) { await ctx.recordEnd('skipped_guard', { reason: 'validateCronRequest' }); return; }
+  if (skipIfNonProd(req, res)) { await ctx.recordEnd('skipped_env', { env: process.env.VERCEL_ENV ?? 'unknown' }); return; }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceKey) {
+    await ctx.recordEnd('error', { reason: 'missing_config' });
     return res.status(500).json({ error: 'Missing config' });
   }
 
@@ -288,6 +290,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     }
 
     if (isDryRun) {
+      await ctx.recordEnd('success', {
+        dryRun: true,
+        bloque1: dryRunBloque1.length,
+        bloque2: dryRunBloque2.length,
+        bloque3: dryRunBloque3.length,
+      });
       return res.status(200).json({
         success: true,
         dryRun: true,
@@ -297,12 +305,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         total_candidatos: dryRunBloque1.length + dryRunBloque2.length + dryRunBloque3.length,
       });
     }
+    await ctx.recordEnd('success', { sent });
     return res.status(200).json({ success: true, sent });
-  } catch (err) {
+  } catch (err: any) {
     // Sweep #1 finding [70]: sin `details` en el response.
     console.error('Error en cron onboarding:', err);
+    await ctx.recordEnd('error', { message: String(err?.message || err) });
     return res.status(500).json({ error: 'Internal error' });
   }
 }
 
-export default wrapApiHandlerWithSentry(handler, '/api/cron/recordatorio-onboarding');
+export default wrapApiHandlerWithSentry(withCronRun('recordatorio-onboarding', handler), '/api/cron/recordatorio-onboarding');
