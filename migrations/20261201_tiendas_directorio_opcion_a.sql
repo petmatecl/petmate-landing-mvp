@@ -100,9 +100,20 @@ CREATE TABLE IF NOT EXISTS public.proveedor_categoria_tienda (
 COMMENT ON TABLE public.proveedor_categoria_tienda IS
     'M:N entre proveedores (tipo_perfil IN (''tienda'',''ambos'')) y categorias_tienda.';
 
--- 5. GRANTs permissive (patrón categorias_servicio) — RLS strict controla acceso real.
-GRANT ALL ON public.categorias_tienda TO anon, authenticated, service_role;
-GRANT ALL ON public.proveedor_categoria_tienda TO anon, authenticated, service_role;
+-- 5. GRANTs de mínimo privilegio (directiva PO 2026-12-01 PM post-revisión v2).
+--    categorias_tienda: SELECT público (taxonomía inmutable para render de
+--    cards/ficha); ALL al service_role (seeds + manage desde migraciones).
+--    proveedor_categoria_tienda: SELECT anon (render público); SELECT+INSERT+
+--    UPDATE+DELETE authenticated (dueño CRUD de sus vínculos vía RLS
+--    pct_owner_write); ALL service_role (migraciones + admin cleanup).
+--    REVOKE previo garantiza idempotencia si la tabla ya tenía ACLs residuales.
+REVOKE ALL ON public.categorias_tienda FROM anon, authenticated;
+REVOKE ALL ON public.proveedor_categoria_tienda FROM anon, authenticated;
+GRANT SELECT ON public.categorias_tienda TO anon, authenticated;
+GRANT ALL ON public.categorias_tienda TO service_role;
+GRANT SELECT ON public.proveedor_categoria_tienda TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.proveedor_categoria_tienda TO authenticated;
+GRANT ALL ON public.proveedor_categoria_tienda TO service_role;
 
 -- 6. RLS + policies.
 ALTER TABLE public.categorias_tienda ENABLE ROW LEVEL SECURITY;
@@ -136,8 +147,14 @@ CREATE INDEX IF NOT EXISTS idx_proveedores_tienda_zona_despacho_gin
     ON public.proveedores USING GIN (tienda_zona_despacho);
 
 -- 8. Extender vista proveedores_publicos — columnas nuevas al final
---    (CREATE OR REPLACE no permite reorder, solo append).
-CREATE OR REPLACE VIEW public.proveedores_publicos AS
+--    (CREATE OR REPLACE no permite reorder, solo append). PRESERVA explícito
+--    `security_invoker=false` (confirmado via pg_class.reloptions prod
+--    2026-12-01): sin la cláusula WITH, CREATE OR REPLACE VIEW **resetea**
+--    las opciones al default — regresión silenciosa que RLS-afectaría el
+--    comportamiento de la vista.
+CREATE OR REPLACE VIEW public.proveedores_publicos
+WITH (security_invoker = false)
+AS
 SELECT id,
     auth_user_id,
     nombre,
@@ -225,22 +242,105 @@ SELECT
       AND privilege_type='SELECT')                                                                      AS grants_tiendas;
 
 -- =============================================================================
--- ROLLBACK (si algo sale mal):
+-- ROLLBACK v2 completo (BEGIN/COMMIT + vista snapshot anterior).
+-- Pegar en SQL Editor en orden; cada bloque idempotente.
+-- Vista snapshot pre-apply obtenida de pg_get_viewdef prod 2026-12-01.
 -- =============================================================================
---   DROP VIEW IF EXISTS public.proveedores_publicos;
---   -- Recrear versión anterior SIN las 8 columnas nuevas (snapshot pre-apply).
---   DROP TABLE IF EXISTS public.proveedor_categoria_tienda;
---   DROP TABLE IF EXISTS public.categorias_tienda;
---   DROP INDEX IF EXISTS public.idx_proveedores_tipo_perfil_estado;
---   DROP INDEX IF EXISTS public.idx_proveedores_tienda_zona_despacho_gin;
---   ALTER TABLE public.proveedores
---     DROP COLUMN IF EXISTS tipo_perfil,
---     DROP COLUMN IF EXISTS tienda_direccion,
---     DROP COLUMN IF EXISTS tienda_horario,
---     DROP COLUMN IF EXISTS tienda_sitio_web,
---     DROP COLUMN IF EXISTS tienda_tipo,
---     DROP COLUMN IF EXISTS tienda_zona_despacho,
---     DROP COLUMN IF EXISTS tienda_lat,
---     DROP COLUMN IF EXISTS tienda_lng,
---     DROP CONSTRAINT IF EXISTS proveedores_tipo_perfil_check,
---     DROP CONSTRAINT IF EXISTS proveedores_tienda_tipo_check;
+/*
+BEGIN;
+
+-- 1. Restaurar vista proveedores_publicos a la definición ANTERIOR (sin
+--    las 8 columnas nuevas), preservando security_invoker=false.
+CREATE OR REPLACE VIEW public.proveedores_publicos
+WITH (security_invoker = false)
+AS
+SELECT id,
+    auth_user_id,
+    nombre,
+    apellido_p,
+    nombre_publico,
+    foto_perfil,
+    bio,
+    comuna,
+    region,
+    comunas_cobertura,
+    tipo_entidad,
+    razon_social,
+    nombre_fantasia,
+    giro,
+    ocupacion,
+    anios_experiencia,
+    certificaciones,
+    primera_ayuda,
+    rut_verificado,
+    miembro_asociacion,
+    idiomas,
+    politica_cancelacion,
+    politica_cancelacion_nota,
+    round(lat, 2)::double precision AS lat,
+    round(lng, 2)::double precision AS lng,
+    CASE WHEN mostrar_telefono THEN telefono ELSE NULL::text END AS telefono,
+    CASE WHEN mostrar_whatsapp THEN whatsapp ELSE NULL::text END AS whatsapp,
+    CASE WHEN mostrar_email THEN email_publico ELSE NULL::text END AS email_publico,
+    mostrar_telefono,
+    mostrar_whatsapp,
+    mostrar_email,
+    sitio_web,
+    instagram,
+    facebook,
+    tiktok,
+    youtube,
+    galeria,
+    estado,
+    created_at,
+    updated_at,
+    perfil_completo,
+    es_ejemplo,
+    visitas_total,
+    visitas_mes,
+    favoritos_total
+FROM public.proveedores
+WHERE estado = 'aprobado'::text;
+
+-- 2. REVOKE grants nuevos (idempotente).
+REVOKE ALL ON public.categorias_tienda FROM anon, authenticated, service_role;
+REVOKE ALL ON public.proveedor_categoria_tienda FROM anon, authenticated, service_role;
+
+-- 3. DROP policies, tablas, indexes.
+DROP POLICY IF EXISTS "categorias_tienda_public_select" ON public.categorias_tienda;
+DROP POLICY IF EXISTS "pct_public_select" ON public.proveedor_categoria_tienda;
+DROP POLICY IF EXISTS "pct_owner_write" ON public.proveedor_categoria_tienda;
+DROP TABLE IF EXISTS public.proveedor_categoria_tienda;
+DROP TABLE IF EXISTS public.categorias_tienda;
+DROP INDEX IF EXISTS public.idx_proveedores_tipo_perfil_estado;
+DROP INDEX IF EXISTS public.idx_proveedores_tienda_zona_despacho_gin;
+
+-- 4. DROP columns + check constraints nuevos de proveedores.
+ALTER TABLE public.proveedores
+    DROP COLUMN IF EXISTS tipo_perfil,
+    DROP COLUMN IF EXISTS tienda_direccion,
+    DROP COLUMN IF EXISTS tienda_horario,
+    DROP COLUMN IF EXISTS tienda_sitio_web,
+    DROP COLUMN IF EXISTS tienda_tipo,
+    DROP COLUMN IF EXISTS tienda_zona_despacho,
+    DROP COLUMN IF EXISTS tienda_lat,
+    DROP COLUMN IF EXISTS tienda_lng,
+    DROP CONSTRAINT IF EXISTS proveedores_tipo_perfil_check,
+    DROP CONSTRAINT IF EXISTS proveedores_tienda_tipo_check;
+
+COMMIT;
+
+-- Verify rollback completo (resultado esperado: todo 0/false):
+SELECT
+  (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='proveedores' AND column_name='tipo_perfil')            AS tipo_perfil_restante,
+  (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='proveedores' AND column_name LIKE 'tienda_%')         AS cols_tienda_restantes,
+  (SELECT EXISTS(SELECT 1 FROM information_schema.tables
+                   WHERE table_schema='public' AND table_name='categorias_tienda'))                    AS categorias_tienda_existe,
+  (SELECT EXISTS(SELECT 1 FROM information_schema.tables
+                   WHERE table_schema='public' AND table_name='proveedor_categoria_tienda'))           AS pct_existe,
+  (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='proveedores_publicos' AND column_name='tipo_perfil')  AS vista_tiene_tipo_perfil;
+-- Esperado: 0 | 0 | false | false | 0
+*/

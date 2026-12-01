@@ -222,3 +222,86 @@ Tiendas se crean por el mismo path INSERT — con `auth.uid()` matcheando `auth_
 
 Sprint que la origina: directivas PO 2026-12-01 PM — ver mensaje con las 7 directivas.
 
+---
+
+## Acta Tiendas opción A v2 — SQL prod aplicado por PO 2026-12-01 ~19:54 UTC
+
+**Ejecutor**: PO.
+**Timing**: 2026-12-01 ~19:54 UTC.
+**Verificación independiente**: auditor via `supabase-prod-ro` MCP post-apply.
+
+### Verify matrix prod
+
+| Métrica | Esperado | Real prod |
+|---|---|---|
+| `tipo_perfil` columna + CHECK whitelist | 1 | **1** ✅ |
+| `check_tipo_perfil` definición | `(tipo_perfil = ANY ('servicios','tienda','ambos'))` | **matchea** ✅ |
+| Columnas `tienda_*` | 7 | **7** ✅ |
+| Seed `categorias_tienda` | 5 | **5** ✅ |
+| Policies RLS (categorias_tienda + proveedor_categoria_tienda) | 3 | **3** ✅ |
+| Indexes (`tipo_perfil` parcial + `zona_despacho` GIN) | 2 | **2** ✅ |
+| Vista `proveedores_publicos` con columnas nuevas | 4 | **4** ✅ |
+| Proveedores existentes con `tipo_perfil='servicios'` | 30 | **30** ✅ |
+| Visibles en vista proveedores_publicos | 30 | **30** ✅ |
+
+### Permisos aplicados (post-revisión PO — mínimo privilegio)
+
+Verificados via `pg_class.relacl` (porque `information_schema.role_table_grants` retornó `[]` por sesgo del rol MCP read-only — ver CLAUDE.md P6 excepción crítica 2026-08-14):
+
+```
+categorias_tienda:
+  postgres=arwdDxtm/postgres
+  anon=r/postgres                  (SELECT)
+  authenticated=r/postgres         (SELECT)
+  service_role=arwdDxtm/postgres   (ALL)
+
+proveedor_categoria_tienda:
+  postgres=arwdDxtm/postgres
+  anon=r/postgres                  (SELECT)
+  authenticated=arwd/postgres      (SELECT, INSERT, UPDATE, DELETE)
+  service_role=arwdDxtm/postgres   (ALL)
+```
+
+### Vista proveedores_publicos — `security_invoker=false` preservado
+
+`pg_class.reloptions` prod retorna `['security_invoker=false']` — la cláusula `WITH (security_invoker = false)` del bloque preservó la opción explícita que tenía en prod pre-apply. Sin esa cláusula, `CREATE OR REPLACE VIEW` la hubiera reseteado al default, con riesgo de cambio de comportamiento silencioso de RLS.
+
+### Smoke público prod post-apply (sin login, browser-anónimo)
+
+| Ruta | HTTP | TTFB |
+|---|---|---|
+| `/` | 200 | 599 ms |
+| `/explorar` | 200 | 529 ms |
+| `/servicios-funerarios` | 200 | 506 ms |
+| `/proveedor/a8957ef4-...` (random existente) | 200 | 1.57 s |
+
+**Estado**: ✅ cero regresión en flows públicos existentes.
+
+### Smoke staging con permisos mínimos aplicados (real caso de uso)
+
+Setup (service_role): 3 auth.users + 3 proveedores (tipo_perfil='tienda', tipo_entidad='empresa') con `tienda_tipo` variando `fisica`/`virtual`/`ambas`.
+
+Alta de vínculos categoría **como dueño** (SET LOCAL ROLE authenticated + `set_config('request.jwt.claims','{"sub":<uuid>}')` por cada tienda):
+- Dueño `eeeeeeee-...-001` (fisica) → INSERT 2 vínculos (alimento, accesorios). ✅
+- Dueño `eeeeeeee-...-002` (virtual) → INSERT 3 vínculos (alimento, juguetes, higiene). ✅
+- Dueño `eeeeeeee-...-003` (mixta) → INSERT 1 vínculo (general). ✅
+
+Grants mínimos + RLS `pct_owner_write` validados: cada dueño solo puede escribir sobre SUS vínculos.
+
+Lectura anon via `proveedores_publicos` + LEFT JOIN `proveedor_categoria_tienda` → retornó las 3 tiendas con `tienda_direccion`, `tienda_sitio_web`, `tienda_zona_despacho` + array de slugs categorías correcto por cada una.
+
+Lectura dueño (mixta) via `proveedores` con RLS Owner full access → retornó 1 row (solo su propio proveedor). ✅
+
+Cleanup DELETE auth.users cascade → 0 restantes en las 3 tablas.
+
+### Rollback v2 disponible
+
+Bloque completo (BEGIN/COMMIT + snapshot de vista pre-apply) comentado al final de `migrations/20261201_tiendas_directorio_opcion_a.sql`. Idempotente. Restaura la vista `proveedores_publicos` exactamente como estaba en prod antes del apply (49 columnas sin las 8 nuevas).
+
+### Deuda: wizard de registro tienda
+
+Formulario wizard (sprint tiendas-wizard, próximo) debe **avisar explícitamente** al dueño que `tienda_direccion` + `tienda_lat/lng` **serán públicas** en la ficha (la vista `proveedores_publicos` los expone sin redondear, a diferencia de `lat/lng` del proveedor servicios que van `round(x, 2)`). Decisión de producto correcta para local comercial — pero el consentimiento del operador debe ser explícito en el form.
+
+Anotado en el plan `docs/planes/tiendas-directorio-opcion-a-20261201-plan.md` § 10 (wizard — avisos de privacidad).
+
+
