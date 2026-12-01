@@ -101,8 +101,13 @@ export default function CategorySlider({
         ? `sticky ${stickyTopClass} bg-white/95 backdrop-blur border-b border-slate-100 z-20`
         : (isVitrina ? 'bg-white' : 'bg-white border-b border-slate-100');
 
+    // Padding-right del scroll:
+    //   - vitrina desktop con flecha derecha visible: 16 (padding) + 10 (flecha
+    //     w-10 half) = pr-14 para que el último tile no quede tapado bajo la
+    //     flecha (fix PO revisión v3 "Retratos con texto tapado").
+    //   - mobile: 12 para "última tile cortada" indicando más contenido.
     const scrollContainerClass = isVitrina
-        ? 'flex gap-3 overflow-x-auto py-2 scroll-smooth pr-12 md:pr-0 [&::-webkit-scrollbar]:hidden snap-x snap-mandatory'
+        ? `flex gap-3 overflow-x-auto py-2 scroll-smooth pr-12 ${canScrollRight ? 'md:pr-14' : 'md:pr-2'} [&::-webkit-scrollbar]:hidden snap-x snap-mandatory`
         : 'flex gap-2 overflow-x-auto py-3 scroll-smooth pr-10 md:pr-0 [&::-webkit-scrollbar]:hidden';
 
     return (

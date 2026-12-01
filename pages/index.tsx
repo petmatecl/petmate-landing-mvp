@@ -5,7 +5,7 @@ import { isPreOptimizedHost } from "../lib/imageOptimizer";
 import { useRouter } from "next/router";
 import { useState, useId, useRef, useEffect } from "react";
 import { mapJoinToServiceResult } from "../lib/serviceMapper";
-import { ServiceResult } from "../components/Explore/ServiceCard";
+import ServiceCard, { ServiceResult } from "../components/Explore/ServiceCard";
 import { COMUNAS_CHILE } from "../lib/comunas";
 import {
   Home, Sun, Footprints, MapPin, Scissors, Award, Stethoscope, Car, Camera,
@@ -630,7 +630,7 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           Formato vitrina: icono grande arriba + nombre abajo, más aire.
       ═══════════════════════════════════════════ */}
       {sliderCategorias.length > 0 && (
-        <section aria-labelledby="home-slider-vitrina" className="bg-white py-8 border-b border-slate-100">
+        <section aria-labelledby="home-slider-vitrina" className="bg-white pt-6 pb-4 md:pt-8 md:pb-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4 flex items-end justify-between gap-3">
             <h2 id="home-slider-vitrina" className="text-lg md:text-xl font-semibold text-slate-900">
               {selectedCategoryName ? `Servicios de ${selectedCategoryName}` : 'Explora por categoría'}
@@ -657,58 +657,69 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
       )}
 
       {/* ═══════════════════════════════════════════
-          SECCIÓN 2 — FRANJAS POR CATEGORÍA (pares)
-          Sprint home-carrusel (2026-11-12): subida antes de
-          "Por qué confiar" (swap de orden) — las franjas van
-          primero porque son el acceso directo al catálogo; el
-          bloque de confianza pasa a servir de refuerzo DESPUÉS
-          de ver los servicios reales.
+          SECCIÓN 2 — GRILLA ÚNICA FILTRABLE
+          Sprint SLIDER-CATEGORIAS revisión PO v3 (2026-12-01):
+          elimina FranjaDual agrupada (bug: elegir "Peluquería" mostraba
+          franja "Veterinario y Peluquería" con ambas). Reemplaza con
+          grilla simple controlada por el slider.
 
-          Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01): las
-          franjas se filtran según `selectedCategory` del slider.
-          Si categoría sin servicios → estado vacío con CTA proveedor.
+          Orden "Todas" (criterio PO):
+            1. Reales antes que ejemplos (es_ejemplo=false primero).
+            2. Round-robin por categoría (1 de cada cat en cada ronda)
+               para asegurar variedad.
+            3. Dentro de cada ronda: orden por created_at desc (más
+               recientes primero).
+            4. Limit 12 tarjetas (3×4 desktop, 2×6 mobile).
+
+          Categoría elegida: solo servicios de esa categoría, hasta 12.
       ═══════════════════════════════════════════ */}
       {(() => {
         if (!featuredServices || featuredServices.length === 0) return <PrelaunchDemandCapture />;
-        const por: Record<string, any[]> = {};
-        featuredServices.forEach((s: any) => {
-          const slug = s.categoria_slug || 'default';
-          if (!por[slug]) por[slug] = [];
-          if (por[slug].length < 10) por[slug].push(s);
-        });
-        const get = (slug: string) => por[slug] || [];
-        const totalAll = featuredServices.length;
-        if (totalAll === 0) return <PrelaunchDemandCapture />;
 
-        const pairs: Array<{
-          titulo: string; IconA: any; IconB: any;
-          slugA: string; slugB: string; labelA: string; labelB: string;
-        }> = [
-            { titulo: 'Cuidado y Guardería', IconA: Home, IconB: Sun, slugA: 'cuidado', slugB: 'guarderia', labelA: 'Cuidado y Hospedaje', labelB: 'Guardería' },
-            { titulo: 'Paseos y Adiestramiento', IconA: Footprints, IconB: Award, slugA: 'paseos', slugB: 'adiestramiento', labelA: 'Paseos', labelB: 'Adiestramiento' },
-            { titulo: 'Veterinario y Peluquería', IconA: Stethoscope, IconB: Scissors, slugA: 'veterinario', slugB: 'peluqueria', labelA: 'Veterinario', labelB: 'Peluquería' },
-            { titulo: 'Traslado y Fotografía', IconA: Car, IconB: Camera, slugA: 'traslado', slugB: 'fotografia', labelA: 'Traslado', labelB: 'Fotografía' },
-          ];
+        const GRID_LIMIT = 12;
+        type S = any;
 
-        // Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01) — filtrar
-        // pares según selectedCategory. null ("Todas"): todas las franjas.
-        // Otro slug: solo franjas que contienen ese slug como slugA o slugB.
-        const pairsVisibles = selectedCategory
-          ? pairs.filter(p => p.slugA === selectedCategory || p.slugB === selectedCategory)
-          : pairs;
+        // Separar reales vs ejemplos (los ejemplos quedan al final siempre).
+        const sortRealesPrimero = (a: S, b: S) => {
+          const ea = a.proveedor?.es_ejemplo ? 1 : 0;
+          const eb = b.proveedor?.es_ejemplo ? 1 : 0;
+          return ea - eb;
+        };
 
-        // Estado vacío: la categoría seleccionada no está en ningún par
-        // (ej. etologia, servicios-funerarios, fotografia, retratos) o
-        // sí está pero sin servicios reales. Muestra invitación a proveedor.
-        const hayServiciosVisibles = pairsVisibles.some(p => {
-          const sA = get(p.slugA);
-          const sB = get(p.slugB);
-          const matchA = !selectedCategory || p.slugA === selectedCategory;
-          const matchB = !selectedCategory || p.slugB === selectedCategory;
-          return (matchA && sA.length > 0) || (matchB && sB.length > 0);
-        });
+        let serviciosFiltrados: S[];
 
-        if (selectedCategory && !hayServiciosVisibles) {
+        if (selectedCategory) {
+          // Categoría específica: filtrar por slug + ordenar reales primero.
+          serviciosFiltrados = featuredServices
+            .filter((s: S) => s.categoria_slug === selectedCategory)
+            .sort(sortRealesPrimero)
+            .slice(0, GRID_LIMIT);
+        } else {
+          // "Todas": round-robin por categoría (variedad) + reales primero.
+          const porCat: Record<string, S[]> = {};
+          featuredServices.forEach((s: S) => {
+            const slug = s.categoria_slug || 'default';
+            if (!porCat[slug]) porCat[slug] = [];
+            porCat[slug].push(s);
+          });
+          Object.keys(porCat).forEach(slug => porCat[slug].sort(sortRealesPrimero));
+
+          const slugs = Object.keys(porCat);
+          const mixto: S[] = [];
+          let maxLen = Math.max(...slugs.map(s => porCat[s].length));
+          for (let round = 0; round < maxLen && mixto.length < GRID_LIMIT; round++) {
+            for (const slug of slugs) {
+              if (porCat[slug][round]) mixto.push(porCat[slug][round]);
+              if (mixto.length >= GRID_LIMIT) break;
+            }
+          }
+          // Reorden final: reales primero (para que la grilla no mezcle
+          // ejemplos entre reales incluso con round-robin).
+          serviciosFiltrados = mixto.sort(sortRealesPrimero);
+        }
+
+        // Estado vacío: categoría sin servicios.
+        if (selectedCategory && serviciosFiltrados.length === 0) {
           return (
             <section className="bg-white py-16 px-4 sm:px-6 lg:px-8">
               <div className="max-w-2xl mx-auto text-center">
@@ -732,31 +743,38 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           );
         }
 
+        if (serviciosFiltrados.length === 0) return <PrelaunchDemandCapture />;
+
+        // Tarjeta de invitación al final — texto ajustado por categoría.
+        const inviteText = selectedCategory && selectedCategoryName
+          ? `¿Ofreces ${selectedCategoryName}? Publica tu perfil y aparece aquí.`
+          : '¿Ofreces servicios para mascotas? Publica tu perfil.';
+
         return (
-          <div className="bg-white">
-            {pairsVisibles.map((p) => {
-              const sA = get(p.slugA);
-              const sB = get(p.slugB);
-              if (sA.length + sB.length === 0) return null;
-              return (
-                <FranjaDual
-                  key={`${p.slugA}-${p.slugB}`}
-                  titulo={p.titulo}
-                  IconA={p.IconA}
-                  IconB={p.IconB}
-                  serviciosA={sA}
-                  serviciosB={sB}
-                  slugA={p.slugA}
-                  slugB={p.slugB}
-                  labelA={p.labelA}
-                  labelB={p.labelB}
-                  onVerTodosA={() => router.push(`/explorar?categoria=${p.slugA}`)}
-                  onVerTodosB={() => router.push(`/explorar?categoria=${p.slugB}`)}
-                  onVerMas={() => router.push(`/explorar?categoria=${p.slugA},${p.slugB}`)}
-                />
-              );
-            })}
-          </div>
+          <section className="bg-white pb-12 px-4 sm:px-6 lg:px-8">
+            <div className="max-w-7xl mx-auto">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+                {serviciosFiltrados.map((s: S) => (
+                  <ServiceCard key={s.id} service={s as ServiceResult} />
+                ))}
+                {/* Tarjeta invitación — siempre al final de la grilla. */}
+                <Link
+                  href="/register?rol=proveedor"
+                  className="group flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-accent-300 bg-accent-50/40 hover:bg-accent-50 p-6 text-center min-h-[240px] transition-colors"
+                >
+                  <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent-100 text-accent-700 mb-3 group-hover:scale-110 transition-transform">
+                    <PlusCircle size={24} strokeWidth={1.75} />
+                  </div>
+                  <p className="text-sm font-medium text-accent-800 leading-snug">
+                    {inviteText}
+                  </p>
+                  <p className="text-xs text-accent-700 mt-2 font-semibold">
+                    Publicar mi servicio →
+                  </p>
+                </Link>
+              </div>
+            </div>
+          </section>
         );
       })()}
 
