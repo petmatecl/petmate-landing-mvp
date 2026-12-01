@@ -60,6 +60,7 @@ import {
 } from '../../../lib/formatFecha';
 import { resolverDonde } from '../../../lib/emails/resolvers';
 import { RecordatorioReservaEmail } from '../../../components/Emails/RecordatorioReservaEmail';
+import { hasOptedOut } from '../../../lib/emailOptOuts';
 
 const BATCH_LIMIT = 30;
 const SUB_BATCH = 5;
@@ -543,6 +544,16 @@ async function enviarRecordatorio(
     siteUrl: string,
 ): Promise<void> {
     const esTutor = destinatario === 'tutor';
+    // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 (2026-12-01) — chequeo opt-out
+    // previo al send. Category='recordatorios'. Si el destinatario (tutor o
+    // proveedor) hizo opt-out, el cron skippea su envío + la marca de este
+    // destinatario queda NULL (se re-intentará mañana — pero re-fallará
+    // mientras opt-out esté activo).
+    const destinatarioAuthId = esTutor ? e.tutor.authId : e.proveedor.authId;
+    if (await hasOptedOut(destinatarioAuthId, 'recordatorios', supabaseAdmin)) {
+        console.log('[recordatorio-reserva] skipped opt_out', { agendamientoId: e.agendamientoId, destinatario });
+        return;
+    }
     const to = esTutor ? e.tutor.email : e.proveedor.email;
     const nombreDestinatario = esTutor ? e.tutor.nombre : e.proveedor.nombre;
     const nombreOtro = esTutor ? e.proveedor.nombre : e.tutor.nombre;

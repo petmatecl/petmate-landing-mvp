@@ -37,6 +37,7 @@ import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { createClient } from '@supabase/supabase-js';
 import { resend } from '../../../lib/resend';
 import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
+import { hasOptedOut } from '../../../lib/emailOptOuts';
 import { InvitacionResenaEmail } from '../../../components/Emails/InvitacionResenaEmail';
 import { formatFechaServicioInline } from '../../../lib/formatFecha';
 import { logSupabaseError } from '../../../lib/logSupabaseError';
@@ -182,6 +183,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
                 logSupabaseError('api-cron:invitacion-resenas:auth_lookup', authErr, { tutorAuthId: e.tutorAuthId });
                 if (!authUser?.user?.email) {
                     failures.push({ id: e.agendamientoId, reason: 'no_email' });
+                    continue;
+                }
+
+                // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 (2026-12-01) —
+                // chequeo opt-out previo al send. Category='invitaciones'.
+                if (await hasOptedOut(e.tutorAuthId, 'invitaciones', supabaseAdmin)) {
+                    failures.push({ id: e.agendamientoId, reason: 'opted_out' });
                     continue;
                 }
 
