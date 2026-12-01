@@ -845,10 +845,31 @@ export default function ProveedorPage({ proveedor, servicios, globalRatingPromed
 // /api/revalidate/proveedor. Ninguna prop del gSSP dependía del user logueado;
 // favoritos y ownership son client-side. Perfiles suspendidos / sin proveedor
 // → notFound:true → Next cachea el 404.
-export const getStaticPaths: GetStaticPaths = async () => ({
-    paths: [],
-    fallback: 'blocking',
-});
+//
+// Sprint CACHE-FICHAS (2026-12-01 post-deploy caché frío) — pre-genera todas
+// las fichas de proveedores aprobados en build. Pre-sprint:
+// `paths: []` + `fallback: 'blocking'` → cada ficha se generaba on-demand
+// en el PRIMER hit post-deploy, con TTFB ~1.5s de penalización por el
+// gSSP bloqueante (fetch Supabase + render). Con varios merges diarios +
+// reset de caché ISR en cada deploy, los primeros usuarios post-merge
+// pagaban esa penalty. Post-sprint: build adds ~40s (54 páginas totales),
+// primera visita HIT inmediato. `fallback: 'blocking'` sigue para
+// proveedores nuevos aprobados entre builds.
+export const getStaticPaths: GetStaticPaths = async () => {
+    try {
+        const { data, error } = await supabase
+            .from('proveedores_publicos')
+            .select('id');
+        if (error || !data) return { paths: [], fallback: 'blocking' };
+        return {
+            paths: data.map(p => ({ params: { id: p.id } })),
+            fallback: 'blocking',
+        };
+    } catch (err) {
+        console.error('[getStaticPaths proveedor] fetch failed:', err);
+        return { paths: [], fallback: 'blocking' };
+    }
+};
 
 export const getStaticProps: GetStaticProps = async (context) => {
     const { id } = context.params as { id: string };
