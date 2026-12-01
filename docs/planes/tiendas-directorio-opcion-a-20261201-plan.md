@@ -13,7 +13,7 @@ Las 7 preguntas abiertas de §5 del doc de factibilidad se resolvieron así:
 
 | # | Pregunta | Decisión |
 |---|---|---|
-| 1 | URL de ficha tienda | `/proveedor/[id]` con layout condicional por `tipo_entidad='tienda'` |
+| 1 | URL de ficha tienda | `/proveedor/[id]` con layout condicional por `tipo_perfil IN ('tienda','ambos')` (v2 post-rechazo — ver §9 Historial) |
 | 2 | Dropdown Home | Reemplazado por **SLIDER-CATEGORIAS** (PR #261) — tiendas entra como chip en el slider |
 | 3 | Reseñas tienda | **NO** en MVP. Diferir hasta volumen ≥20 tiendas aprobadas |
 | 4 | Trust badge | Misma verificación (`verificacion_estado`) con checklist flexible admin |
@@ -23,29 +23,39 @@ Las 7 preguntas abiertas de §5 del doc de factibilidad se resolvieron así:
 
 ## 2. Modalidad online D (decisión PO 2026-12-01)
 
-El modelo de tienda contempla 3 modalidades:
+El modelo de tienda contempla 2 dimensiones independientes:
 
+- **`tipo_perfil`** (nueva columna v2): `servicios` | `tienda` | `ambos`. Describe el **modo de uso** del proveedor. Default `servicios` → flow histórico non-breaking.
+- **`tienda_tipo`** (solo para `tipo_perfil IN ('tienda','ambos')`): `fisica` | `virtual` | `ambas`. Describe la **modalidad de operación** de la tienda.
+
+Modalidades:
 - **`tienda_tipo='fisica'`**: local físico con dirección + horario. CTA primario: ver ubicación + contactar WhatsApp.
 - **`tienda_tipo='virtual'`**: solo online. CTA primario: `tienda_sitio_web` (link externo) + dispara GA4 event `tienda_cta_external_click`. Muestra `tienda_zona_despacho[]` ("Despacho en: Providencia, Ñuñoa, Las Condes…").
 - **`tienda_tipo='ambas'`**: ambas formas de contacto. Ficha muestra dirección + horario + CTA externa.
 
 El `tienda_sitio_web` sirve de CTA externa tanto en virtual como en ambas; dispara el mismo evento GA4 al click.
 
-## 3. SQL — verificado en staging 2026-12-01
+**`tipo_entidad` sigue intacto** (persona_natural | empresa) — describe la **figura legal** del proveedor. Una tienda típica usa `tipo_entidad='empresa'`, pero una tienda pequeña puede ser `tipo_entidad='persona_natural'`. Las dos dimensiones son ortogonales.
 
-Migration file: `migrations/20261201_tiendas_directorio_opcion_a.sql`.
+## 3. SQL v2 — verificado en staging 2026-12-01 con smoke real
+
+Migration file: `migrations/20261201_tiendas_directorio_opcion_a.sql` (v2 post-rechazo).
 
 **Aplicada en staging** (`jmtadvdkicyylcwjcmcl`) con resultado:
 
 | Verificación | Esperado | Real |
 |---|---|---|
-| Columnas nuevas `tienda_*` en `proveedores` | 7 | **7** ✅ |
+| Columna `tipo_perfil` + CHECK whitelist | 1 | **1** ✅ |
+| Columnas `tienda_*` en `proveedores` | 7 | **7** ✅ |
 | Seed `categorias_tienda` | 5 filas | **5** ✅ |
-| Policies RLS (`categorias_tienda` + `proveedor_categoria_tienda`) | 3 | **3** ✅ |
-| Indexes (tipo_entidad parcial + zona_despacho GIN) | 2 | **2** ✅ |
-| Check constraint `tienda_tipo IN ('fisica','virtual','ambas')` | 1 | **1** ✅ |
+| Policies RLS | 3 | **3** ✅ |
+| Indexes (`tipo_perfil` parcial + `zona_despacho` GIN) | 2 | **2** ✅ |
+| Vista `proveedores_publicos` con columnas nuevas | 4 | **4** ✅ |
+| GRANTs tabla (2 tablas × 3 roles) | 6 | **6** ✅ |
 
-**Bloque prod para GO del PO**: el SQL exacto está en `migrations/20261201_tiendas_directorio_opcion_a.sql`. Entrega al PO en mensaje separado con patrón snapshot/apply/verify/rollback — ver §7.
+**Smoke real adicional** (post-regla P6.3): INSERT 3 proveedores `tipo_perfil='tienda'` con variantes física/virtual/mixta + 6 vínculos categoría. SELECT como `anon` via `proveedores_publicos` → 3 tiendas con dirección/sitio_web/zona_despacho correctos. SELECT como `authenticated` con `set_config('request.jwt.claims')` del dueño → RLS "Owner full access" filtra a 1 row (el propio). DELETE FROM `auth.users` → cascade: 0 rows restantes en 3 tablas verificadas.
+
+**Bloque prod para GO del PO**: el SQL exacto está en `migrations/20261201_tiendas_directorio_opcion_a.sql` (BEGIN/COMMIT + verificación final). El bloque es idempotente + rollback incluido.
 
 ## 4. PRs y dependencias
 
@@ -72,6 +82,7 @@ Migration file: `migrations/20261201_tiendas_directorio_opcion_a.sql`.
 Declaración TS para el modelo. Cero dependencia de BD; usable en mocks + componentes antes del apply SQL.
 
 ```ts
+export type TipoPerfil = 'servicios' | 'tienda' | 'ambos';
 export type TiendaTipo = 'fisica' | 'virtual' | 'ambas';
 
 export interface TiendaData {
@@ -80,6 +91,7 @@ export interface TiendaData {
     logo?: string | null;
     bio?: string | null;
     comuna?: string | null;
+    tipo_perfil: TipoPerfil;
     tienda_tipo: TiendaTipo;
     tienda_direccion?: string | null;
     tienda_horario?: Record<string, string> | null;
@@ -89,6 +101,14 @@ export interface TiendaData {
     tienda_lng?: number | null;
     categorias_tienda?: Array<{ slug: string; nombre: string }>;
     verificacion_estado?: 'sin_enviar' | 'pendiente' | 'aprobado' | 'rechazado';
+}
+
+export function esTienda(tipoPerfil: string | null | undefined): boolean {
+    return tipoPerfil === 'tienda' || tipoPerfil === 'ambos';
+}
+
+export function ofreceServicios(tipoPerfil: string | null | undefined): boolean {
+    return tipoPerfil === 'servicios' || tipoPerfil === 'ambos';
 }
 ```
 
@@ -173,8 +193,28 @@ SELECT 'post_check' as metric, COUNT(*)::text as valor
 
 ## 8. Siguiente acción
 
-1. **PR A merge autónomo** (este doc + migration file + types).
-2. **PR B `tiendas-ui-base`** autónomo CI verde + capturas de mocks al PO.
-3. **Telegram urgency=decision** al PO con bloque SQL prod completo.
-4. PO aplica en Studio + confirma `success` → acta `docs/bitacora/incidentes-20261201-tiendas-sql.md`.
-5. Arranque PRs C-G secuencial.
+1. **PR A merge** tras CI verde del rediseño v2 (migration file + plan + types ajustados).
+2. **PR B `tiendas-ui`** (TiendaCard + TiendaFichaView mockables) local sin push hasta cola CI.
+3. **Telegram urgency=decision** al PO con bloque SQL v2 + evidencia smoke real.
+4. PO aplica en Studio + confirma verify matrix → acta en `docs/bitacora/incidentes-20261201.md`.
+5. Arranque PRs C-G secuencial post-apply.
+
+## 9. Historial — v1 rechazado + rediseño v2
+
+### v1 (2026-12-01 AM, rechazada por el PO)
+
+Usaba `tipo_entidad='tienda'` en el índice parcial sin modificar el CHECK existente (`tipo_entidad IN ('persona_natural','empresa')`). El bloque habría aplicado sin error — pero el primer INSERT real de una tienda con `tipo_entidad='tienda'` habría reventado con `23514 check_violation`.
+
+**La verificación en staging no lo detectó porque solo contó columnas/policies/indexes — no intentó un INSERT real.** Staging y prod tienen el mismo CHECK → el error era de verificación, no divergencia de esquema.
+
+Regla permanente que originó esto: **P6.3** en CLAUDE.md — SQL prod requiere escritura real del caso de uso en staging + comparación de esquema contra prod.
+
+### v2 (2026-12-01 PM, aplicada en staging)
+
+- Columna nueva `tipo_perfil text NOT NULL DEFAULT 'servicios' CHECK IN ('servicios','tienda','ambos')` separada de `tipo_entidad`.
+- Índice parcial usa `tipo_perfil IN ('tienda','ambos')`.
+- Cubre "negocio tienda que además ofrece servicios" via `tipo_perfil='ambos'`.
+- Vista `proveedores_publicos` extendida con las 8 columnas nuevas.
+- GRANTs permissive + RLS strict (patrón `categorias_servicio`).
+- BEGIN/COMMIT + verificación final + rollback incluido.
+- Smoke real staging: insert 3 tiendas + lectura anon/dueño + delete cascade. Evidencia en acta.
