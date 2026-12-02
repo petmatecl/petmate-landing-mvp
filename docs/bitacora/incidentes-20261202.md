@@ -40,6 +40,55 @@ El único acto que requiere GO explícito en el turno vigente es **merge de un P
 
 **Regla escrita en respuesta directa del PO 2026-12-02**: "No necesitas GO para diagnosticar un fail, hacer rebase, ni correr CI de PRs ya autorizados."
 
+## 2ter. Voseo 7ª instancia — "preferís" tras declarar el pase anti-voseo (mismo día)
+
+**Qué pasó**: en la respuesta del PO sobre tuteo 6ª + regla antídoto sintáctico declarada, el **mismo mensaje de respuesta del auditor** terminó con "¿preferís revisar el refactor en el preview primero?". El filtro por sufijo `-ís` no atrapó la palabra porque el auditor (a) no hizo el pase antes de enviar o (b) lo hizo mentalmente y falló. 7ª instancia en menos de 24 h desde la 5ª.
+
+**Causa raíz del antídoto anterior**: la regla "grep mental de sufijos -ás/-és/-ís" asume disciplina sostenida de escaneo. Falla cuando el auditor escribe apurado y confía en memoria. No es checklist ejecutable.
+
+**Antídoto raíz definitivo — lista explícita obligatoria pre-envío al PO**:
+
+Antes de enviar CUALQUIER respuesta al PO, el auditor hace **grep textual** del borrador buscando las palabras EXACTAS de esta lista. Si aparece cualquiera, se reemplaza por su forma tú. No es un pase conceptual; es un match de cadena carácter-por-carácter:
+
+**Formas indicativas (presente, presente perfecto):**
+- `querés` → `quieres`
+- `preferís` → `prefieres`
+- `decís` → `dices`
+- `esperás` → `esperas`
+- `podés` → `puedes`
+- `tenés` → `tienes`
+- `sabés` → `sabes`
+- `avisás` → `avisas`
+- `confirmás` → `confirmas`
+- `decidís` → `decides`
+- `necesitás` → `necesitas`
+- `navegás` → `navegas`
+- `pegás` → `pegas`
+- `mergeás` → `mergeas`
+- `sos` (del verbo ser) → `eres`
+- `hablás` → `hablas`
+- `venís` → `vienes`
+- `vos` (pronombre) → `tú` o eliminar
+
+**Imperativos (singular vos → singular tú):**
+- `fijate` → `fíjate`
+- `avisame` → `avísame`
+- `mirá` → `mira`
+- `decime` → `dime`
+- `pasame` → `pásame`
+- `contame` → `cuéntame`
+- `tomá` → `toma`
+- `dejá` → `deja`
+- `andá` → `anda` o `ve`
+- `hacé` → `haz`
+- `poné` → `pon`
+- `escribí` → `escribe`
+- `revisá` → `revisa`
+- `confirmá` → `confirma`
+- `elegí` → `elige`
+
+Este checklist se consulta como lista literal pre-envío. No se "reescribe de memoria".
+
 ## 2bis. Voseo 6ª instancia — "esperás, decís, querés, decidís" (mismo día)
 
 **Qué pasó**: en el check-in de las 21:05 UTC, el auditor escribió al PO 4 verbos voseados en el mismo mensaje — "esperás ver el preview", "si decís autónomo", "querés planes cortos", "mientras decidís". Correctos en tuteo: "esperas, dices, quieres, decides". El PO lo cuenta como 6ª instancia (la 5ª fue "querés" horas antes el mismo día, documentada abajo).
