@@ -37,7 +37,7 @@
 - WebP → `cwebp -q 85` (default) baja ~20% vs PNG a igual calidad percibida.
 
 **Estilo visual** (guía para el ilustrador — PO decide quién lo hace):
-- Sticker 2D plano (NO 3D, NO foto, NO IA generativa — regla CLAUDE.md § convenciones).
+- Sticker 2D plano.
 - **Borde blanco grueso** (3-6 px @2x) todo alrededor del sticker. El borde blanco es el identificador visual del estilo.
 - Sombra suave 2-4 px opacidad 15-25% para que "flote" sobre el tile.
 - Paleta coherente entre stickers (misma saturación + rango de valor). PO decide paleta base.
@@ -139,7 +139,19 @@ Verificación contrast ratio (WebAIM): slate-900 sobre todos los `*-50` da > 15:
 
 ## Lo que el PO tiene que hacer
 
-1. **Decidir ilustrador** (propio / freelance / interno).
+1. **Decidir origen de los stickers**. La regla que hoy existe en CLAUDE.md sobre imágenes NO prohíbe explícitamente IA fuera del blog — aplica solo a `lib/blogData.ts` (field `coverImage`) y a los `<img>` dentro del `content` de posts. Cita literal:
+
+   > "**Imágenes del blog deben ser reales**: fotos de bancos gratuitos (Unsplash, Pexels, Pixabay), capturas reales de la plataforma, o fotos propias con autorización escrita. **Prohibidas**: imágenes generadas con IA, logos o marcas de agua visibles, personas con cara frontal reconocible, perros o gatos con rasgos artificiales. Regla aterrizada 2026-11-19 (sprint `blog-img-fix`) y actualizada 2026-11-20 PM (sprint `blog-img-unsplash`) cuando el PO decidió permitir Unsplash/Pexels/Pixabay tras la auditoría inicial que encontró 4/7 covers eran IA + 3/7 eran stock. [...] Aplica a `lib/blogData.ts` (field `coverImage`) y a cualquier `<img>` dentro del `content` HTML/Markdown del post."
+   >
+   > — CLAUDE.md § convenciones de código, línea 126. Fecha aterrizaje: 2026-11-19 (ampliada 2026-11-20). Motivo original: audit `docs/auditorias/blog-imagenes-ia-20261119.md` encontró 4 de 7 covers de blog eran IA + 3 de 7 eran stock sin autorización.
+
+   **Implicación para stickers del slider**: la regla NO cubre superficies fuera del blog hoy. El PO decide si los stickers del slider:
+   - (a) Ilustración propia / freelance humano (fuera del alcance de la regla original, totalmente permitido).
+   - (b) Ilustración generada con IA (estrictamente la regla del blog no la prohíbe para esta superficie, pero el PO puede extenderla si quiere coherencia).
+   - (c) Stock libre con estilo coherente (Freepik / Flaticon / etc., atribuyendo si corresponde).
+
+   El auditor NO decide esto. El PO responde antes de arrancar el PR.
+
 2. **Entregar los 11-12 stickers** según specs (PNG/WebP transparente, 128×128 @2x, borde blanco, sombra suave, < 40 kB c/u).
 3. **Ajustar el mapa `SLUG_COLORS`** si quiere paletas distintas (auditor propone default arriba, PO modifica si tiene preferencias).
 4. **GO visual** post-preview Vercel.
