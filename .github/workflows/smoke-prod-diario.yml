@@ -174,50 +174,64 @@ jobs:
           fi
 
       # ────────────────────────────────────────────────────────────────────
-      # Sprint cron-health (2026-12-02, pedido PO) — chequeo de que cada
-      # cron diario registró corrida en las últimas 26 horas vía endpoint
-      # de salud protegido `/api/health/cron-runs`. Cero exposición de
-      # credenciales Supabase al runner: el endpoint corre en Vercel con el
-      # service role y solo devuelve nombre + hours_ago + is_stale.
+      # Sprint cron-health (2026-12-02, pedido PO + ajuste sobre scope del
+      # token) — chequeo de que cada cron diario registró corrida en las
+      # últimas 26 horas vía endpoint de salud protegido
+      # `/api/health/cron-runs`. Cero exposición de credenciales Supabase al
+      # runner: el endpoint corre en Vercel con service role y solo devuelve
+      # {name, hours_ago} por cada cron.
+      #
+      # Secret dedicado: HEALTH_CHECK_TOKEN (solo lectura, autoriza
+      # únicamente este endpoint). NO usa CRON_SECRET — ese secreto
+      # autoriza disparar crons que envían correos, no debe salir de Vercel.
+      #
+      # Umbral stale y evaluación corren en el workflow (cliente), no en el
+      # endpoint. El endpoint es lo más chico posible.
       # ────────────────────────────────────────────────────────────────────
       - name: Chequear cron_runs últimas 26h (watchdog crons)
         id: cron_health
         if: always()
         env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          HEALTH_CHECK_TOKEN: ${{ secrets.HEALTH_CHECK_TOKEN }}
         run: |
           set -o pipefail
-          if [ -z "$CRON_SECRET" ]; then
-            echo "has_stale_crons=false" >> $GITHUB_OUTPUT
-            echo "stale_names=" >> $GITHUB_OUTPUT
-            echo "[cron-health] CRON_SECRET no seteado en GitHub Secrets — skipeo chequeo (no es error)"
+          STALE_UMBRAL_HORAS=26
+
+          if [ -z "$HEALTH_CHECK_TOKEN" ]; then
+            echo "has_stale_crons=true" >> $GITHUB_OUTPUT
+            echo "stale_names=HEALTH_CHECK_TOKEN no configurado en GitHub Secrets" >> $GITHUB_OUTPUT
+            echo "[cron-health] FAIL — HEALTH_CHECK_TOKEN no seteado en GitHub Secrets."
+            echo "[cron-health] El watchdog no puede consultar el endpoint. Seteá el secret en Settings → Secrets → Actions."
             exit 0
           fi
 
           HTTP_CODE=$(curl -sS -o /tmp/cron-health.json -w "%{http_code}" \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Authorization: Bearer ${HEALTH_CHECK_TOKEN}" \
             "https://www.pawnecta.com/api/health/cron-runs") || HTTP_CODE="000"
 
           if [ "$HTTP_CODE" != "200" ]; then
             echo "has_stale_crons=true" >> $GITHUB_OUTPUT
             echo "stale_names=endpoint HTTP ${HTTP_CODE}" >> $GITHUB_OUTPUT
-            echo "[cron-health] endpoint respondió HTTP ${HTTP_CODE}, cuerpo:"
-            cat /tmp/cron-health.json || true
+            echo "[cron-health] endpoint respondió HTTP ${HTTP_CODE}"
             exit 0
           fi
 
-          STALE_COUNT=$(jq -r '.stale_count // 0' /tmp/cron-health.json)
-          echo "[cron-health] stale_count=${STALE_COUNT}"
-          jq '.' /tmp/cron-health.json
+          # Evaluar stale cliente-side: hours_ago >= 26 OR null.
+          STALE=$(jq -r --argjson umbral "$STALE_UMBRAL_HORAS" \
+            '[.crons[] | select(.hours_ago == null or .hours_ago >= $umbral) | "\(.name)=\(.hours_ago // "null")h"] | join(" | ")' \
+            /tmp/cron-health.json)
 
-          if [ "$STALE_COUNT" = "0" ]; then
+          if [ -z "$STALE" ]; then
             echo "has_stale_crons=false" >> $GITHUB_OUTPUT
+            echo "[cron-health] OK — todos los crons registraron corrida en las últimas ${STALE_UMBRAL_HORAS}h."
+            jq '.' /tmp/cron-health.json
             exit 0
           fi
 
           echo "has_stale_crons=true" >> $GITHUB_OUTPUT
-          STALE=$(jq -r '[.crons[] | select(.is_stale) | "\(.name)=\(.hours_ago // "null")h"] | join(" | ")' /tmp/cron-health.json)
           echo "stale_names=${STALE}" >> $GITHUB_OUTPUT
+          echo "[cron-health] STALE detectado: ${STALE}"
+          jq '.' /tmp/cron-health.json
 
       - name: Alertar Telegram si hay crons stale (watchdog cron_runs)
         if: always() && steps.cron_health.outputs.has_stale_crons == 'true'

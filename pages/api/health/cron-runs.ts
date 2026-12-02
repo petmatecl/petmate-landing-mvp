@@ -1,18 +1,26 @@
 // pages/api/health/cron-runs.ts
 // ----------------------------------------------------------------------------
 // Endpoint de salud para observabilidad de crons.
-// Sprint cron-health (2026-12-02, pedido PO 2026-12-02) — extensión al
-// workflow `.github/workflows/smoke-prod-diario.yml` para alertar via
-// Telegram si un cron diario no registró corrida en las últimas 26 horas.
+// Sprint cron-health (2026-12-02, pedido PO 2026-12-02 + ajuste PO mismo día
+// sobre scope del token) — extensión al workflow
+// `.github/workflows/smoke-prod-diario.yml` para alertar via Telegram si un
+// cron diario no registró corrida en las últimas 26 horas.
 //
 // Diseño:
 // - Lee `public.cron_runs` con service role (credenciales viven solo en
 //   Vercel runtime, nunca expuestas al GitHub runner).
-// - Retorna por cada cron canónico:
-//     {name, last_run_at, hours_ago, is_stale (hours_ago >= 26 OR null)}
-// - Protegido por CRON_SECRET bearer (mismo que ya protege los crons
-//   productivos — cero env var nueva).
-// - Zero PII. Solo nombres de cron + timestamps + boolean.
+// - Retorna por cada cron canónico: {name, hours_ago}. Nada más. No
+//   last_run_at, no is_stale, no checked_at, no umbral. El cliente
+//   (workflow smoke-prod-diario) compara contra su propio umbral.
+// - Protegido por HEALTH_CHECK_TOKEN **dedicado y de solo lectura** —
+//   no reutiliza CRON_SECRET (ese autoriza a disparar crons que envían
+//   correos y no debe copiarse a GitHub Secrets).
+// - Comparación del token en tiempo constante (timingSafeEqual) para
+//   neutralizar oráculo de bytes vía timing.
+// - 401 sin cuerpo-pista si el token falta o no coincide. Cero body
+//   diferente entre "token ausente" y "token mal". Cero logs del valor
+//   recibido — zero oráculo.
+// - Zero PII. Solo nombres de cron + horas decimales.
 //
 // Lista canónica de crons diarios: hardcoded en CRONES_DIARIOS. Cuando se
 // agrega un cron nuevo al `vercel.json` con frecuencia diaria o menor,
@@ -22,7 +30,7 @@
 // ----------------------------------------------------------------------------
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createClient } from '@supabase/supabase-js';
-import { validateCronRequest } from '../../../lib/cronGuard';
+import { timingSafeEqual } from 'crypto';
 
 const CRONES_DIARIOS = [
     'invitacion-resenas',
@@ -32,32 +40,44 @@ const CRONES_DIARIOS = [
     'cleanup-visitas-tracking',
 ] as const;
 
-const STALE_UMBRAL_HORAS = 26;
-
 type CronHealth = {
     name: string;
-    last_run_at: string | null;
     hours_ago: number | null;
-    is_stale: boolean;
 };
 
+function verifyHealthToken(req: NextApiRequest): boolean {
+    const expected = process.env.HEALTH_CHECK_TOKEN;
+    if (!expected) return false;
+    const authHeader = req.headers.authorization;
+    const provided = authHeader?.startsWith('Bearer ')
+        ? authHeader.slice(7)
+        : null;
+    if (!provided) return false;
+    const providedBuf = Buffer.from(provided);
+    const expectedBuf = Buffer.from(expected);
+    if (providedBuf.length !== expectedBuf.length) return false;
+    try {
+        return timingSafeEqual(providedBuf, expectedBuf);
+    } catch {
+        return false;
+    }
+}
+
 async function handler(req: NextApiRequest, res: NextApiResponse) {
-    if (!validateCronRequest(req, res)) return;
-    // NO aplicamos skipIfNonProd: este endpoint debe funcionar en producción
-    // (donde los crons registran) para que el workflow smoke-prod-diario pueda
-    // consultarlo contra pawnecta.com. En staging devuelve datos de staging,
-    // sin alarma — el workflow solo apunta a prod.
+    if (req.method !== 'GET') {
+        return res.status(401).end();
+    }
+    if (!verifyHealthToken(req)) {
+        return res.status(401).end();
+    }
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!supabaseUrl || !serviceKey) {
-        return res.status(500).json({ error: 'Missing Supabase config' });
+        return res.status(500).end();
     }
     const supabaseAdmin = createClient(supabaseUrl, serviceKey);
 
-    // Una sola query: MAX(started_at) agrupado por cron_name. Rápida — la tabla
-    // cron_runs tiene índice sobre (cron_name, started_at DESC) implícito por
-    // el patrón de uso (ver migrations/20261201_cron_runs.sql).
     const { data, error } = await supabaseAdmin
         .from('cron_runs')
         .select('cron_name, started_at')
@@ -65,11 +85,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         .order('started_at', { ascending: false });
 
     if (error) {
-        return res.status(500).json({ error: 'cron_runs query failed', detail: error.message });
+        return res.status(500).end();
     }
 
-    // Agrupar en memoria: el order DESC de arriba nos da el last_run_at con el
-    // primer hit por cron_name.
     const lastByName = new Map<string, string>();
     for (const row of (data || [])) {
         if (!lastByName.has(row.cron_name)) {
@@ -81,25 +99,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const crons: CronHealth[] = CRONES_DIARIOS.map((name) => {
         const lastIso = lastByName.get(name) ?? null;
         if (!lastIso) {
-            return { name, last_run_at: null, hours_ago: null, is_stale: true };
+            return { name, hours_ago: null };
         }
         const hoursAgo = (nowMs - new Date(lastIso).getTime()) / 36e5;
-        return {
-            name,
-            last_run_at: lastIso,
-            hours_ago: Math.round(hoursAgo * 10) / 10,
-            is_stale: hoursAgo >= STALE_UMBRAL_HORAS,
-        };
+        return { name, hours_ago: Math.round(hoursAgo * 10) / 10 };
     });
 
-    const staleCount = crons.filter((c) => c.is_stale).length;
-
-    return res.status(200).json({
-        crons,
-        stale_count: staleCount,
-        umbral_horas: STALE_UMBRAL_HORAS,
-        checked_at: new Date().toISOString(),
-    });
+    return res.status(200).json({ crons });
 }
 
 export default handler;
