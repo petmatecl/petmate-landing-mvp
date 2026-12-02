@@ -54,6 +54,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { resend } from '../../../lib/resend';
 import { skipIfNonProd, validateCronRequest, isBypassEnvAllowed } from '../../../lib/cronGuard';
+import { withCronRun } from '../../../lib/cronRuns';
 import {
     formatRangoNoches, formatRangoNochesPartes, ymdChile,
     formatFechaSinHora, formatHoraCorta, formatBloqueHorarioSinFecha,
@@ -98,19 +99,19 @@ type Elegible = {
     checkOutHora: string | null;
 };
 
-async function handler(req: NextApiRequest, res: NextApiResponse) {
-    if (!validateCronRequest(req, res)) return;
+async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordEnd: (status: 'success'|'error'|'skipped_env'|'skipped_guard', details?: Record<string, unknown>|null) => Promise<void> }) {
+    if (!validateCronRequest(req, res)) { await ctx.recordEnd('skipped_guard', { reason: 'validateCronRequest' }); return; }
 
     // Sprint RESEND-STAGING-SPLIT addendum (2026-12-01): bypassEnv gate
     // via isBypassEnvAllowed() — bloqueado en prod aunque CRON_SECRET se filtre.
     const bypassEnv = req.query.bypassEnv === '1' && isBypassEnvAllowed();
-    if (!bypassEnv && skipIfNonProd(req, res)) return;
+    if (!bypassEnv && skipIfNonProd(req, res)) { await ctx.recordEnd('skipped_env', { env: process.env.VERCEL_ENV ?? 'unknown' }); return; }
 
     const dryRun = req.query.dryRun === '1';
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!supabaseUrl || !serviceKey) return res.status(500).json({ error: 'Missing config' });
+    if (!supabaseUrl || !serviceKey) { await ctx.recordEnd('error', { reason: 'missing_config' }); return res.status(500).json({ error: 'Missing config' }); }
     const supabaseAdmin = createClient(supabaseUrl, serviceKey);
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.pawnecta.com';
 
@@ -307,6 +308,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         }
 
         if (dryRun) {
+            await ctx.recordEnd('success', { dryRun: true, candidates: candidatos?.length ?? 0, elegibles: elegibles.length });
             return res.status(200).json({
                 success: true,
                 dryRun: true,
@@ -493,6 +495,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             timestamp: new Date().toISOString(),
         });
 
+        await ctx.recordEnd('success', {
+            candidates: candidatos?.length ?? 0,
+            eligible: elegibles.length,
+            sentTutor,
+            sentProveedor,
+            failures: failures.length,
+        });
         return res.status(200).json({
             success: true,
             now: new Date(nowMs).toISOString(),
@@ -501,8 +510,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             sent: { tutor: sentTutor, proveedor: sentProveedor },
             failures,
         });
-    } catch (err) {
+    } catch (err: any) {
         console.error('Error en cron recordatorio-reserva:', err);
+        await ctx.recordEnd('error', { message: String(err?.message || err) });
         return res.status(500).json({ error: 'Internal error' });
     }
 }
@@ -534,7 +544,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 //
 // Otros 2 candidatos anotados en BACKLOG como "aplicar solo si aparece
 // caso concreto sin traza" (notifications/create, disponibilidad-noches).
-export default wrapApiHandlerWithSentry(handler, '/api/cron/recordatorio-reserva');
+export default wrapApiHandlerWithSentry(withCronRun('recordatorio-reserva', handler), '/api/cron/recordatorio-reserva');
 
 // ----------------------------------------------------------------------------
 // enviarRecordatorio — envía email (via Resend con RecordatorioReservaEmail

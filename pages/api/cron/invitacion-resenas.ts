@@ -37,6 +37,7 @@ import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { createClient } from '@supabase/supabase-js';
 import { resend } from '../../../lib/resend';
 import { skipIfNonProd, validateCronRequest, isBypassEnvAllowed } from '../../../lib/cronGuard';
+import { withCronRun } from '../../../lib/cronRuns';
 import { hasOptedOut } from '../../../lib/emailOptOuts';
 import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
 import { buildUnsubscribeHeaders } from '../../../lib/emails/unsubscribeHeaders';
@@ -48,8 +49,8 @@ import type React from 'react';
 const BUFFER_HORAS = 24;
 const BATCH_LIMIT = 30;
 
-async function handler(req: NextApiRequest, res: NextApiResponse) {
-    if (!validateCronRequest(req, res)) return;
+async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordEnd: (status: 'success'|'error'|'skipped_env'|'skipped_guard', details?: Record<string, unknown>|null) => Promise<void> }) {
+    if (!validateCronRequest(req, res)) { await ctx.recordEnd('skipped_guard', { reason: 'validateCronRequest' }); return; }
 
     // Gate de entorno. Se saltea con ?bypassEnv=1 (autenticado por secret),
     // util para smoke en staging con datos controlados. **isBypassEnvAllowed
@@ -57,13 +58,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // PO): un parámetro que salta chequeos en un endpoint cron no puede
     // estar disponible en prod aunque el CRON_SECRET se filtre.
     const bypassEnv = req.query.bypassEnv === '1' && isBypassEnvAllowed();
-    if (!bypassEnv && skipIfNonProd(req, res)) return;
+    if (!bypassEnv && skipIfNonProd(req, res)) { await ctx.recordEnd('skipped_env', { env: process.env.VERCEL_ENV ?? 'unknown' }); return; }
 
     const dryRun = req.query.dryRun === '1';
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!supabaseUrl || !serviceKey) {
+        await ctx.recordEnd('error', { reason: 'missing_config' });
         return res.status(500).json({ error: 'Missing config' });
     }
     const supabaseAdmin = createClient(supabaseUrl, serviceKey);
@@ -164,6 +166,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         }
 
         if (dryRun) {
+            await ctx.recordEnd('success', { dryRun: true, elegibles: elegibles.length });
             return res.status(200).json({
                 success: true,
                 dryRun: true,
@@ -257,6 +260,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             }
         }
 
+        await ctx.recordEnd('success', {
+            candidates: candidatos?.length ?? 0,
+            eligible: elegibles.length,
+            sent,
+            failures: failures.length,
+        });
         return res.status(200).json({
             success: true,
             candidates: candidatos?.length ?? 0,
@@ -264,11 +273,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             sent,
             failures,
         });
-    } catch (err) {
+    } catch (err: any) {
         // Sweep #1 finding [70]: sin `details` en el response.
         console.error('Error en cron invitacion-resenas:', err);
+        await ctx.recordEnd('error', { message: String(err?.message || err) });
         return res.status(500).json({ error: 'Internal error' });
     }
 }
 
-export default wrapApiHandlerWithSentry(handler, '/api/cron/invitacion-resenas');
+export default wrapApiHandlerWithSentry(withCronRun('invitacion-resenas', handler), '/api/cron/invitacion-resenas');
