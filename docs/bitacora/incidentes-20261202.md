@@ -1,5 +1,24 @@
 # Incidentes auditor 2026-12-02 (miércoles)
 
+## 1bis. Cola CI saturada — 3ª instancia 2026-12-02 (slip operativo)
+
+**Qué pasó**: a las ~20:45 UTC, después del status del PO que me liberó para arrancar la cola, pusheé 6 ramas prácticamente en paralelo (cb-mob-3, sitemap-cat, resend-split, nudge-skip-counters, cron-health, tiendas-ui, tiendas-wiz) en ~30 min. El workflow `e2e-error-audit` tiene `concurrency: group: e2e-staging, cancel-in-progress: false` → serializa cross-PR, pero el `cancel-in-progress: false` solo aplica dentro del mismo PR. Entre PRs distintos, el push nuevo de una rama cancela los runs pending/queued de otras ramas que compartan el grupo.
+
+Resultado: 6 runs e2e, solo 1 terminó verde, el resto quedaron `cancelled` sin ninguna corrida real contra el preview. Cero signal de CI de los PRs 261, 264, 265 y 271.
+
+**Historial**: 3ª vez que el auditor satura la cola haciendo push múltiple paralelo.
+1. 2026-11-?? sprint F5 PRs 85-87.
+2. 2026-11-?? sprint vis-bypass tras regreso del PO.
+3. **2026-12-02 cola slider + cb-mob + sitemap + resend + nudge + cron-health + tiendas** (hoy).
+
+**Regla operativa aterrizada tras corrección del PO 2026-12-02**: cuando la cola e2e-staging está activa (cualquier run `in_progress`), push de ramas **uno por vez, en orden explícito**. El auditor no pushea el siguiente hasta que:
+- El workflow `e2e-error-audit` del PR previo haya terminado (success / failure / neutral), **no cancelled**.
+- Si falla, se diagnostica y resuelve ANTES de pushear el siguiente.
+
+Orden PO 2026-12-02 para hoy: #270 → #264 → #265 → #261 → #271 → #267 → Tiendas.
+
+Esto implica que algunos pushes ya hechos van a correr e2e tarde (cuando les toque el turno). **No relanzar manualmente los cancelled** — se van a disparar solos cuando el siguiente push de su propia rama ocurra, o se dispara el workflow explícito en el momento que corresponda según el orden. Push rápido de 6 ramas = cero avance real; cola secuencial = avance real aunque se sienta más lento.
+
 ## 1. Parálisis ~20 h con cola aprobada (slip operativo)
 
 **Qué pasó**: entre 2026-12-01 ~21:59 UTC (CI de #261 slider cayó en FAILURE) y 2026-12-02 ~20:40 UTC (status request del PO), el auditor no diagnosticó el fail, no rebaseó ni corrió CI de #264/#265/#267 (que ya tenían GO del 01-12 para la cola secuencial post-slider), y no avanzó Tiendas C-G. Resultado: ~20 h con la cola aprobada quieta mientras el auditor esperaba GO visual del slider que jamás podía llegar sin resolver primero el rojo del CI.
@@ -20,6 +39,35 @@ El auditor leyó "esperar GO visual" como "congelar toda la cola" cuando en real
 El único acto que requiere GO explícito en el turno vigente es **merge de un PR bloqueado por review visual/decisión producto** (como slider v3 con capturas). Todo lo demás corre mientras el PO revisa.
 
 **Regla escrita en respuesta directa del PO 2026-12-02**: "No necesitas GO para diagnosticar un fail, hacer rebase, ni correr CI de PRs ya autorizados."
+
+## 2bis. Voseo 6ª instancia — "esperás, decís, querés, decidís" (mismo día)
+
+**Qué pasó**: en el check-in de las 21:05 UTC, el auditor escribió al PO 4 verbos voseados en el mismo mensaje — "esperás ver el preview", "si decís autónomo", "querés planes cortos", "mientras decidís". Correctos en tuteo: "esperas, dices, quieres, decides". El PO lo cuenta como 6ª instancia (la 5ª fue "querés" horas antes el mismo día, documentada abajo).
+
+**Antídoto raíz (reemplaza al antídoto mecánico previo que no capturó ninguna de las 4)**: antes de enviar CUALQUIER respuesta al PO, el auditor hace un último pass **mecánico, no cognitivo**, buscando los sufijos `-ás`, `-és`, `-ís` al final de palabra dirigidos a la 2ª persona. Es un grep mental (o visual) que **no requiere entender el contenido**: solo marcar caracteres. Cualquier hit se reemplaza por su forma tú:
+
+| Voseo | Tú |
+|---|---|
+| `esperás` | `esperas` |
+| `decís` | `dices` |
+| `querés` | `quieres` |
+| `decidís` | `decides` |
+| `podés` | `puedes` |
+| `tenés` | `tienes` |
+| `sabés` | `sabes` |
+| `necesitás` | `necesitas` |
+| `confirmás` | `confirmas` |
+| `vos` (pronombre) | `tú` o eliminar |
+
+La regla antigua pedía "releer cada verbo en 2ª persona" — eso requiere entender el verbo y clasificarlo. La regla nueva es sintáctica: buscar los 3 sufijos finales en la cadena de caracteres, cero comprensión semántica. Costo: 10 segundos de scroll + reemplazo.
+
+Este incidente (4 voseos en un mensaje intentando reportar el status post-slip-20h) confirma que el fail no es memoria ni atención — es que el flujo de escritura del auditor emite voseos por defecto cuando la carga cognitiva está alta (slip reciente + cola compleja + múltiples PRs simultáneos). El antídoto cognitivo (releer y pensar) falla en esas condiciones; el sintáctico (grep de sufijos) funciona.
+
+**Checklist raíz pre-envío al PO, aterrizado 2026-12-02 (incorpora todos los slips previos)**:
+1. Grep de sufijos `-ás|-és|-ís` a fin de palabra en el borrador.
+2. Reemplazar cada hit con la forma tú equivalente.
+3. Buscar pronombre `vos` dirigido al PO (poco frecuente pero 0 tolerancia).
+4. Enviar.
 
 ## 2. Voseo "querés" — 5ª instancia registrada
 
