@@ -1,5 +1,21 @@
 # Incidentes auditor 2026-12-02 (miércoles)
 
+## 1ter. Slip P12 — 2 ramas largas creadas hoy sin contar
+
+**Qué pasó**: el auditor creó dos ramas en el día con longitud > 18 chars (presupuesto P12 documentado en CLAUDE.md):
+- `nudge-skip-counters` (19 chars) → hostname DNS 64 chars > 63 RFC → preview Vercel no resuelve → Playwright timeout 600s con `HTTP 000000`. Run 46976032477 fallo canónico del incidente histórico.
+- `primer-servicio-fix-a` (21 chars) → mismo problema potencial, detectado antes del primer push.
+
+**Causa raíz**: el auditor NO ejecutó el paso 1 del checklist P12 (`echo -n "<nombre>" | wc -c`) al crear las ramas. Confío en memoria de "esta se siente corta" cuando el nombre es evidentemente borderline.
+
+**Fix aplicado**:
+- `nudge-skip-counters` → `nudge-skips` (11 chars). PR #270 cerrado con comentario link al nuevo PR #272. Rama remota deleted. Commits preservados (misma SHA history vía `git branch` desde origin).
+- `primer-servicio-fix-a` → `prim-serv-a` (11 chars). Renombre LOCAL antes del primer push (regla P12 paso 2 — bajar costo a segundos). PR #273 abierto.
+
+**Costo del slip**: 1 run e2e completo desperdiciado (~15 min + 1 corrida tier Vercel) + 1 ciclo de PR cerrar/abrir + 1 min de gestión gh. Prevenible con 5 segundos de `wc -c` al crear la rama.
+
+**Antídoto raíz (reemplaza al paso 1 "contar" de CLAUDE.md § convención)**: el auditor hace `echo -n "<nombre>" | wc -c` como **primer comando obligatorio** del flow de crear rama. Si > 18, abortar y pensar un nombre más corto ANTES de `git checkout -b`. Zero tolerancia a "esta se ve corta a ojo".
+
 ## 1bis. Cola CI saturada — 3ª instancia 2026-12-02 (slip operativo)
 
 **Qué pasó**: a las ~20:45 UTC, después del status del PO que me liberó para arrancar la cola, pusheé 6 ramas prácticamente en paralelo (cb-mob-3, sitemap-cat, resend-split, nudge-skip-counters, cron-health, tiendas-ui, tiendas-wiz) en ~30 min. El workflow `e2e-error-audit` tiene `concurrency: group: e2e-staging, cancel-in-progress: false` → serializa cross-PR, pero el `cancel-in-progress: false` solo aplica dentro del mismo PR. Entre PRs distintos, el push nuevo de una rama cancela los runs pending/queued de otras ramas que compartan el grupo.
