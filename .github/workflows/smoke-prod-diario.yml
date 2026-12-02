@@ -173,6 +173,79 @@ jobs:
             exit 1
           fi
 
+      # ────────────────────────────────────────────────────────────────────
+      # Sprint cron-health (2026-12-02, pedido PO) — chequeo de que cada
+      # cron diario registró corrida en las últimas 26 horas vía endpoint
+      # de salud protegido `/api/health/cron-runs`. Cero exposición de
+      # credenciales Supabase al runner: el endpoint corre en Vercel con el
+      # service role y solo devuelve nombre + hours_ago + is_stale.
+      # ────────────────────────────────────────────────────────────────────
+      - name: Chequear cron_runs últimas 26h (watchdog crons)
+        id: cron_health
+        if: always()
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -o pipefail
+          if [ -z "$CRON_SECRET" ]; then
+            echo "has_stale_crons=false" >> $GITHUB_OUTPUT
+            echo "stale_names=" >> $GITHUB_OUTPUT
+            echo "[cron-health] CRON_SECRET no seteado en GitHub Secrets — skipeo chequeo (no es error)"
+            exit 0
+          fi
+
+          HTTP_CODE=$(curl -sS -o /tmp/cron-health.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://www.pawnecta.com/api/health/cron-runs") || HTTP_CODE="000"
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "has_stale_crons=true" >> $GITHUB_OUTPUT
+            echo "stale_names=endpoint HTTP ${HTTP_CODE}" >> $GITHUB_OUTPUT
+            echo "[cron-health] endpoint respondió HTTP ${HTTP_CODE}, cuerpo:"
+            cat /tmp/cron-health.json || true
+            exit 0
+          fi
+
+          STALE_COUNT=$(jq -r '.stale_count // 0' /tmp/cron-health.json)
+          echo "[cron-health] stale_count=${STALE_COUNT}"
+          jq '.' /tmp/cron-health.json
+
+          if [ "$STALE_COUNT" = "0" ]; then
+            echo "has_stale_crons=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          echo "has_stale_crons=true" >> $GITHUB_OUTPUT
+          STALE=$(jq -r '[.crons[] | select(.is_stale) | "\(.name)=\(.hours_ago // "null")h"] | join(" | ")' /tmp/cron-health.json)
+          echo "stale_names=${STALE}" >> $GITHUB_OUTPUT
+
+      - name: Alertar Telegram si hay crons stale (watchdog cron_runs)
+        if: always() && steps.cron_health.outputs.has_stale_crons == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STALE_NAMES: ${{ steps.cron_health.outputs.stale_names }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -o pipefail
+          TEXT="🚨 CRONES STALE — sin corrida >26h: ${STALE_NAMES} — ${RUN_URL}"
+
+          curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${TEXT}" \
+            --data-urlencode "disable_web_page_preview=true" \
+            -o /tmp/tg-cron-health.json
+
+          echo "Telegram response (cron-health):"
+          cat /tmp/tg-cron-health.json
+          echo ""
+
+          OK=$(jq -r '.ok' /tmp/tg-cron-health.json 2>/dev/null || echo 'false')
+          if [ "$OK" != "true" ]; then
+            echo "ERROR: Telegram rechazó la alerta de cron-health."
+            exit 1
+          fi
+
       - name: Reporte final al stdout
         if: always()
         run: |
@@ -185,4 +258,10 @@ jobs:
           else
             echo "SMOKE PROD DIARIO: OK — 6/6 checks pasaron."
             echo "Zero alerta enviada (silencio = todo OK)."
+          fi
+
+          if [ "${{ steps.cron_health.outputs.has_stale_crons }}" = "true" ]; then
+            echo ""
+            echo "CRONES STALE DETECTADOS: ${{ steps.cron_health.outputs.stale_names }}"
+            echo "Alerta separada enviada a Telegram @PawnectaAlertsBot."
           fi
