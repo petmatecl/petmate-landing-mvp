@@ -1,4 +1,5 @@
 import Head from "next/head";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useRouter } from "next/router";
@@ -705,6 +706,18 @@ export default function ExplorarPage() {
                                     ? `${totalCount} ${totalCount === 1 ? 'profesional disponible' : 'profesionales disponibles'} para reservar hoy.`
                                     : 'Profesionales de confianza para tu mascota, disponibles en tu comuna.'}
                             </p>
+
+                            {/* Sprint tiendas-nav (2026-12-03) — bridge discreto
+                                a /tiendas. /explorar sigue siendo el buscador
+                                de servicios; /tiendas es el directorio para
+                                productos. Chip estilo CROSS_LINKS para no
+                                competir visualmente con el hero. */}
+                            <Link
+                                href="/tiendas"
+                                className="mt-3 inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-accent-800 bg-slate-50 hover:bg-accent-50 border border-slate-200 hover:border-accent-200 px-3 py-1.5 rounded-full transition-colors"
+                            >
+                                ¿Buscas productos? Ver directorio de tiendas
+                            </Link>
 
                             {/* PR2 sprint PRODUCTO-1 — cross-link por síntoma entre
                                 categorías relacionadas (Adiestramiento ↔ Etología).
