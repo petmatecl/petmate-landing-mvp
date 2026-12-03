@@ -18,6 +18,20 @@ Tras **cualquier** compaction del contexto, reinicio de VS Code, prompt nuevo de
 
 Esta regla reemplaza al patrón previo de "esperar prompt del PO para continuar". El PO no debería tener que re-explicar la cola tras cada corte.
 
+## Regla dura — un push con e2e a la vez
+
+**Sobre pushes que disparan el workflow `e2e-error-audit` (concurrency group `staging-exclusive`)**: UN solo push a la vez, y el siguiente push se hace **solo cuando el anterior haya terminado completamente** (cierre con `success`, `failure`, o `cancelled`). Regla dura, sin excepción, aterrizada tras 2 incidentes del mismo patrón el 2026-12-03 (push batch de 10 branches + dispatch batch de 10 branches, ambos cancelados entre sí por el comportamiento `cancel-in-progress: false` del workflow = máximo 1 running + 1 pending en el group).
+
+El comportamiento **ya estaba documentado el 27-11** en el análisis `docs/analisis/ci-concurrency-e2e-20261123.md` pero los sprints posteriores lo trataron como "cola FIFO infinita" en vez de la realidad "1+1 slot con cancel de pendings anteriores".
+
+Protocolo:
+1. Push a rama con PR → ciclo arranca.
+2. Esperar que el run cierre (polling via `gh run watch <id>` o monitor background).
+3. Evaluar: si verde → merge; si rojo → diagnóstico/fix o estacionar.
+4. **Después** del cierre, siguiente push.
+
+Aplica también a dispatches via `gh workflow run` — cada dispatch cuenta como push al group.
+
 ## Límites de autonomía vigentes
 
 Reglas que **no se saltan** dentro de la cola, aunque el ítem esté marcado pendiente:
