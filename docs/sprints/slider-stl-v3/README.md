@@ -68,7 +68,15 @@ Valores de contraste calculados con los tokens oficiales Tailwind 3.x (base RGB 
 | sky | `sky-600` (#0284C7) | blanco | 4.6:1 | ✓ |
 | slate (funerarios) | `slate-700` (#334155) | blanco | 9.5:1 | ✓✓ |
 
-**Borderline ⚠ orange-500 + blanco (2.8:1)**: ligeramente bajo el mínimo AA 3:1 para texto grande. El ícono tiene 20px + stroke bold → es bastante visible pero no cumple 3:1 estricto. **Opciones si el PO lo marca**: subir a `orange-600` (#EA580C, ratio ~3.4:1 ✓) — cambio de 1 línea en `SLUG_COLORS.adiestramiento.iconCircle`.
+**ACTUALIZACIÓN v3.1 (2026-12-03)**: feedback PO exigió cero pares <3:1 en íconos. Aplicado:
+
+- `adiestramiento.iconCircle`: orange-500 (2.8:1) → **orange-600 (3.4:1)** ✓
+- `paseos.iconCircle` + `fotografia.iconCircle`: pink-500 (3.1:1 borderline) → **pink-600 (3.9:1)** ✓ (margen holgado)
+- `border` del tile active y del pill variante filtro: también bumped a 600 por consistencia.
+
+Resultado: todos los pares ícono+círculo ahora ≥3.4:1. Texto del nombre ya cumplía >6:1. Cero par bajo los mínimos AA.
+
+Captura v3.1: [07-home-slider-v31-pink600-orange600-1280.png](07-home-slider-v31-pink600-orange600-1280.png).
 
 ## 2. Hero A — H1 huérfano arreglado
 
@@ -98,13 +106,18 @@ Capturas:
 - **CTA primario**: "¿Ofreces servicios en Vitacura? Publica gratis" (link a `/register?rol=proveedor`).
 - Si además hay `selectedCategory`: un tercer CTA "Ver todas las categorías" aparece entre los 2 anteriores.
 
-### El buscador acepta texto libre hoy — respondiendo pregunta del PO
+### Input comuna endurecido a lista COMUNAS_CHILE (v3.1 — feedback PO aplicado)
 
-Confirmado: el `handleSearch` tiene auto-select del first match (`COMUNAS_CHILE.find(c => c.toLowerCase().startsWith(input.toLowerCase()))`). Si el user escribe "Las C" + submit, se completa a "Las Condes". **Pero si NO hay match**, el input se envía raw tal cual (sin validación cliente que rechace). Para prod se puede endurecer:
-- Opción A: rechazar submit cuando no hay match exacto en COMUNAS_CHILE → toast "Elige una comuna de la lista".
-- Opción B: al submit sin match, forzar reset del input + no filtrar.
+Antes del fix: si el user escribía texto sin match, pasaba raw como filtro.
 
-Pendiente del PO: elegir opción si quiere restricción estricta; mientras tanto el comportamiento histórico (acepta libre) se preserva.
+Ahora (`components/Home/SearchBar.tsx`):
+- `handleSearch` valida `finalComuna` contra `COMUNAS_CHILE.includes(finalComuna)`. Si no está → `setErrorMsg('No encontramos esa comuna. Elige una de la lista.')` + bloquea submit. El dropdown ya muestra las sugerencias cercanas (`filtrarComunasPorTermino` sin tildes, startsWith).
+- `onBlur` del input: al perder foco con texto sin match, limpia el valor + muestra el mismo error. Delay 200ms para que el click sobre sugerencia del listbox se registre primero.
+- `errorMsg` renderizado bajo el form con `role="alert"` (antes el state existía pero no se mostraba).
+
+Captura del error state: [08-comuna-strict-error-1280.png](08-comuna-strict-error-1280.png).
+
+**`/explorar` (SidebarFiltros)**: YA cumplía la regla pre-fix (onBlur sin match restaura `filters.comuna`; Enter auto-match first o limpia). Cero cambio necesario.
 
 ## 4. Capturas (índice)
 
