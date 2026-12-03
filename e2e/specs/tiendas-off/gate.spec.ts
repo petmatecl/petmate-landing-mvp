@@ -54,3 +54,14 @@ test('[tiendas-off] /tiendas/index getStaticProps aplica gate TIENDAS_ENABLED', 
     expect(source, 'importa featureFlags').toMatch(/featureFlags/);
     expect(source, 'retorna notFound si !enabled').toMatch(/if\s*\(!TIENDAS_ENABLED\)/);
 });
+
+test('[tiendas-off] /tiendas/[comuna] getStaticPaths + getStaticProps aplican gate', async () => {
+    const source = await readFile(
+        path.join(REPO_ROOT, 'pages/tiendas/[comuna].tsx'),
+        'utf-8',
+    );
+    expect(source, 'importa featureFlags').toMatch(/featureFlags/);
+    // Dos usos esperados: en getStaticPaths y en getStaticProps.
+    const matches = source.match(/if\s*\(!TIENDAS_ENABLED\)/g) || [];
+    expect(matches.length, 'gate en getStaticPaths Y getStaticProps').toBeGreaterThanOrEqual(2);
+});

@@ -15,6 +15,15 @@ export default function ProveedorManagementList() {
     const [searchTerm, setSearchTerm] = useState('');
     const [estadoFilter, setEstadoFilter] = useState<string>('todos');
 
+    // Sprint tiendas-admin (2026-12-03) — tab para separar proveedores de
+    // servicios de tiendas. El RPC admin_listar_proveedores NO retorna
+    // tipo_perfil (deuda documentada abajo en fetchTiposPerfil), así que
+    // hacemos un query paralelo post-RPC a `proveedores` para pedir
+    // `id + tipo_perfil` y mergeamos en memoria. Con ~500 rows el round
+    // trip es ~100ms, aceptable para un panel admin.
+    const [perfilTab, setPerfilTab] = useState<'todos' | 'servicios' | 'tiendas' | 'ambos'>('todos');
+    const [tiposPerfil, setTiposPerfil] = useState<Record<string, string>>({});
+
     // Sprint admin-fecha-reg (2026-11-20) — sort toggle por fecha de registro.
     // null = sin sort explícito (orden default del RPC); 'desc' = más recientes
     // primero (default al hacer primer click); 'asc' = más antiguos primero.
@@ -53,6 +62,28 @@ export default function ProveedorManagementList() {
 
             if (error) throw error;
             setProveedores(data || []);
+
+            // Sprint tiendas-admin (2026-12-03) — pull tipo_perfil por id,
+            // en paralelo al render. El RPC es authoritative pero no incluye
+            // tipo_perfil (deuda: extender el RETURN TABLE con tipo_perfil
+            // en próxima iteración admin_listar_proveedores v3). Mientras
+            // tanto el query directo al scheme `proveedores` desde rol
+            // `authenticated` admin lee la columna gracias a RLS que hoy
+            // permite a admins ver todos los rows de proveedores.
+            const ids = (data || []).map((p: any) => p.id as string).filter(Boolean);
+            if (ids.length > 0) {
+                const { data: perfilData } = await supabase
+                    .from('proveedores')
+                    .select('id, tipo_perfil')
+                    .in('id', ids);
+                if (perfilData) {
+                    const map: Record<string, string> = {};
+                    perfilData.forEach((row: any) => {
+                        if (row.id && row.tipo_perfil) map[row.id] = row.tipo_perfil;
+                    });
+                    setTiposPerfil(map);
+                }
+            }
         } catch (error) {
             console.error('Error fetching proveedores', error);
             toast.error('Error al cargar la lista de proveedores');
@@ -184,12 +215,30 @@ export default function ProveedorManagementList() {
         return matchesSearch && matchesStatus;
     });
 
+    // Sprint tiendas-admin (2026-12-03) — filtro por tipo_perfil, aplicado
+    // DESPUÉS de search+estado para que los counts por tab (más abajo)
+    // sean correctos sobre el mismo universo filtrado parcial. Default
+    // del schema es 'servicios' → cualquier row sin entry en tiposPerfil
+    // se trata como 'servicios' (coherente con el CHECK DEFAULT de la
+    // migration tiendas v2). Tab 'ambos' muestra solo los 'ambos' explícito.
+    const filteredProveedoresPostPerfil = filteredProveedoresBase.filter(prov => {
+        if (perfilTab === 'todos') return true;
+        const tp = tiposPerfil[prov.id] || 'servicios';
+        if (perfilTab === 'tiendas') return tp === 'tienda';
+        if (perfilTab === 'servicios') return tp === 'servicios';
+        if (perfilTab === 'ambos') return tp === 'ambos';
+        return true;
+    });
+
     // Sprint admin-fecha-reg (2026-11-20) — orden por created_at cuando fechaSort
     // está activo. null = orden natural del RPC (admin_listar_proveedores devuelve
     // ya ordenado por conversión descendente). Proveedores sin created_at caen al
     // final en ambos modos (defensive — hoy 100% pobladas).
+    //
+    // Sprint tiendas-admin (2026-12-03) — sort aplica sobre el array post
+    // filtro de perfil (no sobre el base). Mantiene la semántica del tab.
     const filteredProveedores = fechaSort
-        ? [...filteredProveedoresBase].sort((a, b) => {
+        ? [...filteredProveedoresPostPerfil].sort((a, b) => {
             const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
             const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
             if (!aTime && !bTime) return 0;
@@ -197,7 +246,7 @@ export default function ProveedorManagementList() {
             if (!bTime) return -1;
             return fechaSort === 'desc' ? bTime - aTime : aTime - bTime;
         })
-        : filteredProveedoresBase;
+        : filteredProveedoresPostPerfil;
 
     if (loading) {
         return (
@@ -208,8 +257,52 @@ export default function ProveedorManagementList() {
         );
     }
 
+    // Sprint tiendas-admin (2026-12-03) — counts por tab (sobre rows
+    // sin filtro activo, para que el user vea el universo antes de
+    // elegir). Los counts respetan los filtros search + estado para no
+    // confundir al admin ("3 tiendas visibles bajo estos filtros").
+    const countsByPerfil = {
+        todos: filteredProveedoresBase.length,
+        servicios: filteredProveedoresBase.filter((p: any) => (tiposPerfil[p.id] || 'servicios') === 'servicios').length,
+        tiendas: filteredProveedoresBase.filter((p: any) => (tiposPerfil[p.id] || 'servicios') === 'tienda').length,
+        ambos: filteredProveedoresBase.filter((p: any) => (tiposPerfil[p.id] || 'servicios') === 'ambos').length,
+    };
+
     return (
         <div className="space-y-6">
+            {/* Sprint tiendas-admin (2026-12-03) — tabs tipo_perfil.
+                El default siempre arranca en 'todos' para que el panel
+                siga comportándose igual que antes del sprint; el admin
+                elige explícito el subset. */}
+            <div className="bg-white p-2 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-1 overflow-x-auto">
+                {([
+                    { key: 'todos', label: 'Todos' },
+                    { key: 'servicios', label: 'Servicios' },
+                    { key: 'tiendas', label: 'Tiendas' },
+                    { key: 'ambos', label: 'Ambos' },
+                ] as const).map(tab => (
+                    <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setPerfilTab(tab.key)}
+                        className={`px-4 py-2 text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 whitespace-nowrap ${
+                            perfilTab === tab.key
+                                ? 'bg-accent-600 text-white'
+                                : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                    >
+                        {tab.label}
+                        <span className={`inline-flex items-center justify-center min-w-[1.5rem] h-5 px-1.5 rounded-full text-xs font-bold ${
+                            perfilTab === tab.key
+                                ? 'bg-white/20 text-white'
+                                : 'bg-slate-100 text-slate-500'
+                        }`}>
+                            {countsByPerfil[tab.key]}
+                        </span>
+                    </button>
+                ))}
+            </div>
+
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col sm:flex-row gap-4 justify-between items-center">
                 <div className="relative w-full sm:max-w-md">
                     <input
