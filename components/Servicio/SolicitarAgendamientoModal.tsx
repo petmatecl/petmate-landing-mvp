@@ -1368,7 +1368,15 @@ export default function SolicitarAgendamientoModal({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden relative max-h-[95vh] flex flex-col"
+                /* Sprint cb-mob-3 fix (2026-12-03) — el max-h ahora resta
+                   --cookie-banner-h para que el modal interno NO supere
+                   el espacio no-banner. Antes: max-h-[95vh] = 760px @1280x800,
+                   banner ocupa 71px → espacio libre 729px → modal con
+                   picker inline empujaba footer bajo el banner (el
+                   paddingBottom del overlay empujaba hacia arriba, pero
+                   el contenido del modal podía crecer hasta 95vh y salirse). */
+                className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden relative flex flex-col"
+                style={{ maxHeight: 'calc(95vh - var(--cookie-banner-h, 0px))' }}
             >
 
                 {/* Header */}

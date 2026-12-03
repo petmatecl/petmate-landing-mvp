@@ -1733,7 +1733,10 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="bg-white rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl relative my-auto"
+                /* Sprint cb-mob-3 fix (2026-12-03) — max-h respeta
+                   --cookie-banner-h (mismo bug que SolicitarAgendamientoModal). */
+                className="bg-white rounded-3xl w-full max-w-4xl flex flex-col shadow-2xl relative my-auto"
+                style={{ maxHeight: 'calc(92vh - var(--cookie-banner-h, 0px))' }}
             >
                 {/* Header */}
                 <div className="flex items-center justify-between p-6 border-b border-slate-100 shrink-0">
