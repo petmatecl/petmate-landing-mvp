@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { useConsent } from '../lib/useConsent';
 import { GA_TRACKING_ID, pageview } from '../lib/gtag';
+import { META_PIXEL_ID, META_PIXEL_ENABLED, trackPageView as metaPageView } from '../lib/metaPixel';
 
 /**
  * Sprint ga4-revert (2026-08-14) — REVERT del patrón atómico del sprint
@@ -37,7 +38,7 @@ import { GA_TRACKING_ID, pageview } from '../lib/gtag';
  * carga. Simple y probado.
  */
 export default function ConsentScripts() {
-    const { hasAnalytics } = useConsent();
+    const { hasAnalytics, hasMarketing } = useConsent();
     const router = useRouter();
 
     useEffect(() => {
@@ -48,6 +49,19 @@ export default function ConsentScripts() {
             router.events.off('routeChangeComplete', handle);
         };
     }, [hasAnalytics, router.events]);
+
+    // Sprint META-PIXEL (2026-12-03) — PageView del Pixel en cada cambio
+    // de ruta client-side. El evento inicial lo manda el script inline
+    // debajo. Gate compuesto: consent marketing + META_PIXEL_ENABLED
+    // (producción + ID presente — ver `lib/metaPixel.ts`).
+    useEffect(() => {
+        if (!hasMarketing || !META_PIXEL_ENABLED) return;
+        const handle = () => metaPageView();
+        router.events.on('routeChangeComplete', handle);
+        return () => {
+            router.events.off('routeChangeComplete', handle);
+        };
+    }, [hasMarketing, router.events]);
 
     return (
         <>
@@ -73,8 +87,38 @@ export default function ConsentScripts() {
                     />
                 </>
             )}
-            {/* Marketing pixels (Meta, TikTok) — placeholder for future activation */}
-            {/* {hasMarketing && process.env.NEXT_PUBLIC_META_PIXEL_ID && (...) } */}
+            {/* Sprint META-PIXEL (2026-12-03) — Pixel de Meta para
+                CompleteRegistration (proveedor/tutor). Carga solo cuando
+                hay consent marketing + está habilitado (prod + ID
+                presente). El script inline llama `fbq('init', ID)` y
+                `fbq('track', 'PageView')` del primer page load; los
+                PageView siguientes los dispara el useEffect de arriba
+                via router.events.routeChangeComplete. */}
+            {hasMarketing && META_PIXEL_ENABLED && META_PIXEL_ID && (
+                <>
+                    <Script
+                        id="meta-pixel-init"
+                        strategy="afterInteractive"
+                        dangerouslySetInnerHTML={{
+                            __html: `
+                                !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+                                fbq('init', '${META_PIXEL_ID}');
+                                fbq('track', 'PageView');
+                            `,
+                        }}
+                    />
+                    <noscript>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            height="1"
+                            width="1"
+                            style={{ display: 'none' }}
+                            src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
+                            alt=""
+                        />
+                    </noscript>
+                </>
+            )}
         </>
     );
 }

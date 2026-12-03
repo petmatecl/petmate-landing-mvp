@@ -136,8 +136,9 @@ export default function PrivacidadPage() {
                                     <li>Mantener sesión y seguridad.</li>
                                     <li>Recordar preferencias básicas.</li>
                                     <li>Medir uso y desempeño del Sitio.</li>
+                                    <li>Medir el desempeño de nuestras campañas publicitarias en redes sociales mediante el <strong>Pixel de Meta</strong> (Facebook e Instagram). Este pixel registra eventos agregados como cargas de página y registros completados, sin incluir tu nombre, email, teléfono ni otros datos que te identifiquen directamente. Lo activamos solo si aceptas cookies de marketing en nuestro banner de consentimiento.</li>
                                 </ul>
-                                <p>Puedes configurar tu navegador para bloquear cookies, pero ciertas funciones podrían no operar correctamente.</p>
+                                <p>Puedes configurar tu navegador para bloquear cookies, pero ciertas funciones podrían no operar correctamente. También puedes revocar tu consentimiento de cookies de marketing en cualquier momento desde el banner de cookies.</p>
                             </div>
                         </section>
 
