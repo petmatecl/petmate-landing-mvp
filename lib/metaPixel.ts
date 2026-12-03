@@ -1,16 +1,31 @@
 // Sprint META-PIXEL (2026-12-03) — Pixel de Meta para medir CompleteRegistration
 // de proveedores + tutores en producción (base para campañas pagadas).
 //
-// Alcance (pedido PO 2026-12-03):
+// Alcance (pedido PO 2026-12-03 + enmienda PO sobre Advanced Matching):
 //   - Carga SOLO en producción (`NEXT_PUBLIC_VERCEL_ENV === 'production'`).
 //   - Solo si `NEXT_PUBLIC_META_PIXEL_ID` está definido.
 //   - Respeta consent marketing del CookieBanner (gated via useConsent >
 //     hasMarketing en el componente que llama al script).
 //   - Eventos: PageView (init + routeChange), CompleteRegistration
 //     (post-signup server-confirmed con content_category: 'proveedor'|'tutor').
-//   - Cero PII en params (ni email, ni teléfono, ni nombre). Advanced
-//     Matching NO activado.
-//   - API de Conversiones (server-side) queda en BACKLOG, no se arma hoy.
+//   - Cero PII en los PARÁMETROS de evento (ni email, ni teléfono, ni
+//     nombre). `content_category` es la única key que viaja en los
+//     params desde este módulo.
+//
+//   Nota Advanced Matching Automática (enmienda PO 2026-12-03): en el
+//   Administrador de eventos de Meta están activadas las coincidencias
+//   avanzadas automáticas (correo, teléfono, país, ciudad). Ese feature
+//   vive en el script oficial de Meta (fbevents.js) + se configura en
+//   Events Manager UI, NO acá: el script detecta inputs del DOM (p. ej.
+//   `input[name="email"]`, `input[name="tel"]`) + datos de sesión, los
+//   hashea SHA-256 en el navegador antes del envío, y Meta recibe solo
+//   los hashes. El código de este archivo sigue cumpliendo la regla
+//   "cero PII en params" — el hashing + envío lo administra Meta en el
+//   navegador del usuario, no nuestros helpers. Política declarada en
+//   `pages/privacidad.tsx` sección "Cookies y tecnologías similares".
+//
+//   - API de Conversiones (server-side con event_id dedup + hash propio)
+//     queda en BACKLOG como `META-CONVERSIONS-API`.
 
 type FbqFn = (
     command: 'init' | 'track' | 'trackCustom',
