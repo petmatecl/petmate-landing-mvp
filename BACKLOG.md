@@ -2009,6 +2009,97 @@ Fix (~15 min): tras `const response = await resend.emails.send(...)`, chequear `
 
 Anotado inicialmente 2026-11-24 AM; confirmado empírico 2026-11-24 PM. Docs-only PR si solo agendar; código PR si se arregla después. **No gating** — Resend ahora en Pro 50k/mes (ver [[resend-plan]]) → cap lejos de alcanzable en volumen actual; el fix del guard sigue siendo defense-in-depth para el próximo trigger silencioso (dominio no verificado, template oversize, rate limit post-crecimiento con campañas pagadas).
 
+### VISUAL-SNAPSHOTS-ATRIBUCION-COMMIT — abierto · prioridad MEDIA · post-launch (no gating prod, sí gating operacional cuando reactivemos el rule)
+
+Pedido PO 2026-12-03 punto 3 del turno de destrabe ruleset.
+
+**Alcance**: hoy `.github/workflows/visual-update-snapshots.yml` (líneas 207-208) corre con `git config user.name "github-actions[bot]"` + `user.email "41898282+github-actions[bot]@users.noreply.github.com"`. Los commits de regeneración de baseline quedan con autor `github-actions[bot]` → disparan `require_extra_approval_for_unattributed_changes: true` del ruleset `main protection` + bloquean el merge de todos los PRs que incluyan esos commits.
+
+**Incidente origen**: sprint `home-mask` 2026-12-03 — PR #275 quedó BLOCKED horas pese a checks verdes. PO desactivó temporalmente el rule para destrabar la cola A (luego reactiva vía Telegram al cerrar los merges).
+
+**Requisito del PO**: cero bypass permanentes al ruleset. La solución NO puede ser "agregar auditor/bot a `bypass_actors`" ni "mantener el rule desactivado". La solución es que los commits del bot queden atribuidos a un user real (el PO = `petmatecl`).
+
+#### 3 opciones técnicas analizadas
+
+**Opción A — `git config` dentro del workflow con identidad del PO (parte 1 del reco)**
+
+Cambio directo:
+```yaml
+- name: Configure git identity
+  run: |
+    git config user.name "petmatecl"
+    git config user.email "<email del PO>"
+```
+
+**Caveat importante**: GitHub distingue entre `author` (git-level) + `committer` (git-level) + `pusher` (API-level). El rule `require_extra_approval_for_unattributed_changes` mira los 3. El `git config` cambia `author` + `committer` del commit, PERO el `pusher` sigue siendo `github-actions[bot]` porque el token del `git push` es `secrets.GITHUB_TOKEN` del workflow runner → el push se atribuye al bot automáticamente, sin importar el commit author.
+
+**Conclusión Opción A**: NO suficiente por sí sola. Requiere combinarse con Opción B.
+
+**Opción B — PAT fine-grained del PO como token del workflow (parte 2 del reco)**
+
+Reemplazar el `token: ${{ secrets.GITHUB_TOKEN }}` del step de checkout (línea 86) por un PAT del PO con scope limitado.
+
+```yaml
+- uses: actions/checkout@v5
+  with:
+    fetch-depth: 0
+    token: ${{ secrets.PAT_VISUAL_SNAPSHOTS }}   # PAT fine-grained
+```
+
+**Setup del PO** (único paso humano): crear un fine-grained PAT en GitHub → Settings → Developer settings → Personal access tokens → Fine-grained, con scope:
+- Repository access: `petmatecl/petmate-landing-mvp` únicamente.
+- Permissions: `Contents: Read and write` (para push a branches de PRs) + `Metadata: Read` (default).
+- Expiration: 90 días (rotable).
+
+Luego `Repo → Settings → Secrets and variables → Actions → New repository secret` con nombre `PAT_VISUAL_SNAPSHOTS`.
+
+**Pros**:
+- Push atribuido a `petmatecl` → `require_extra_approval_for_unattributed_changes` cumplido.
+- Scope limitado al único repo + única permission necesaria.
+- Expiración forzada → rotación periódica reduce superficie.
+
+**Contras**:
+- PAT management: rotar cada 90 días.
+- Si el PAT es revocado accidentalmente, el workflow falla y el equipo detecta rápido (acción humana obvia: regenerar + actualizar secret).
+- PAT personal del PO (NO cuenta de servicio) → si el PO deja la organización, se rompe. Pre-launch: aceptable. Post-equipo multi-persona: migrar a Opción C.
+
+**Esfuerzo**: ~15 min setup del PO (crear PAT + guardar en Actions secrets) + ~5 min para mí (cambio en el workflow + PR).
+
+**Opción C — GitHub App con identity propia (overkill hoy, placeholder futuro)**
+
+Crear una GitHub App "Pawnecta Baseline Bot" instalable en el repo, con identity propia (ej. `pawnecta-baseline-bot[bot]`) + `app_token` injectable al workflow via `tibdex/github-app-token@v2`. Técnicamente más limpio que PAT (sin expiration manual + sin dependencia del user), pero setup non-trivial (GitHub App manifest + install + GITHUB_APP_ID/PRIVATE_KEY secrets + action helper).
+
+**Pros**: identity dedicada + rotación automática del token + no requiere user-level PAT.
+
+**Contras**: setup + mantenimiento App + otra entidad a monitorear. Overkill para 1 workflow hoy.
+
+**Esfuerzo**: ~1-2h setup + ~15 min PR del workflow change.
+
+#### Recomendación del auditor
+
+**Opción A + B combinadas** como fix permanente del incidente 2026-12-03:
+1. `git config` dentro del workflow con identidad `petmatecl` (resuelve author + committer).
+2. `checkout` con `token: secrets.PAT_VISUAL_SNAPSHOTS` (resuelve pusher).
+
+Ambos cambios caben en un PR chico (~5-10 líneas de workflow). El único setup humano es el PAT (punto único).
+
+**Opción C** queda como mejora futura si post-launch multi-persona requiere identity dedicada. No se implementa hoy.
+
+#### Diseño del PR cuando el PO autorice
+
+1. PO crea el fine-grained PAT con los scopes descritos arriba, nombra el secret `PAT_VISUAL_SNAPSHOTS`.
+2. Yo abro PR con:
+   - Edit `visual-update-snapshots.yml`: `token` del checkout + `git config user.name/email` de `petmatecl`.
+   - Nota en el archivo explicando el por qué (comentario largo con referencia a este ítem de BACKLOG).
+   - Smoke esperado: dispatch manual del workflow → commit resultante debe aparecer con autor `petmatecl` tanto en `git log` como en GitHub UI (author + pusher).
+3. Verificar que el merge del próximo PR con baseline regenerado pase sin bypass.
+
+#### Trazabilidad
+
+- Incidente origen: sprint `home-mask` 2026-12-03 — PR #275 BLOCKED por rule hasta destrabe manual del PO.
+- Ruleset vigente: `main protection` id `23838343` (verificado via `gh api repos/petmatecl/petmate-landing-mvp/rulesets/23838343`).
+- Memoria auditor: `~/.claude/projects/.../memory/reference_ruleset_main.md` documenta el blocker histórico.
+
 ### ADMIN-SIDEBAR-UNIFY-B — abierto · prioridad MEDIA · post-launch (no gating)
 
 Migrar las 4 pages admin del **Patrón C** (header top-of-page sin sidebar, pre-PR #140) al `AdminLayout` compartido:
