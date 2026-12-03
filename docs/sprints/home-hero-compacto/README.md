@@ -135,6 +135,25 @@ Con estos datos:
 - **B no es viable en mobile como está** (LCP + CLS ambos empeoran). Requiere rediseño o fix doble (priority a primer card + altura hero fijada).
 - **Original sigue cumpliendo todas las métricas**. Si el PO decide quedarse con el diseño actual tras ver las variantes, cero fix necesario.
 
+## Plan post-GO (cuando el PO elija A o B)
+
+Pasos a aplicar en el PR final de merge a `main`, para dejar el hero elegido como **default estático** + regresar a la configuración de performance óptima:
+
+1. **Hardcodear la variante elegida** en `pages/index.tsx`:
+   - Reemplazar el bloque ternario `heroVariant === 'a' ? ... : heroVariant === 'b' ? ... : (original)` por solo el bloque A o B (el elegido). Elimina las otras 2 variantes del JSX.
+   - Eliminar el estado `initialHeroVariant` y la prop `initialHeroVariant` del componente + de `HomePageProps`.
+2. **Volver a `getStaticProps` + ISR**:
+   - Reemplazar `export async function getServerSideProps(context)` por `export async function getStaticProps()`.
+   - Remover la lectura de `context.query.hero` y el pass-through `initialHeroVariant` del return.
+   - Restaurar `revalidate: 30` en el return.
+3. **Preservar los fixes de perf**:
+   - Mantener el `min-h-*` del hero elegido (reserva altura → CLS 0).
+   - Si B es el elegido: mantener `priority={idx === 0}` en el primer ServiceCard del grid (sin el gate `heroVariant === 'b'` — siempre priority a la primera card cuando no hay foto hero).
+   - Si A es el elegido: dejar primer ServiceCard sin priority (la foto hero mantiene priority, no competencia por LCP).
+4. **Eliminar la prop `showCategoria` del SearchBar** si solo se usó desde este sprint (pero no si otro caller la necesita — grep antes de borrar).
+5. **Nueva medición Lighthouse final**: ISR contra ISR (hero elegido vs baseline original), desktop + mobile. Mediana de 3 runs cada combinación. Tabla final en PR description. **Criterio de merge**: LCP ≤ baseline + CLS <0.1 en ambos viewports.
+6. **Eliminar la sección "LCP round 2" de este README** (queda como commit history); el PR final cita la tabla ISR-vs-ISR como fuente de verdad del merge.
+
 ## Pendiente del PO
 
 ### Enlaces exactos del preview Vercel (requieren login Vercel del PO)
