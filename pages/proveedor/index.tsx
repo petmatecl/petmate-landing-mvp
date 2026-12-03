@@ -11,6 +11,8 @@ import { useProveedorStats } from '../../lib/useProveedorStats';
 import { runReadQuery } from '../../lib/supabaseReadQuery';
 import RoleGuard from '../../components/Shared/RoleGuard';
 import ServiceFormModal from '../../components/Proveedor/ServiceFormModal';
+import PrimerServicioCTA from '../../components/Proveedor/PrimerServicioCTA';
+import FotoRecordatorioBanner from '../../components/Proveedor/FotoRecordatorioBanner';
 import ShareButtons from '../../components/Share/ShareButtons';
 import { getCanonicalUrl } from '../../lib/shareUrl';
 import { prefetchCategorias } from '../../lib/catalogoCategorias';
@@ -272,6 +274,7 @@ export default function ProveedorDashboard() {
     const handlePublishClick = () => {
         setEditingServiceId(null);
         setIsServiceModalOpen(true);
+        trackEvent('publicar_modal_abierto');
     };
 
     // Sprint email-landing hotfix (2026-08-25) — CONSOLIDACIÓN de dos
@@ -1621,9 +1624,9 @@ export default function ProveedorDashboard() {
                                     )}
                                     <button
                                         onClick={handlePublishClick}
-                                        className="bg-accent-600 hover:bg-accent-700 text-white font-medium tracking-wide py-2.5 px-5 rounded-xl transition-colors shadow-sm flex items-center gap-2"
+                                        className="bg-accent-600 hover:bg-accent-700 text-white font-medium tracking-wide py-2.5 px-5 rounded-xl transition-colors shadow-sm flex items-center gap-2 whitespace-nowrap"
                                     >
-                                        <span>+</span><span className="hidden sm:inline">Publicar nuevo servicio</span><span className="sm:hidden">Nuevo</span>
+                                        <span>+</span><span>{servicios.length === 0 ? 'Publicar mi primer servicio' : 'Publicar nuevo servicio'}</span>
                                     </button>
                                 </div>
                             </div>
@@ -1634,20 +1637,15 @@ export default function ProveedorDashboard() {
                                     onRetry={() => proveedor?.id && loadTabData('servicios', proveedor.id, proveedor.auth_user_id)}
                                 />
                             ) : servicios.length === 0 ? (
-                                <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm">
-                                    <div className="w-16 h-16 bg-slate-50 text-slate-300 rounded-full flex items-center justify-center mx-auto mb-4">
-                                        <Briefcase size={32} />
-                                    </div>
-                                    <h3 className="text-lg font-semibold text-slate-900 mb-2">No tienes servicios publicados</h3>
-                                    <p className="text-slate-500 mb-6">Ofrece hospedaje, guardería, paseos o visitas para empezar a ganar clientes.</p>
-                                    <button
-                                        onClick={handlePublishClick}
-                                        className="bg-accent-600 hover:bg-accent-700 transition-colors text-white font-medium tracking-wide py-2.5 px-6 rounded-xl"
-                                    >
-                                        Crear mi primer servicio
-                                    </button>
-                                </div>
+                                <PrimerServicioCTA onPublish={handlePublishClick} />
                             ) : (
+                                <>
+                                    {!fotoPerfil && user?.id && (
+                                        <FotoRecordatorioBanner
+                                            userId={user.id}
+                                            onFotoSubida={(url) => setFotoPerfil(url)}
+                                        />
+                                    )}
                                 <div className="grid gap-4">
                                     {servicios.map(servicio => (
                                         <div key={servicio.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row gap-5 shadow-sm hover:shadow-md transition-shadow">
@@ -1724,6 +1722,7 @@ export default function ProveedorDashboard() {
                                         </div>
                                     ))}
                                 </div>
+                                </>
                             )}
 
                             <ServiceFormModal
