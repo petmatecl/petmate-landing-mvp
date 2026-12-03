@@ -12,13 +12,29 @@ import { Resend } from 'resend';
  *   - each send is logged to stdout: { original_to, redirected_to, subject }
  *
  * The wrapper is transparent: `resend.emails.send({...})` signature unchanged.
+ *
+ * Sprint RESEND-STAGING-SPLIT (2026-12-01) — staging usa su propia API key
+ * cuando la env var `RESEND_API_KEY_STAGING` está seteada. Evita que el
+ * tráfico de preview/staging consuma quota del plan Pro 50k/mes de prod.
+ * Fail-safe: si la env var no existe (estado actual), fallback al
+ * `RESEND_API_KEY` compartido sin romper nada. Al setear la env var
+ * scope Preview en Vercel + redeploy, el split es automático.
  */
-
-const realResend = new Resend(process.env.RESEND_API_KEY);
 
 const IS_PROD =
     process.env.NEXT_PUBLIC_APP_ENV === 'production' ||
     (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_APP_ENV);
+
+// Prioridad de resolución del API key:
+//   1. Si es prod → siempre `RESEND_API_KEY`.
+//   2. Si NO es prod + hay `RESEND_API_KEY_STAGING` → usar staging key (split).
+//   3. Si NO es prod + NO hay staging key → fallback `RESEND_API_KEY`
+//      (estado actual, cero regresión hasta que el PO setee la env).
+const resendApiKey = IS_PROD
+    ? process.env.RESEND_API_KEY
+    : (process.env.RESEND_API_KEY_STAGING || process.env.RESEND_API_KEY);
+
+const realResend = new Resend(resendApiKey);
 
 const AUDIT_INBOX = process.env.AUDIT_INBOX || 'audit_inbox@mail.tm';
 
