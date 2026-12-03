@@ -29,6 +29,26 @@ export function skipIfNonProd(req: NextApiRequest, res: NextApiResponse): boolea
 }
 
 /**
+ * Retorna true si el query param `bypassEnv=1` debe ser aceptado
+ * (saltea `skipIfNonProd`). **Nunca permite bypass en producción.**
+ *
+ * Sprint RESEND-STAGING-SPLIT addendum (2026-12-01) — PO exigió que
+ * cualquier parámetro que salte chequeos en un endpoint cron NO pueda
+ * estar disponible en producción. Gate anti-abuse incluso si alguien
+ * tiene CRON_SECRET filtrado + spoofea `x-vercel-id`.
+ *
+ * Lógica: isProd vía NEXT_PUBLIC_APP_ENV OR VERCEL_ENV === 'production'
+ * (mismo gate que skipIfNonProd). En prod → false. En staging/preview/
+ * local → true (permite al operador activar bypass para smokes legítimos).
+ */
+export function isBypassEnvAllowed(): boolean {
+    const isProd =
+        process.env.NEXT_PUBLIC_APP_ENV === 'production' ||
+        process.env.VERCEL_ENV === 'production';
+    return !isProd;
+}
+
+/**
  * Valida un request de Vercel Cron: CRON_SECRET bearer + presence de
  * `x-vercel-id` (defense in depth).
  *

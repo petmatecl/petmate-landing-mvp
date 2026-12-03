@@ -66,7 +66,7 @@ export default function EventosWidget() {
     if (!loaded || eventos.length === 0) return null;
 
     return (
-        <section className="bg-slate-50 py-10 md:py-14 px-4 sm:px-6 lg:px-8 border-b border-slate-100">
+        <section data-testid="home-eventos-dinamico" className="bg-slate-50 py-10 md:py-14 px-4 sm:px-6 lg:px-8 border-b border-slate-100">
             <div className="max-w-7xl mx-auto">
                 <div className="flex items-end justify-between mb-6 gap-4">
                     <div>

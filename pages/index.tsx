@@ -352,7 +352,7 @@ function FranjaDual({
   if (total === 0) return null;
 
   return (
-    <section aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
+    <section data-testid="home-franja-dinamica" aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 sm:p-6">
           <div className="flex items-center justify-between mb-5 flex-wrap gap-y-1">
@@ -436,7 +436,7 @@ function FranjaCategoria({
   const visible = rankForCarousel(servicios).slice(0, CAROUSEL_MAX);
   if (visible.length === 0) return null;
   return (
-    <section aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
+    <section data-testid="home-franja-dinamica" aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 sm:p-6">
           <div className="flex items-center justify-between mb-5 flex-wrap gap-y-1">
@@ -751,7 +751,14 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           : '¿Ofreces servicios para mascotas? Publica tu perfil.';
 
         return (
-          <section className="bg-white pb-12 px-4 sm:px-6 lg:px-8">
+          /* Sprint slider-cat baseline fix (2026-12-03): data-testid para
+             que el spec visual paginas-clave aplique mask sobre la grilla
+             única filtrable (cards de ServiceCard 100% dinámicas:
+             fotos/nombres/ratings cambian entre renders). Antes del fix,
+             la máscara home-franja-dinamica no cubría esta sección (está
+             fuera de las <section data-testid="home-franja-dinamica">
+             legacy que quedaron para compat). */
+          <section data-testid="home-grilla-dinamica" className="bg-white pb-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-7xl mx-auto">
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
                 {serviciosFiltrados.map((s: S) => (
