@@ -183,6 +183,13 @@ export default function TiendasPorComunaPage({ comunaSlug, comunaLabel, tiendas 
 }
 
 export const getStaticPaths: GetStaticPaths = async () => {
+    // Sprint tiendas-off (2026-12-03) — gate TIENDAS_ENABLED. En prod cero
+    // paths pre-generados → cualquier request a /tiendas/[comuna] cae a
+    // getStaticProps que también lo bloquea. Staging + previews encendido.
+    const { TIENDAS_ENABLED } = await import('../../lib/featureFlags');
+    if (!TIENDAS_ENABLED) {
+        return { paths: [], fallback: false };
+    }
     try {
         const { data, error } = await supabase
             .from('proveedores_publicos')
@@ -211,6 +218,12 @@ export const getStaticPaths: GetStaticPaths = async () => {
 };
 
 export const getStaticProps: GetStaticProps<Props> = async (context) => {
+    // Sprint tiendas-off (2026-12-03) — mismo gate que getStaticPaths.
+    const { TIENDAS_ENABLED } = await import('../../lib/featureFlags');
+    if (!TIENDAS_ENABLED) {
+        return { notFound: true, revalidate: 60 };
+    }
+
     const comunaSlug = context.params?.comuna as string;
     if (!comunaSlug) {
         return { notFound: true };
