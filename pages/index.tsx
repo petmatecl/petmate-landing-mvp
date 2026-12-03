@@ -351,7 +351,7 @@ function FranjaDual({
   if (total === 0) return null;
 
   return (
-    <section aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
+    <section data-testid="home-franja-dinamica" aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 sm:p-6">
           <div className="flex items-center justify-between mb-5 flex-wrap gap-y-1">
@@ -435,7 +435,7 @@ function FranjaCategoria({
   const visible = rankForCarousel(servicios).slice(0, CAROUSEL_MAX);
   if (visible.length === 0) return null;
   return (
-    <section aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
+    <section data-testid="home-franja-dinamica" aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 sm:p-6">
           <div className="flex items-center justify-between mb-5 flex-wrap gap-y-1">
