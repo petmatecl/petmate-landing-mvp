@@ -25,6 +25,7 @@ import { logSupabaseError } from "../lib/logSupabaseError";
 import ServiceSkeleton from "../components/Explore/ServiceSkeleton";
 import { COMUNAS_CHILE } from "../lib/comunas";
 import { CAMPOS_POR_CATEGORIA } from "../lib/camposPorCategoria";
+import { trackEvent } from "../lib/gtag";
 
 interface Category {
     id: string;
@@ -45,6 +46,7 @@ const STATIC_CATEGORIES: Category[] = [
     { id: 'traslado', slug: 'traslado', nombre: 'Traslado', icono: '' },
     { id: 'fotografia', slug: 'fotografia', nombre: 'Fotografía de Mascotas', icono: '' },
     { id: 'veterinario', slug: 'veterinario', nombre: 'Veterinario a Domicilio', icono: '' },
+    { id: 'servicios-funerarios', slug: 'servicios-funerarios', nombre: 'Servicios funerarios', icono: '' },
 ];
 
 // PR2 sprint PRODUCTO-1 (2026-07-31) — cross-links por síntoma entre
@@ -390,6 +392,17 @@ export default function ExplorarPage() {
 
                 setTotalCount(serverTotal);
 
+                // Sprint ANALYTICS-FUNNEL-TUTOR (2026-11-23): catalogo_visto —
+                // mide cada landing en /explorar con filtros (o sin filtros).
+                // Gate PL2: no-op en staging/preview/dev. Fire una sola vez
+                // por carga porque este efecto re-corre solo cuando cambian
+                // los filtros del router.query.
+                trackEvent('catalogo_visto', {
+                    categoria: currentCategoria || '',
+                    comuna: currentComuna || '',
+                    results_count: serverTotal,
+                });
+
                 const mapped = rows.map(mapRpcToServiceResult);
                 // Mascota se filtra client-side (la RPC tambien lo hace,
                 // pero mantenemos el filter por defensa contra rows que
@@ -399,6 +412,17 @@ export default function ExplorarPage() {
                     if (currentMascota === 'gato') return s.acepta_gatos !== false;
                     return true;
                 });
+                // Sprint EXPLORAR-PRE-CAMPAÑA (2026-11-23) H3 Opción 2:
+                // filtrar client-side servicios sin fotos del catálogo
+                // público. Percepción "catálogo lleno" para tráfico
+                // pagado (benchmark: card sin foto = 60-70% menos click
+                // rate). Un servicio reaparece automáticamente al agregar
+                // su primera foto desde el panel proveedor. Cero cambio
+                // de schema ni de RPC. Impacto esperado: +15-25%
+                // percepción de calidad visual del catálogo.
+                const filteredByFotos = filteredByMascota.filter(s =>
+                    Array.isArray(s.fotos) && s.fotos.length > 0
+                );
                 // Sprint pii-nombre-publico (2026-11-17): enrich con
                 // displayName() desde proveedores_publicos (campos
                 // separados nombre_publico/nombre/apellido_p). El RPC
@@ -406,8 +430,15 @@ export default function ExplorarPage() {
                 // expone apellido legal para los 17/22 proveedores sin
                 // nombre_publico. Fase 2 PII-VIEW-TIGHT ajusta el RPC
                 // post-launch.
-                const enriched = await enrichServiceResultsWithDisplayName(filteredByMascota, supabase);
+                const enriched = await enrichServiceResultsWithDisplayName(filteredByFotos, supabase);
                 setServices(enriched);
+                // Ajuste del totalCount visible al número de cards que
+                // realmente se renderizan post-filtro client-side (fotos
+                // + mascota). El serverTotal queda como referencia pero
+                // la UI prioriza el conteo honesto de lo mostrado.
+                if (filteredByFotos.length !== rows.length) {
+                    setTotalCount(filteredByFotos.length);
+                }
 
                 // Sugerir comunas alternativas si no hay resultados con la
                 // comuna actual. Reuso el slug ya seleccionado (la
@@ -575,7 +606,12 @@ export default function ExplorarPage() {
             </Head>
 
             {/* ── MOBILE: botón flotante Filtros ── */}
-            <div className="lg:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-40">
+            {/* Sprint cookie-banner-fix hotfix (2026-11-30) — bottom-6 estático
+                quedaba tapado cuando el CookieBanner (fixed bottom-0 z-50) era
+                visible en /explorar mobile. Cubro con --cookie-banner-h como el
+                resto de superficies sticky/fixed del repo (FeedbackWidget, CTA
+                ficha, modales). Fallback 0px cuando el banner no está visible. */}
+            <div className="lg:hidden fixed left-1/2 -translate-x-1/2 z-40 bottom-[calc(1.5rem+var(--cookie-banner-h,0px))]">
                 <button
                     onClick={() => setMobileFiltersOpen(true)}
                     className="flex items-center gap-2 bg-slate-900 text-white font-medium tracking-wide px-6 py-3 rounded-full shadow-lg text-sm"
@@ -597,7 +633,7 @@ export default function ExplorarPage() {
                         className="lg:hidden fixed inset-0 bg-black/40 z-40"
                         onClick={() => setMobileFiltersOpen(false)}
                     />
-                    <div role="dialog" aria-modal="true" aria-labelledby="mobile-filters-title" className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-2xl shadow-2xl max-h-[85vh] overflow-y-auto">
+                    <div role="dialog" aria-modal="true" aria-labelledby="mobile-filters-title" className="lg:hidden fixed left-0 right-0 z-50 bg-white rounded-t-2xl shadow-2xl max-h-[85vh] overflow-y-auto" style={{ bottom: 'var(--cookie-banner-h, 0px)' }}>
                         <div className="flex items-center justify-between p-5 border-b border-slate-100">
                             <h2 id="mobile-filters-title" className="text-base font-semibold text-slate-900">Filtros</h2>
                             <button
@@ -650,16 +686,24 @@ export default function ExplorarPage() {
                     <div className="flex-1 min-w-0">
 
                         {/* Encabezado */}
+                        {/* Sprint EXPLORAR-PRE-CAMPAÑA (2026-11-23) H4: H1 con
+                            diferenciador concreto para tráfico pagado. Antes:
+                            "Explorar en tu zona" (genérico). Ahora: resalta
+                            "verificados + en tu zona + reservar hoy" que son
+                            los 3 diferenciadores reales del producto. Subcopy
+                            cuant con count real del server cuando aplica. */}
                         <div className="mb-6">
                             <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-1.5">
                                 {filters.q ? `Resultados para "${filters.q}"` : (
                                     filters.categoria
                                         ? `${categories.find(c => c.slug === filters.categoria)?.nombre || 'Servicios'} en tu zona`
-                                        : 'Explorar en tu zona'
+                                        : 'Encuentra cuidadores verificados en tu zona'
                                 )}
                             </h1>
                             <p className="text-sm text-slate-500">
-                                Descubre los mejores profesionales para tu mascota en Pawnecta.
+                                {totalCount > 0
+                                    ? `${totalCount} ${totalCount === 1 ? 'profesional disponible' : 'profesionales disponibles'} para reservar hoy.`
+                                    : 'Profesionales de confianza para tu mascota, disponibles en tu comuna.'}
                             </p>
 
                             {/* PR2 sprint PRODUCTO-1 — cross-link por síntoma entre
@@ -903,7 +947,7 @@ export default function ExplorarPage() {
                                             </button>
                                         </div>
                                         {vista === 'lista' && (
-                                            <label htmlFor="explorar-orden" className="text-sm font-medium text-slate-500 hidden sm:block">Ordenar por:</label>
+                                            <label htmlFor="explorar-orden" className="text-sm font-medium text-slate-500 sr-only sm:not-sr-only">Ordenar por:</label>
                                         )}
                                         {vista === 'lista' && (
                                             <select
@@ -936,8 +980,17 @@ export default function ExplorarPage() {
                                             </p>
                                         )}
                                         <div ref={gridRef} className="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-                                            {services.map((service) => (
-                                                <ServiceCard key={service.servicio_id} service={service} />
+                                            {/* Sprint lh-lcp-explorar (2026-11-27) — AUDIT-LH Fix 2.
+                                                Primera card en viewport = LCP element típico. Pasar
+                                                priority=true solo a la primera card de la página 1 para
+                                                que next/Image emita <link rel="preload" as="image"> en
+                                                el <head>. Resto queda loading="lazy" por default. */}
+                                            {services.map((service, idx) => (
+                                                <ServiceCard
+                                                    key={service.servicio_id}
+                                                    service={service}
+                                                    priority={pagina === 1 && idx === 0}
+                                                />
                                             ))}
                                             {pagina === 1 && services.length > 0 && services.length < 3 && (() => {
                                                 // Cap 2 fillers máximo, solo cuando hay <3

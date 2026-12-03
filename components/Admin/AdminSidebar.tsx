@@ -32,6 +32,8 @@ import {
     Star,
     Bell,
     ArrowLeft,
+    Users,
+    Calendar,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -57,11 +59,18 @@ export interface AdminSidebarProps {
     headerH: number;
 }
 
-// 4 sub-rutas con URL propia, mismo orden en SPA y en sub-páginas.
+// Sub-rutas con URL propia (sidebar unificado — sprint admin-sidebar
+// resolución de conflicts 2026-12-03 contra main). Incluye los ítems
+// de main (Proveedores del sprint ADMIN-SIDEBAR-UNIFY-A 2026-11-24 +
+// Eventos del sprint EVENTOS MVP 2026-11-24) migrados al AdminSidebar
+// dedicado — el PO prefiere el AdminLayout unificado sobre el nav inline
+// que main tenía en AdminLayout.tsx.
 const SUB_RUTAS: Array<{ path: string; label: string; icon: LucideIcon }> = [
     { path: '/admin/metricas-proveedores', label: 'Métricas detalle', icon: Target },
     { path: '/admin/evaluaciones', label: 'Evaluaciones', icon: Star },
     { path: '/admin/notificaciones', label: 'Notificaciones', icon: Bell },
+    { path: '/admin/proveedores', label: 'Proveedores', icon: Users },
+    { path: '/admin/eventos', label: 'Eventos', icon: Calendar },
 ];
 
 function badgeSpan(tab: AdminSidebarTab, variant: 'desktop' | 'mobile' | 'mobile-active'): React.ReactNode {

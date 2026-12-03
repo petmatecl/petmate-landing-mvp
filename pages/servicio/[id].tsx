@@ -1,4 +1,4 @@
-import { GetServerSideProps } from 'next';
+import { GetStaticPaths, GetStaticProps } from 'next';
 import { useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { mapRpcToServiceResult } from '../../lib/serviceMapper';
@@ -44,7 +44,47 @@ export default function ServicioPage(props: ServiceDetailProps) {
     return <ServiceDetailView {...props} isExample={isExample} />;
 }
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
+// Sprint PERF F5 (2026-11-27) — ISR con revalidate 60s + on-demand via
+// /api/revalidate/servicio. Ninguna prop del gSSP dependía del user logueado
+// (confirmado en el pre-check): favoritos, ownership, reserva son client-side.
+// Fichas desactivadas / eliminadas → notFound:true → Next cachea el 404.
+//
+// Sprint CACHE-FICHAS (2026-12-01) — pre-genera todas las fichas de
+// servicios activos de proveedores aprobados en build. Ver nota equivalente
+// en pages/proveedor/[id].tsx. `fallback: 'blocking'` sigue para servicios
+// creados entre builds.
+export const getStaticPaths: GetStaticPaths = async () => {
+    try {
+        // Fetch servicios activos cuyo proveedor esté aprobado (cruce vía
+        // proveedores_publicos — la view ya filtra por estado='aprobado').
+        const { data: aprobados, error: aprobadosErr } = await supabase
+            .from('proveedores_publicos')
+            .select('id');
+        if (aprobadosErr || !aprobados || aprobados.length === 0) {
+            if (aprobadosErr) console.error('[getStaticPaths servicio] aprobados error:', aprobadosErr);
+            return { paths: [], fallback: 'blocking' };
+        }
+        const aprobadosIds = aprobados.map(p => p.id);
+        const { data: servicios, error } = await supabase
+            .from('servicios_publicados')
+            .select('id')
+            .eq('activo', true)
+            .in('proveedor_id', aprobadosIds);
+        if (error || !servicios) {
+            if (error) console.error('[getStaticPaths servicio] servicios error:', error);
+            return { paths: [], fallback: 'blocking' };
+        }
+        return {
+            paths: servicios.map(s => ({ params: { id: s.id } })),
+            fallback: 'blocking',
+        };
+    } catch (err) {
+        console.error('[getStaticPaths servicio] fetch failed:', err);
+        return { paths: [], fallback: 'blocking' };
+    }
+};
+
+export const getStaticProps: GetStaticProps = async (context) => {
     const { id } = context.params as { id: string };
 
     try {
@@ -78,17 +118,48 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
             } else {
                 console.info(`[servicio/${id}] no encontrado o inactivo → 404`);
             }
-            return { notFound: true };
+            return { notFound: true, revalidate: 60 };
         }
 
-        // Hidratacion del proveedor desde la vista publica.
-        const provMap = await fetchProveedoresPublicosByIds(
-            [service.proveedor_id],
-            `id, auth_user_id, nombre, apellido_p, nombre_publico, rut_verificado, foto_perfil, comuna,
-             mostrar_whatsapp, mostrar_telefono, mostrar_email, telefono, email_publico, created_at,
-             tipo_entidad, razon_social, nombre_fantasia, giro, anios_experiencia,
-             certificaciones, sitio_web, instagram, primera_ayuda, galeria, perfil_completo, bio, es_ejemplo`,
-        );
+        // Sprint PERF F2 (2026-11-27) — las 3 queries dependientes solo del
+        // `id` del servicio o del `service.proveedor_id` ya conocido se
+        // paralelizan con Promise.all. Antes eran 3 round-trips serializados
+        // a PostgREST (~750 ms adicional). La RPC `buscar_servicios` para
+        // "similares" queda después porque necesita `service.proveedores.comuna`
+        // que viene de la hidratación del proveedor.
+        const [
+            provMap,
+            { data: reviews },
+            { data: reviewsGlobalProv, error: globalErr },
+        ] = await Promise.all([
+            fetchProveedoresPublicosByIds(
+                [service.proveedor_id],
+                `id, auth_user_id, nombre, apellido_p, nombre_publico, rut_verificado, foto_perfil, comuna,
+                 mostrar_whatsapp, mostrar_telefono, mostrar_email, telefono, email_publico, created_at,
+                 tipo_entidad, razon_social, nombre_fantasia, giro, anios_experiencia,
+                 certificaciones, sitio_web, instagram, primera_ayuda, galeria, perfil_completo, bio, es_ejemplo`,
+            ),
+            // Fetch Reviews de este servicio (para el hero + Zona C).
+            supabase
+                .from('evaluaciones')
+                .select('*')
+                .eq('servicio_id', id)
+                .eq('estado', 'aprobado')
+                .order('created_at', { ascending: false }),
+            // Rediseno Commit 4: rating global del proveedor (todas sus evaluaciones,
+            // no solo este servicio) para la tarjeta resumen Zona B. Query separada
+            // porque `reviews` de arriba filtra por servicio_id.
+            // Sprint tipo-cd (2026-09-15) v2 — flag `globalRatingUnavailable` en
+            // vez de continuar con 0. La ficha del servicio SÍ debe cargar
+            // (redirect a /explorar sería agresivo — la ficha existe), pero el
+            // resumen Zona B debe distinguir "proveedor sin reviews" (real) de
+            // "no pudimos cargar el rating global" (transitorio). UI muestra "—".
+            supabase
+                .from('evaluaciones')
+                .select('rating')
+                .eq('proveedor_id', service.proveedor_id)
+                .eq('estado', 'aprobado'),
+        ]);
         const proveedorHidratado = provMap.get(service.proveedor_id) ?? null;
         if (!proveedorHidratado) {
             // Equivalente al !inner original + filtro estado='aprobado' del embed
@@ -96,7 +167,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
             // PL1-B1: mismo tratamiento que servicio inexistente — 404 en vez de
             // redirect 307, para no perpetuar el ciclo de 307-fantasmas.
             console.info(`[servicio/${id}] proveedor no aprobado → 404`);
-            return { notFound: true };
+            return { notFound: true, revalidate: 60 };
         }
         // Sprint PII-SSR-STRIP (2026-11-18) — resolver displayName server-side
         // y strip del `nombre` + `apellido_p` crudos antes de serializar
@@ -119,27 +190,6 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
         // estaba en el embed) — el render usa props.service.proveedores.X.
         (service as any).proveedores = proveedorSanitizado;
 
-        // Fetch Reviews de este servicio (para el hero + Zona C).
-        const { data: reviews, error: reviewsError } = await supabase
-            .from('evaluaciones')
-            .select('*')
-            .eq('servicio_id', id)
-            .eq('estado', 'aprobado')
-            .order('created_at', { ascending: false });
-
-        // Rediseno Commit 4: rating global del proveedor (todas sus evaluaciones,
-        // no solo este servicio) para la tarjeta resumen Zona B. Query separada
-        // porque `reviews` de arriba filtra por servicio_id.
-        // Sprint tipo-cd (2026-09-15) v2 — flag `globalRatingUnavailable` en
-        // vez de continuar con 0. La ficha del servicio SÍ debe cargar
-        // (redirect a /explorar sería agresivo — la ficha existe), pero el
-        // resumen Zona B debe distinguir "proveedor sin reviews" (real) de
-        // "no pudimos cargar el rating global" (transitorio). UI muestra "—".
-        const { data: reviewsGlobalProv, error: globalErr } = await supabase
-            .from('evaluaciones')
-            .select('rating')
-            .eq('proveedor_id', service.proveedor_id)
-            .eq('estado', 'aprobado');
         logSupabaseError('ssr:servicio-id:reviews_global_proveedor', globalErr, { proveedorId: service.proveedor_id });
         let globalRatingPromedio = 0;
         let globalTotalEvaluaciones = 0;
@@ -182,16 +232,12 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
                 globalRatingPromedio,
                 globalTotalEvaluaciones,
                 globalRatingUnavailable,
-            }
+            },
+            revalidate: 60,
         };
 
     } catch (e) {
-        console.error("Error en getServerSideProps de servicio", e);
-        return {
-            redirect: {
-                destination: '/explorar',
-                permanent: false,
-            },
-        };
+        console.error("Error en getStaticProps de servicio", e);
+        return { notFound: true, revalidate: 60 };
     }
 };

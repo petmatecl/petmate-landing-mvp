@@ -203,19 +203,23 @@ function GestionEvaluaciones() {
     };
 
     return (
-        <div className="w-full pb-12">
+        <>
             <Head><title>Evaluaciones | Admin</title></Head>
 
-            {/* Sprint admin-sidebar-ref Opción III — removido el <header>
-                negro sticky + back button; AdminLayout provee el sidebar
-                unificado con navegación persistente. */}
-            <div className="mb-8">
-                <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-slate-900">
-                    <MessageSquareWarning className="text-amber-500" />
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) + rebase 2026-12-03 —
+                AdminLayout wrap (patrón unificado, criterio PO en destrabe
+                ruleset punto 1). Header rojo-slate removido; sidebar
+                AdminLayout expone back link + nav persistente. El wrapper
+                externo GestionEvaluacionesPage ya aplica el AdminLayout
+                root, por eso acá usamos Fragment en vez de AdminLayout
+                anidado. */}
+            <div className="mb-6 flex items-center gap-3">
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                    <MessageSquareWarning className="text-amber-500" aria-hidden="true" />
                     Evaluaciones
                 </h1>
-                <p className="mt-1 text-sm text-slate-600">Revisión de feedback de usuarios a proveedores</p>
             </div>
+            <p className="text-sm text-slate-600 mb-6">Revisión de feedback de usuarios a proveedores</p>
 
             <div className="max-w-5xl mx-auto">
 
@@ -459,7 +463,7 @@ function GestionEvaluaciones() {
             {/* Sprint toast-fix (2026-09-04) — Toaster local removido.
                 Sonner es global: los toast() se enrutan al canonico
                 de pages/_app.tsx:80. NO REAGREGAR (crea duplicado). */}
-        </div>
+        </>
     );
 }
 

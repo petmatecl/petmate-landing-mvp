@@ -1,5 +1,52 @@
 # Pawnecta — Backlog
 
+## Sprints Pre-Campañas
+
+**Convención**: sección creada 2026-11-23 para consolidar el bloque de trabajo pre-campañas pagadas definido tras la jornada de domingo 2026-11-22 (docs A-tanda + B-tanda, resumen ejecutivo en [`docs/sprints/resumen-ejecutivo-domingo-20261122.md`](docs/sprints/resumen-ejecutivo-domingo-20261122.md)). Se lee junto con `## PEDIDOS DIRECTOS DEL PO` al armar la cola operativa de los próximos 7-14 días; prevalece sobre deuda técnica equivalente hasta pasar los 30 ítems rojos del checklist consolidado (ver [`docs/sprints/checklist-definitivo-pre-campanas.md`](docs/sprints/checklist-definitivo-pre-campanas.md)). Decisión del PO 2026-11-22 noche.
+
+**Estados posibles**: `abierto` · `en curso <sha>` · `cerrado <fecha> <sha>`. Los sprints activos de la cola se marcan `en curso` apenas arranca su primer commit; los sin fecha quedan `abierto` hasta decisión de activación.
+
+### Cola activa 2026-11-23+ (arranca ya)
+
+0a. **[abierto · arranca post-F5 merge] AUTH-TOKEN-PERSIST-FIX-ESTRUCTURAL — prioridad alta · esfuerzo medio**
+   Flake recurrente del setup de auth e2e (`authenticate as proveedor` + `authenticate as tutor` en `e2e/setup/auth*.setup.ts`) con firma canonical `TimeoutError: locator.fill: Timeout 30000ms exceeded`. Hipótesis actuales (no verificadas): SIGNED_IN remount P10 + cold Vercel preview + concurrency cross-workflow Supabase staging. Regla temporal de rerun autónomo expira 2026-12-04 — el sprint es el camino para no renovarla.
+   - **Fase 1 (docs-only, ~30 min)**: `gh run list --workflow e2e-error-audit --limit 30 --json databaseId,conclusion,headBranch,createdAt` + mapeo de cada fail de setup contra timestamps/branch; cálculo de frecuencia real últimos 30 runs; causa raíz con evidencia (no hipótesis — abrir `trace.zip` del artifact de 2-3 fails representativos); 2 opciones de fix con esfuerzo + riesgo.
+   - **Fase 2**: implementa la opción de menor riesgo si solo toca setup e2e (fixture retry, warmup diferente, waitFor explícito, etc) — autónomo. Si toca código productivo (UserContext, login page, lib/supabaseClient) — espera GO PO.
+   - **Criterio de éxito**: 20 runs consecutivos del mismo workflow sin la firma AUTH-TOKEN-PERSIST canonical.
+   - **Antecedente operacional**: PR #237 (nudge copy-fix, 2026-11-27) y PR #238 (dry-run, 2026-11-27) fallaron ambos con esta firma el mismo día; el auditor usó la regla temporal fuera de ventana (slip P7 — la regla había expirado 3 días antes). Admisión + corrección en este mismo PR docs.
+   - **Deuda bloque 1 cron**: ver nota al pie de esta cola ("Bug histórico recordatorio-onboarding bloque 1").
+
+
+
+1. **[cerrado 2026-11-22 ~18:58 CLT · ejecutado por PO en prod] CATALOGO-CLEANUP-LITE — prioridad media-alta · ~1h**
+   Fix a mano de 8 trailing spaces en `servicios_publicados.titulo` + 1 typo "SERVICIO DE PETTSITER" → "Servicio de petsitter" + 1 Unicode cursive en `proveedores.nombre_publico` (proveedor `4ca16056-...` → "Paseítos Perrunos.cl"). Cero cambio de código. SQL preparado por auditor en [`docs/sprints/catalogo-cleanup-lite-sql-20261123.md`](docs/sprints/catalogo-cleanup-lite-sql-20261123.md) (patrón P5: snapshot + UPDATE con RETURNING + verificación posterior con control positivo P8 10ª + rollback escrito). **Evidencia P8 10ª**: bloque 3 de verificación posterior devolvió `fix_ok=true` en las 10 filas. Origen audit: [`docs/auditorias/catalogo-actual-titulos-20261122.md`](docs/auditorias/catalogo-actual-titulos-20261122.md).
+
+2. **[abierto · arranca 2026-11-23] ANALYTICS-FUNNEL-TUTOR — prioridad alta · ~medio día**
+   Implementar los 15 GA4 events faltantes del funnel tutor→contacto. Lista completa en [`docs/analisis/funnel-contacto-tutor-detalle-20261122.md`](docs/analisis/funnel-contacto-tutor-detalle-20261122.md). PR separado, zero merge autónomo, GO explícito del PO post-smoke. **Gating de campañas**: sin este tracking el gasto en ads es ciego al funnel.
+
+3. **[abierto · arranca 2026-11-23] TUTOR-FUNNEL-PRE-CAMPAÑA — prioridad alta · ~2 días**
+   Top 5 fricciones bloqueantes del flujo signup tutor (ver [`docs/auditorias/signup-tutor-20261122.md`](docs/auditorias/signup-tutor-20261122.md) § Top 5). Decisión del auditor sobre consolidar en 1 PR vs dividir según cohesión de los cambios. Zero merge autónomo.
+
+4. **[abierto · arranca 2026-11-23] EXPLORAR-PRE-CAMPAÑA — prioridad alta · ~1-2 días**
+   Top 5 fixes de `/explorar` para tráfico pagado (ver [`docs/auditorias/explorar-para-trafico-pagado-20261122.md`](docs/auditorias/explorar-para-trafico-pagado-20261122.md) § Top 5). Landing principal de ads → bloquea prender campañas si no se cierra. PR separado, zero merge autónomo.
+
+5. **[abierto · arranca 2026-11-23] EMAILS-EMOJI-POLICY — prioridad media · ~1-2h**
+   Remover los 7 emojis presentes en templates transaccionales + extender la regla "NO emojis en UI" a "NO emojis en UI ni emails transaccionales" en `CLAUDE.md`. PR separado docs+código. Origen: audit [`docs/auditorias/emails-transaccionales-detalle-20261122.md`](docs/auditorias/emails-transaccionales-detalle-20261122.md).
+
+### Aceptados sin fecha (full descripción en sección respectiva)
+
+Los 5 ítems siguientes fueron aceptados al BACKLOG formal pero sin fecha de ejecución. Viven en su sección respectiva del archivo; esta tabla es puntero rápido desde la cola pre-campañas.
+
+| Ítem | Prioridad | Gatillo / condición | Sección donde vive |
+|------|-----------|---------------------|---------------------|
+| **PROVEEDOR-FUNNEL-PRE-CAMPAÑA** | media | ≥50 proveedores activos | `## Deuda técnica / pulido` |
+| **TIKTOK-FIRST-MOVER** | media | PO define cadencia realista de producción antes de activar | `## Producto > Post-launch — iniciativas grandes` |
+| **FAST-RECOVERY-PROTOCOL-CODIFICADO** | media | No urgente — codificar cuando haya ventana | `## Deuda técnica / pulido` |
+| **LIGHTHOUSE-REGRESION-WATCH** | baja | Post-launch, cuando tráfico justifique monitoreo automático | `## Infraestructura y CI` |
+| **PO-DASHBOARD-INTERNO** | media | Revisable con primera semana de campañas activas | `## Herramientas admin — pre-campañas y post-campañas` |
+
+---
+
 ## PEDIDOS DIRECTOS DEL PO
 
 **Convención**: todo pedido explícito de Aldo (verbal en chat, en actas, en instrucciones de sprint) vive acá con su fecha de pedido, estado, y referencia técnica al ítem original en secciones más profundas del backlog. Esta sección se lee **PRIMERO** al armar cualquier menú de "¿con qué seguimos?" o alcance de sprint/sweep — ver también la práctica operativa nueva en `CLAUDE.md > Workflow`.
@@ -77,7 +124,7 @@ Historia de por qué existe esta sección: durante el ciclo de 2 semanas de trab
 
 - **[abierto · PRE-SQL-SÁBADO · descubierto por PO en smoke post-#119 2026-11-19] PII-CHAT-NOMBRE · Chat (`ConversationList` + encabezado del hilo + mobile list) muestra apellido completo del proveedor visto por el tutor; posible simétrico del tutor visto por el proveedor** — cualquier user registrado que toque "Contactar" en una ficha ve el apellido completo del proveedor en la lista de conversaciones y en el header del hilo. Mismo vector de leak PII que PII-SSR-STRIP cerró en las superficies públicas, pero en superficie autenticada (chat) no cubierta por el spec P8 actual (`pii-nombre-publico/superficies-publicas.spec.ts`). **Diagnóstico sin código pedido por PO 2026-11-19** (5 preguntas: fuente de datos tabla+columnas, dirección tutor-ve-proveedor y proveedor-ve-tutor, interacción con PII-VIEW-TIGHT del sábado, superficies autenticadas vecinas con el mismo leak, propuesta de fix con `displayName`). Cierre antes del SQL del sábado 2026-11-21 porque la vista `proveedores_publicos` del DDL puede o romper el chat o arreglarlo sin código — depende de qué fuente consume el chat hoy. Estimación tras diagnóstico: TBD. Pre-requisito del diagnóstico: solo lectura (components/Chat/*, pages/mensajes.tsx, tabla conversations, policies RLS).
 
-- **[abierto · PRE-LANZAMIENTO 25-11 · decisión PO 2026-11-19 durante diagnóstico PII-CHAT-NOMBRE] CHAT-LAZY-CREATE · "Contactar" NO crea fila `conversations` hasta el primer mensaje enviado** — fix de raíz al patrón de huérfanas. Hoy [components/Servicio/ServiceDetailView.tsx:439-449](components/Servicio/ServiceDetailView.tsx#L439-L449) hace `INSERT conversations` al click de "Contactar" + redirige a `/mensajes?id=<nuevaConv>`. Si el user cierra sin enviar nada, la fila queda huérfana (0 mensajes). Verificación empírica prod 2026-11-19: existen 4 huérfanas (`b439cc90`, `42440eaf` del 24-09; `a11e7a8e` del 07-01; `9a28d98b` del 03-02) — todas del PO. Alcance aprobado PO 2026-11-19 tras diagnóstico sin código:
+- **[EN CURSO 2026-11-23 · sprint `chat-lazy-create` · PR pendiente] CHAT-LAZY-CREATE · "Contactar" NO crea fila `conversations` hasta el primer mensaje enviado** — fix de raíz al patrón de huérfanas. Hoy [components/Servicio/ServiceDetailView.tsx:439-449](components/Servicio/ServiceDetailView.tsx#L439-L449) hace `INSERT conversations` al click de "Contactar" + redirige a `/mensajes?id=<nuevaConv>`. Si el user cierra sin enviar nada, la fila queda huérfana (0 mensajes). Verificación empírica prod 2026-11-19: existen 4 huérfanas (`b439cc90`, `42440eaf` del 24-09; `a11e7a8e` del 07-01; `9a28d98b` del 03-02) — todas del PO. Alcance aprobado PO 2026-11-19 tras diagnóstico sin código:
   1. **Endpoint atómico** (Opción 2 elegida): `POST /api/conversations/first-message` con `verifySession` + verificación ownership client/sitter + rate limit 10 convs/24h (se mantiene, movido al server). INSERT conv + INSERT message atómico.
   2. **`ServiceDetailView.handleChatClick`**: si no existe conv, navega a `/mensajes?target=<proveedorAuthId>` sin INSERT. Si existe, `router.push('/mensajes?id=<X>')` como hoy.
   3. **`MessageThread` modo "new chat"**: cuando `conversationId` es placeholder (`new:<authId>` o viene de `router.query.target`), render header con `getParticipantProfile(targetAuthId)` + zona de mensajes vacía con copy "Envía el primer mensaje para iniciar la conversación". Input `onSubmit` llama al endpoint atómico → al éxito `router.replace('/mensajes?id=<realId>')`.
@@ -189,6 +236,8 @@ Historia de por qué existe esta sección: durante el ciclo de 2 semanas de trab
 - **[abierto · post-lanzamiento · nota PO 2026-11-10 QA #77] NEWMSG-ONLINE-GATE · Gate `!isRecipientOnline` del email de chat no es confiable, puede dejar pasar envíos aunque el recipient esté conectado** — `components/Chat/MessageThread.tsx:249` evalúa `isRecipientOnline = onlineUsers.has(otherUser.auth_user_id)` desde el `OnlineStatusContext` global. El sync inicial del presence de Supabase Realtime tarda ~1-5s tras suscribe → si el sender manda un mensaje en esa ventana inicial, el set `onlineUsers` está vacío y el gate deja pasar el fetch. **No es bug con impacto negativo**: que llegue un correo de más es aceptable; que NO llegue sí sería problema. **Prioridad: baja**. Fix propuesto cuando haya tiempo: esperar N segundos tras subscribe antes de evaluar el gate, o server-side verificar presence via `conversations.last_seen_*`. Ver también `SENTRY-PII` que comparte el patrón "race ventana inicial de Supabase Realtime".
 
 - **[abierto · POST-LANZAMIENTO · decisión PO 2026-11-10 sprint home-verdad-1-3] VIS-HOME-FULLPAGE · El visual test del home solo cubre el above-the-fold; evaluar fullPage o specs por sección** — hallazgo P8 durante el workflow `visual-update-snapshots` del sprint home-verdad-1-3 (run 42881800902): PR modificó extensamente `pages/index.tsx` (eliminó testimonios, cambió 3 cards de "Por qué confiar", reescribió StepCard paso 2, eliminó sección "Proveedores que puedes conocer" completa, cambió CTA final L666), pero las PNG `home-desktop-visual-linux.png` y `home-mobile-visual-linux.png` quedaron **byte-idénticas a main**. Causa: `expect(page).toHaveScreenshot(name, SNAPSHOT_OPTS)` en [e2e/specs/visual/paginas-clave.spec.ts:203](e2e/specs/visual/paginas-clave.spec.ts#L203) **sin `fullPage: true`** → Playwright captura solo el viewport inicial (desktop 1440x900, mobile 375x812). Todos los cambios de HOME-VERDAD cayeron below-fold. Trade-off a evaluar post-launch: (a) agregar `fullPage: true` a `SNAPSHOT_OPTS` (más superficie cubierta, pero más flake potencial por contenido dinámico de secciones below-fold, baselines más pesadas); (b) dividir el spec home en N tests por sección con selectors acotados (`heroSection`, `confianzaSection`, etc.); (c) dejar igual y confiar en QA manual del PO para below-fold (status quo). Pre-requisito para decisión: comparar flakiness histórica del home vs otras páginas con fullPage. Estimación opción (a): 30 min + 1 ciclo de aprobación visual de las nuevas baselines full-height. Opción (b): 2-3h (refactor spec + locators estables por sección). Opción (c): cero esfuerzo.
+
+- **[abierto · POST-LANZAMIENTO · nota PO 2026-11-25 sprint cola nocturna · prioridad MEDIA] VISUAL-EXPLORAR-DYNAMIC · Los tests visuales de `/explorar` (desktop + mobile) están actualmente skipeados porque la página tiene contenido 100% dinámico sin estabilizar** — aterrizado 2026-11-25 en PR #199 (vis-baseline) tras 3er slip de "visual drift" en el día (#197 + #198 + #199 rerun). El rerun del PR #199 regeneró 5 baselines nuevas y pasaron verdes para home-desktop + login-desktop + ficha-servicio-desktop, pero `/explorar` siguió fallando contra las PNGs nuevas porque la grilla de `servicios_publicados` (orden por ranking, imágenes, counters, text dinámicos) cambia en segundos entre la ejecución del workflow `visual-update-snapshots` y la ejecución del rerun del PR (en el caso del fail observado: ~38 min entre ambos, varios servicios publicados o editados durante la ventana). **Diseño test incorrecto**: snapshot pixel-perfect contra contenido dinámico sin fixture de BD controlado ni maskPattern suficiente. La máscara actual (`barraLocator` + `gridLocator`) cubre el grid principal pero el bbox del grid cambia con el número de cards visibles → pixels de borde quedan sin masking → diff. **Mitigación inmediata (aterrizada en PR #199)**: `test.skip(...)` sobre los 2 tests de explorar, comment inline apuntando a esta deuda. **Fix propuesto post-launch (2 opciones)**: (a) **maskPattern más agresivo**: extender la máscara al contenedor outer completo del area de resultados (incluyendo count, filtros, paginación), dejando solo header + filtros laterales como superficie comparable → estable pero cobertura visual del cuerpo nula; (b) **Fixture DB controlado**: antes del snapshot, insertar un seed de servicios fijos y filtrar `/explorar?__visual_fixture=1` que la página respete + cleanup post-run → cobertura visual intacta pero requiere endpoint productivo con gate + fixture SQL + teardown. **Esfuerzo**: opción (a) ~1h; opción (b) ~3-5h. **Impacto**: restaurar la capacidad de catchear regresiones visuales de `/explorar` sin falsos positivos crónicos. **Prioridad MEDIA** (no gating lanzamiento — otros 3 tests visuales siguen cubriendo home, login, ficha-servicio).
 
 - **[abierto · POST-LANZAMIENTO · diagnóstico 2026-11-11 sesión miércoles · decisión PO 2026-11-11] ANON-RLS-PROVEEDORES · Policies con subquery a `proveedores` fallan 42501 cuando el rol efectivo es `anon` (SELECT privilege ausente)** — hallazgo del diagnóstico `permission denied for table proveedores` del 2026-11-11 (120 denies/día en postgres_logs prod, latente desde al menos 2026-11-07, NO coincide con RPC-C Lote 3). **Root cause verificado**: rol `anon` no tiene SELECT privilege sobre `public.proveedores` (verificado `has_table_privilege('anon','public.proveedores','SELECT') = false`). Las policies `contactos.proveedor_read_contactos` + `certificaciones.proveedor_crud_certificaciones` evalúan subquery `proveedor_id IN (SELECT id FROM proveedores WHERE auth_user_id = auth.uid())` → el subquery necesita leer `proveedores` → cuando el request viene con rol anon → policy explota con 42501. **Call sites afectados**: `pages/proveedor/[id].tsx:856` (certificaciones ficha pública) + `pages/proveedor/[id].tsx:907` (count contactos ficha pública). Ambos en `getServerSideProps` → SSR corre como anon key. Otras policies con mismo subquery (agendamientos, planes_visibilidad, preguntas) NO se disparan desde paths anon hoy. **Impacto visible hoy**: `contactosCount` siempre = 0 en ficha pública; certificaciones aprobadas no se muestran. **Mientras no se arregle: una certificación aprobada por admin NO aparece en la ficha pública** (hoy 0 cert aprobadas en prod, impacto visible = 0). **Reglas acordadas PO 2026-11-11 para el fix**: (a) contador de contactos solo se muestra desde `COUNT(DISTINCT auth_user_id) >= 3` personas distintas (no clicks); (b) select de certificaciones público SIN `documento_url` (bucket `documents` es privado, puede traer PII). **Opción 3 (quirúrgica, 2 call sites a `supabaseAdmin`) descartada hoy** por PO porque hoy ningún proveedor en prod tiene ≥3 personas distintas → cero fichas visibles aun con fix → sin impacto pre-launch; sube a bundle post-lanzamiento con la Opción 2 estructural. **Opción 2 estructural (sprint)**: migrar las 4 policies con subquery `FROM proveedores` a `SECURITY DEFINER function` (ej. `CREATE FUNCTION mi_proveedor_id() RETURNS uuid LANGUAGE sql SECURITY DEFINER AS $$ SELECT id FROM proveedores WHERE auth_user_id = auth.uid(); $$;` + `GRANT EXECUTE TO anon, authenticated` + reescribir policies usando `mi_proveedor_id()`). Preserva privilegio mínimo + elimina la necesidad de GRANT anon ni workarounds. Estimación: 2-3h + migration + test. Diagnóstico completo con queries de verificación queda en el chat de la sesión 2026-11-11 (auditor + PO); migrar a `docs/auditorias/anon-rls-proveedores-20261111.md` al arrancar el sprint, con las queries `has_table_privilege` + `pg_policies` + conteos de denies en `postgres_logs`.
 
@@ -1058,19 +1107,34 @@ Anotados durante la ejecución del sprint. No forman parte del alcance directo (
 
 Mejoras operacionales al panel `/admin/*`. No cambian experiencia del usuario final — habilitan al PO para operar la plataforma con más visibilidad y acción manual durante la ventana pre-campañas (mientras se avanza hacia meta 100 proveedores) + post-activación de campañas.
 
-### ADMIN-PROVEEDORES-FECHA-REGISTRO — pre-campañas · prioridad alta
+### PO-DASHBOARD-INTERNO — abierto · prioridad media · sin fecha (revisable con primera semana de campañas activas)
 
-**Qué**: agregar columna "Registrado" al listado del panel `/admin/proveedores` con la fecha en que el proveedor se registró, formato DD-MM-YYYY, ordenable.
+Cross-reference: aceptado 2026-11-22 como ítem de [`## Sprints Pre-Campañas`](#sprints-pre-campañas) al tope.
 
-**Dato fuente**: ya existe en `public.proveedores.created_at` (verificar nombre exacto al implementar). Sin migración, sin backfill.
+Dashboard interno que consolide métricas clave del funnel en tiempo real (visitas día, registros tutor/proveedor, contactos iniciados, reservas creadas, CPA agregado si GA4 está instrumentado) en una sola pantalla `/admin/metricas`, para evitar que el PO revise 4 herramientas distintas en paralelo (GA4 + /admin + Vercel + Sentry).
 
-**Trabajo**: editar `components/Admin/ProveedorManagementList.tsx` (o el que renderice la tabla) para agregar columna + prop en el fetch. Sort toggle ascendente/descendente.
+**Motivación**: `docs/sprints/primera-semana-campanas-rutina-po.md` detalla la rutina primer semana con 7 dashboards abiertos simultáneos. Sostenibilidad del PO durante primera semana en riesgo — consultar 4 herramientas en paralelo a las 09:00, 13:00, 19:00 todos los días durante 7 días es 1-2h diarias de fricción solo en navegación entre herramientas.
 
-**Estimación**: 15-30 min. **Dependencia**: ninguna.
+**Entregable**: página `/admin/metricas` con 6-8 cards (una por métrica) + refresh manual + opcional auto-refresh cada 60s. Consume RPC dedicado que agrega las queries en una sola llamada (patrón similar a `/admin/metricas-proveedores` existente).
 
-**Impacto**: herramienta operacional del PO para monitorear la meta de 100 proveedores desde ya + ver antigüedad de cada proveedor + patrones de registro. Útil para campañas de reactivación + priorizar outreach a los registrados primero.
+**Métricas candidatas**: visitas 24h, registros tutor 24h, registros proveedor 24h, contactos iniciados 24h, reservas creadas 24h, Sentry issues nuevos 24h, bounces email 24h, errores 5xx últimas 24h.
 
-**Prioridad**: alta pre-campañas. Entra en cualquier ventana calma (deuda chica). Habilita tracking directo visual del progreso hacia los 100 proveedores.
+**Prerrequisito**: ANALYTICS-FUNNEL-TUTOR (sprint 2 de la cola pre-campañas) debe estar aterrizado — sin tracking GA4 el dashboard tiene huecos.
+
+**Decisión de activación**: revisable cuando arranquen campañas y el PO vea en la práctica cuánta fricción le genera consultar 4 herramientas distintas. Si la fricción es tolerable, el ítem queda indefinido. Si bloquea operación → arrancar sprint ~1-2 días.
+
+### ~~ADMIN-PROVEEDORES-FECHA-REGISTRO~~ — **CERRADO 2026-11-20 (aterrizado antes de que el ítem se pidiera formalmente)**
+
+**Estado**: implementado en commit [`aad2a78`](../../commit/aad2a78) "admin · columna Registrado en /admin/proveedores con sort toggle".
+**Verificación simétrica P8 11ª (2026-11-23)**: grep sobre `components/Admin/ProveedorManagementList.tsx` → columna "Registrado" presente (líneas 222-233), sort toggle implementado (líneas 160-169 + 367-369), formato `dd-MM-yyyy` activo. Zero reimplementación necesaria.
+
+Scope original del ítem (archivado para trazabilidad):
+
+- Columna "Registrado" al listado del panel `/admin/proveedores` con fecha formato DD-MM-YYYY, ordenable.
+- Dato fuente: `public.proveedores.created_at`. Sin migración, sin backfill.
+- Trabajo: editar `components/Admin/ProveedorManagementList.tsx`.
+- Estimación original: 15-30 min.
+- Impacto: herramienta operacional del PO para monitorear meta de 100 proveedores + antigüedad + patrones + outreach prioritario.
 
 ---
 
@@ -1108,7 +1172,7 @@ El estado se detecta automáticamente al apretar el botón; el PO no elige qué 
 
 ---
 
-### TRACKING-META-100-PROVEEDORES — pre-campañas · prioridad alta
+### ~~TRACKING-META-100-PROVEEDORES — pre-campañas · prioridad alta~~ — **CERRADO 2026-11-23 Opción A** (`docs/ops/query-tracking-100.sql`)
 
 **Qué**: dashboard o query recurrente que el PO revisa 1 vez por semana con el estado de la meta de 100 proveedores activos (criterio para activar campañas pagadas).
 
@@ -1291,7 +1355,38 @@ Orden por prioridad estimada; cada una entra por el mismo camino (`camposPorCate
 4. **Hotel felino** — hospedaje especializado en gatos, presencial (recinto).
 5. **Visitas de medicación** — administración de tratamientos a domicilio, presencial.
 6. **Entrenamiento deportivo** — agility, canicross, deportes caninos, presencial.
-7. **Servicios funerarios** — cremación, entierro, memoriales para mascotas. Presencial o mixto según proveedor.
+7. **Servicios funerarios** — cremación, entierro, memoriales para mascotas. Presencial o mixto según proveedor. Expandido como ítem propio: ver `CATEGORIA-SERVICIOS-DESPEDIDA-Y-DUELO` abajo.
+
+### CATEGORIA-SERVICIOS-DESPEDIDA-Y-DUELO — abierto · prioridad MEDIA · sin fecha (pedido PO 2026-11-24)
+
+Expandir el catálogo con una categoría dedicada a servicios fúnebres de mascotas: **cremación, velorio, entierro, eutanasia a domicilio, asesoría emocional, transporte, urnas conmemorativas**. Gap identificado del catálogo actual — no gating de los primeros 100 proveedores pero hueco real del mercado chileno que Pawnecta puede cubrir con una vertical de alta sensibilidad.
+
+**Prioridad**: MEDIA. NO bloquea el objetivo "100 proveedores" ni ninguna campaña activa, pero es una necesidad real de tutores que hoy no tienen dónde buscar estos servicios de forma consolidada y verificada. La categoría tiene potencial de diferenciación de producto: pocos marketplaces chilenos cubren el flow completo con el tono adecuado.
+
+**Decisiones UX a resolver al arrancar sprint (todas PO)**:
+
+- **Nombre categoría**: tentativo "**Despedida y duelo**" (empático, centrado en el tutor que vive el proceso) o "**Servicios fúnebres**" (descriptivo, mejor SEO para búsquedas directas). Trade-off: empatía vs. discoverability. La doble solución (nombre empático en UI + metadatos SEO con términos descriptivos) es viable técnicamente — el slug de la categoría puede diferir del display name (ver `categorias_servicio.slug` vs `nombre`).
+- **Tono emocional del copy**: acompañamiento, NO transacción. Evitar vocabulario de ficha comercial estándar ("Reserva tu servicio", "Precio desde", CTAs tipo "Contratar ahora"). Ajustar a algo más cercano a "Conversa con el proveedor", "Pide orientación". Revisar textos de la ficha pública + email de confirmación + mensajes del chat.
+- **Fotos de referencia**: abstractas o florales, NO imágenes crudas del servicio. Recomendable a) imponer guidelines explícitas al proveedor en el flow de subir fotos (modal con preview + confirmación del proveedor que la foto cumple el tono), b) revisar manualmente (flag de moderación admin pre-publicación específico para esta categoría si el volumen lo permite).
+- **Posición en orden del catálogo**: **NO primero**. Un tutor que busca hospedaje o veterinario no debe encontrar esta categoría de entrada — carga emocional alta que puede alejar la navegación cotidiana. Opciones: (a) final de la grid con un separador visual suave, (b) sección separada "Momentos especiales" junto con "Retratos" y otras categorías de nicho emocional. Decisión PO al arrancar sprint.
+- **FAQ sensible (opcional)**: considerar sección de educación con tono empático sobre proceso de cremación, tiempos, legalidad en Chile, opciones memoriales (urnas, placas, árboles conmemorativos). Puede vivir como página estática `/eventos`-style o como sección dentro de la ficha del proveedor. Puede quedar fase 2 si el sprint inicial se enfoca solo en habilitar la categoría.
+
+**Scope técnico**:
+
+- **Schema de categorías**: verificar si `categorias_servicio` acepta nuevos valores sin ALTER (el catálogo es data-driven en la mayor parte del código; migrations recientes agregaron `retratos`, `etologia`, `fotografia` solo con INSERT en la tabla + actualización de `camposPorCategoria.ts`). Hipótesis alta: solo INSERT.
+- **Iconos por categoría**: hardcoded en `components/` (ej. `components/CategoriaIconFromString.tsx` o equivalente). Requiere code change con nuevo icono. Candidatos lucide-react: `Flower`, `Heart`, `Dove` (si existe; alternativa `Bird`), o un icono custom SVG más neutro. Cero emoji (regla CLAUDE.md).
+- **Campos del wizard (`camposPorCategoria.ts`)**: decidir qué campos dinámicos muestra esta categoría al proveedor cuando crea su servicio (ej. "¿Realiza eutanasia a domicilio?", "Zona de cobertura", "Opciones de urna", "Servicios incluidos": transporte, acompañamiento, memoriales, etc.). Lista completa es decisión UX + outreach con primeros proveedores piloto.
+- **Modalidad**: la categoría probablemente es `mixta` (presencial para ritual + remota para asesoría emocional). Puede requerir ajuste en `categorias-por-modalidad` si ese proyecto estructural ya aterrizó cuando se arranca el sprint (ver `Proyectos estructurales > Categorías por modalidad`).
+- **Ficha pública**: posible componente custom con tono/layout más empático que el genérico — depende del volumen/importancia que el PO quiera dar.
+
+**Dependencias para arrancar sprint**:
+
+- Decisión PO: nombre categoría (slug + display name + metadatos SEO).
+- Decisión PO: ubicación en el orden del catálogo + tratamiento visual (categoría regular vs sección separada).
+- Outreach comercial PO a proveedores reales del área funeraria de mascotas (cremación, veterinarias con servicio funerario, memoriales). Sin ≥2-3 proveedores onboardeados la categoría nace vacía — anti-pattern (rompe la promesa del catálogo). Fase 1 puede ser onboardear 1-2 proveedores piloto con los que validar el tono + el flow antes de habilitar la categoría públicamente.
+- Opcional: outreach a psicólogos/profesionales de duelo animal que ofrezcan asesoría — amplía la vertical a acompañamiento emocional, no solo servicios físicos.
+
+**Sprint cuando se arranque**: branch sugerido `cat-dd` o `despedida-duelo` (≤18 chars). Scope técnico probable ~1 jornada (INSERT categoría + icono lucide + definición `camposPorCategoria.ts` + ubicación en grid + QA del tono del copy) si el schema data-driven no requiere ALTER. Scope UX + onboarding (outreach + validación con proveedores piloto) es paralelo y más largo (~semanas).
 
 ### Post-launch — iniciativas grandes
 
@@ -1393,6 +1488,115 @@ Tienda de merchandising de Pawnecta: poleras, tazones, llaveros, bolsas, calceti
 
 Esta descripción la escribió el PO con mi apoyo 2026-11-22. No es trabajo activo hoy, solo anotación. Zero implementación hasta GO explícito post-launch y post-hitos de comunidad.
 
+---
+
+**TIKTOK-FIRST-MOVER** — abierto · prioridad media · sin fecha (pendiente decisión PO sobre cadencia de producción antes de activar)
+
+Cross-reference: aceptado 2026-11-22 como ítem de [`## Sprints Pre-Campañas`](#sprints-pre-campañas) al tope.
+
+Ítem estratégico de contenido: posicionarse como voz nativa en TikTok Chile pet-tech en los próximos 3-6 meses mientras no hay competencia establecida en el canal. Análisis origen: [`docs/analisis/competencia-tiktok-chile-20261122.md`](docs/analisis/competencia-tiktok-chile-20261122.md) — hallazgo meta: pet-tech CL/LATAM sin presencia TikTok relevante documentada.
+
+**NO arrancar hasta decisión del PO sobre cadencia realista de producción**. El contenido es el cuello de botella real, no el canal. Si la cadencia máxima sostenible son 1-2 videos/semana, posicionarse como "+1 plataforma" junto a Instagram tiene sentido. Si se puede sostener 2-3 TikToks/semana durante 3 meses, el ítem pasa a prioridad alta y TikTok se vuelve canal principal.
+
+**Material de apoyo ya producido** (jornada 2026-11-22):
+- [`docs/planes/videos-rrss-2-semanas-20261122.md`](docs/planes/videos-rrss-2-semanas-20261122.md) — 5 videos propuestos con guiones + colaboraciones (Nicole, Constanza).
+- [`docs/planes/instagram-feed-2-semanas-20261122.md`](docs/planes/instagram-feed-2-semanas-20261122.md) — 7 posts estáticos/carousel.
+- [`docs/analisis/referencias-contenido-rrss-20261122.md`](docs/analisis/referencias-contenido-rrss-20261122.md) — 9 cuentas referencia + 5 formatos ganadores.
+
+**Estimación**: cero esfuerzo técnico hasta que se decida cadencia. Si se activa, el esfuerzo es de producción de contenido, no de código.
+
+Esta descripción la escribió el auditor con apoyo del PO 2026-11-22 noche. No es trabajo activo hoy, solo anotación. Zero activación hasta decisión PO sobre cadencia.
+
+---
+
+**EVENTOS-MASCOTAS-ECOSISTEMA** — **[cerrado 2026-11-24 ~15:04 CLT · ejecutado por PO en prod]**. Sprint MVP completo end-to-end (4 PRs auditor + apply manual PO de la migration SQL). **Evidencia**: 6/6 checks verificación post-apply ✓ (`eventos_rows=0, eventos_policies=2, eventos_indexes=3, bucket_id='eventos-imagenes', bucket_limit=2097152, storage_policies=3`). PRs aterrizados en main: #185 `1191e33` schema+bucket · #186 `7d30fc2` admin CRUD `/admin/eventos` · #187 `56d2838` listado público `/eventos` + sitemap · #188 `0fcd8df` widget home. Migration ejecutada manual por el PO vía Supabase Studio prod (proyecto `ouezpeeiwjwawauidrqq`) siguiendo la [acta P5](docs/sprints/eventos-schema-sql-acta.md). **Feature live**: admin puede crear/editar/borrar eventos; listado público `/eventos` muestra ordenados por fecha ASC filtrados por `publicado=true AND deleted_at IS NULL AND fecha >= CURRENT_DATE`; widget home oculto hasta que haya ≥1 evento publicado futuro. **Siguiente paso manual**: PO carga Feria Navideña 2026-11-28 como seed desde `/admin/eventos/nuevo` cuando convenga (Q8). Issue origen cerrado en GitHub #164 el mismo día. Scope inicial preservado abajo para trazabilidad histórica.
+
+Sistema de publicación de eventos del ecosistema mascota en Chile dentro de Pawnecta: ferias, adopciones, charlas, workshops, competencias, meetups. Admin ingresa los eventos (manual o via scraping de Instagram/portales); render en una sección de la home + página dedicada `/eventos` con filtros por fecha, zona, tipo. Objetivo: expandir Pawnecta de "marketplace de servicios" a "hub de la comunidad mascota en Chile".
+
+**Taxonomía propuesta de tipos de evento**:
+- **Feria** — stand abierto al público, duración 1 día.
+- **Jornada de adopción** — refugios con mascotas disponibles para adopción.
+- **Charla / workshop** — formación o divulgación (ej. primeros auxilios, etología básica).
+- **Competencia** — concurso canino, agility, exhibiciones.
+- **Meetup / encuentro** — reunión social de tutores/razas.
+
+**Datos a modelar por evento**: nombre, fecha, horario (inicio-fin), lugar (nombre + dirección + comuna), organizador (nombre + Instagram handle si aplica), entrada (gratuita/pagada + monto), tipo (taxonomía arriba), descripción, imagen oficial (afiche), actividades destacadas (lista), links de referencia (Instagram del organizador, sitio web).
+
+**Primer evento seed confirmado (datos del PO 2026-11-22)**:
+
+| Campo | Valor |
+|-------|-------|
+| Nombre | Feria Navideña de Mascotas 2026 |
+| Fecha | 2026-11-28 (sábado) |
+| Horario | 09:30 – 13:30 CLT |
+| Lugar | Parque O'Higgins, Santiago (ingreso: Rondizzoni) |
+| Organizador | Municipalidad de Santiago (@munistgo) |
+| Entrada | Gratuita |
+| Tipo | Feria |
+| Actividades destacadas | Desfile de mascotas, adiestramiento canino con Carabineros, vacunación gratis, punto de adopción, stands |
+| Imagen oficial | Afiche PNG de la Municipalidad de Santiago (compartido por el PO en chat 2026-11-22) |
+| Links referencia | instagram.com/munistgo + instagram.com/cppetevents |
+
+**Observación operativa 2026-11-22**: el evento ocurre el 2026-11-28; el sistema realista no estará implementado para esa fecha (post-100 proveedores + sprint 3-5 días). Opción: cuando el sistema esté listo, admin puede ingresar eventos pasados como catálogo histórico de contenido "comunidad Pawnecta". **Para el evento del 28-11**: difusión vía cuentas RRSS de Pawnecta queda a cargo del PO (división de responsabilidades aclarada 2026-11-22 noche: sitio web = auditor, cuentas RRSS = PO; el auditor trabaja la pieza del sitio cuando corresponda, el PO trabaja la pieza de redes). No se crea entrada de blog porque el blog es contenido editorial permanente (guías, consejos), no eventos puntuales.
+
+**Prerrequisitos reales**:
+- ≥100 proveedores activos (meta de pre-campañas).
+- Base inicial de 3-5 eventos reales listos para sembrar al activar (evita página vacía).
+- Decisión de diseño admin: form manual vs scraping asistido de Instagram/portales municipales.
+
+**Estimación**: 3-5 días dedicados (schema BD + admin form + render home + página `/eventos` + filtros + imagen storage).
+
+**Prioridad y timing**: media. Post-100 proveedores activos. Antes de ese umbral queda en espera.
+
+Esta descripción la escribió el auditor con data del PO 2026-11-22. No es trabajo activo hoy, solo anotación. Zero implementación hasta GO explícito post-launch y post-umbral.
+
+---
+
+#### Monetización blanda
+
+Subsección creada 2026-11-23 a pedido del PO. Alberga iniciativas de ingreso que **no tocan el modelo gratis del marketplace** (zero comisión por transacción, zero propina proveedor↔tutor, zero venta forzada) y que diversifican canales de apoyo o retorno simbólico al proyecto. Prioridad default baja; cada ítem con su propia activación.
+
+---
+
+**PAWNECTA-APOYO-DONACIONES** — abierto · prioridad baja · fecha objetivo sin fecha (post-100 proveedores)
+
+Botón discreto en el sitio que permite a cualquier visitante (tutor, proveedor, comercio aliado, público general) donar una pequeña cantidad a Pawnecta como apoyo al proyecto. Modelo tipo "Buy Me a Coffee" adaptado a Chile.
+
+**NO es**:
+- Propina entre tutor y proveedor (descartado explícitamente 2026-11-23).
+- Comisión de transacción.
+- Venta de producto.
+
+**Implementación propuesta V1** (Opción B del análisis 2026-11-23):
+- Crear "link de pago" en Mercado Pago con monto sugerido (ej. $2.000 CLP) + opción de monto libre.
+- Botón discreto en el footer del sitio (copy sugerido: "Apóyanos con un café"; copy final a decidir).
+- Al hacer click, se abre nueva pestaña con el link de pago de MP.
+- Pawnecta recibe el pago directo en su cuenta Mercado Pago.
+- Comisión MP estándar (~3-4%).
+
+**Esfuerzo técnico V1**: 1-2 horas (botón + link + copy).
+**Esfuerzo operativo PO**: cuenta Mercado Pago empresa activa, crear link de pago, definir monto sugerido, decidir copy final, decidir ubicación exacta (footer confirmado, preguntar si también en `/quienes-somos`).
+
+**V2 (futuro, si V1 funciona)**:
+- Integración propia con SDK de MP.
+- Modal de pago en el sitio (no nueva pestaña).
+- Tracking de donaciones en tabla BD propia.
+- Panel admin con totales + contador "nos han invitado X cafés" (métrica pública opcional).
+
+**Decisiones pendientes del PO al momento de implementar V1**:
+- Monto sugerido: $2.000 / $3.000 / $5.000 CLP, o solo monto libre sin sugerencia.
+- Copy final del botón.
+- Ubicación exacta: footer confirmado; ¿también en `/quienes-somos`?
+- Métrica pública (ej. "nos han invitado X cafés") sí/no.
+
+**Prioridad y timing**: baja. Post-100 proveedores activos. Es canal blando de ingresos, no hay urgencia de activarlo pre-campañas.
+
+**Riesgo chico identificado**: percepción de "piden plata antes de dar valor". Mitigable con copy cuidado + ubicación discreta (NO hero, NO modal interruptivo) + activación recién post-100 proveedores (el sitio ya está entregando valor cuando aparece el pedido de apoyo).
+
+**Idea origen (PO 2026-11-23)**: diversificar canales de ingreso sin tocar el modelo gratis del marketplace. No reemplaza monetización futura (plan destacado proveedor, afiliación tiendas, etc.); es canal complementario.
+
+Esta descripción la escribió el auditor con data del PO 2026-11-23. No es trabajo activo hoy, solo anotación. Zero implementación hasta GO explícito post-launch + post-100 proveedores + decisiones pendientes del PO resueltas.
+
 ## Proyectos estructurales
 
 ### Categorías por modalidad (presencial / remoto / mixto)
@@ -1446,6 +1650,30 @@ Camino largo hacia una experiencia tipo Doctoralia (o Booksy, Wag!). Secuencia s
 - El hero de `pages/index.tsx` es estático (un mensaje + un CTA + una imagen). Rotar mensajes/CTAs para probar variantes de copy, destacar categorías nuevas (retratos, futuras) o promociones estacionales.
 - Camino corto: componente `HeroRotator` con array de slides + auto-rotate cada N segundos + indicadores dot navegables. Sin dependencias externas.
 - Camino largo: variantes A/B con tracking en `contactos` o tabla nueva para medir CTR por copy.
+
+### HOME-TABS-CATEGORIAS — post-campañas · prioridad media · pedido PO 2026-11-23
+
+**Problema**: la sección "Explorar por categoría" de `pages/index.tsx` renderiza una grilla con una card por categoría. Con las 10 categorías activas (`adiestramiento`, `cuidado`, `etologia`, `fotografia`, `guarderia`, `paseos`, `peluqueria`, `retratos`, `traslado`, `veterinario`) ocupa mucho vertical, empujando contenido valioso del home (widget de eventos cuando aterrice EVENTOS-MASCOTAS-ECOSISTEMA, sección "Cómo funciona", testimonios/cards F2) fuera del fold inicial. Impacta engagement + conversión del hero → siguiente step.
+
+**Idea de solución**: reemplazar la grilla actual por un patrón tipo **tabs al estilo Google** — el usuario elige la categoría que le interesa en una fila horizontal de tabs y se despliegan los cards/resumen de esa categoría. Reduce scroll vertical significativamente + permite surface de contenido más abajo en el fold.
+
+**Alternativas a evaluar en el kickoff**:
+- Tabs horizontales fijos (estilo Google).
+- Accordions (una categoría expandida a la vez, resto colapsadas).
+- Mega-menu / dropdown clickable (menos espacio pero menos descubrible).
+- Pills scrollable horizontal (patrón mobile-first).
+
+**Consideraciones a explorar pre-sprint**:
+- **Default tab**: ¿la más popular (por conteo de servicios activos vía `buscar_servicios`)?, ¿la última visitada por el user (localStorage)?, ¿aleatoria rotante (fairness para categorías nuevas)?, ¿fija (adiestramiento o cuidado por volumen de oferta)?
+- **Tratamiento mobile**: scroll horizontal de tabs (patrón iOS/Material) vs dropdown selector (un `<select>` con las 10 categorías). Trade-off: scroll horizontal es más descubrible pero compite con el swipe vertical del body.
+- **Impacto SEO**: contenido oculto en tabs no activas sigue en el DOM (inline con `hidden` CSS), Google lo indexa igual. Pero el link equity/relevancia del home pasa a diluirse entre 10 secciones semi-ocultas vs. 10 secciones todas visibles. Verificar con Search Console antes del merge a prod + evaluar `aria-controls` + `aria-selected` para accesibilidad.
+- **Tracking GA4**: cómo medir "categoría más vista" cuando hay una default pre-seleccionada que inflata su count. Opciones: (a) disparar `categoria_vista` solo tras interacción explícita (click en tab), (b) disparar al mount con flag `default=true` para filtrar en GA4.
+- **Scroll anchoring**: cuando el user hace click en una tab, ¿scroll a la tab o el contenido crece/decrece empujando el viewport? Lock del viewport durante la transición.
+- **Interacción con filtros `/explorar`**: ¿el click en una tab lleva a `/explorar?categoria=X` (consistente con la URL schema actual) o deja al user en el home con la tab activa?
+
+**Esfuerzo preliminar**: 3-5 días (sprint propio post-campañas). Alcance código: `pages/index.tsx` + componente nuevo `HomeTabsCategorias` + ajustes de tracking + testing visual (mobile + desktop + a11y keyboard + screenreader) + verificación SEO en Search Console pos-deploy.
+
+**No gating pre-campañas** — queda para después de la primera ronda de campañas Meta (confirmado PO 2026-11-23).
 
 ### Vincular conversaciones a agendamientos
 - Hoy las conversaciones del chat son genéricas (tutor↔proveedor), sin atarse a una solicitud puntual. Eso bloquea mostrar la mascota correcta en el chat (un tutor con varias solicitudes → no se sabe cuál mascota va en el hilo).
@@ -1676,7 +1904,23 @@ ORDER BY proveedores_reales DESC, categoria_slug;
 
 ## Infraestructura y CI
 
-### CI-FLAKES-ACUMULADOS — pre-campañas · prioridad ALTA
+### LIGHTHOUSE-REGRESION-WATCH — abierto · prioridad baja · sin fecha (post-launch, cuando tráfico justifique monitoreo automático)
+
+Cross-reference: aceptado 2026-11-22 como ítem de [`## Sprints Pre-Campañas`](#sprints-pre-campañas) al tope.
+
+Cron mensual (o post-deploy) que corre Lighthouse contra 5 páginas clave (home, /explorar, ficha servicio, perfil proveedor, /register) + alerta al PO si CLS/LCP/Perf se degradan >10% vs baseline anterior. Hoy depende de corridas manuales del PO (ver [`docs/auditorias/perf-post-fixes-20261122.md`](docs/auditorias/perf-post-fixes-20261122.md)).
+
+**Opciones de implementación**:
+- **Opción A (simple)**: GitHub Action con `treosh/lighthouse-ci-action` + scheduled `cron: '0 10 1 * *'` (día 1 de cada mes 10 UTC). Baseline guardado en archivo JSON en repo. Diff alertado vía issue/comment o email.
+- **Opción B (más robusta)**: integrar con Vercel Speed Insights (ya instalado) para capturar RUM (Real User Monitoring) continuo + umbrales p75 por ruta. No requiere cron, usa datos de usuarios reales.
+
+**Recomendación**: Opción B (Vercel Speed Insights) cuando el tráfico justifique — minimum sample size ~500 vistas/día por ruta para que p75 sea estable. Pre-campañas no alcanza el umbral; post-campañas sí.
+
+**Estimación**: Opción A: 2-3h. Opción B: ~1h configuración + revisar que SpeedInsights esté emitiendo data (según Vercel doctor: verificar instalación).
+
+**Prioridad**: baja. Post-launch, cuando el tráfico justifique monitoreo automático.
+
+### ~~CI-FLAKES-ACUMULADOS — pre-campañas · prioridad ALTA~~ — **CERRADO 2026-11-23** (`docs/planes/ci-flakes-acumulados.md` con 5 clases + estado + deuda post-análisis)
 
 **Observación del PO 2026-11-20 PM**: en los últimos 4 PRs (#120, #122, #123, #125), el CI falló por tests pre-existentes de specs que el PR NO estaba tocando. 4 veces seguidas no es coincidencia.
 
@@ -1736,6 +1980,101 @@ ORDER BY proveedores_reales DESC, categoria_slug;
 **Toma estructural**: el PR #136 no introduce bug — es evidencia de que `e2e-error-audit` tiene **inestabilidad acumulada que crece con la duración del run**. Causas candidatas para el análisis estructural: (i) refresh token lifetime vs duración de suite completa, (ii) fixture setup que debería rotar o renovar token entre specs largos, (iii) el `waitForLoadState('domcontentloaded')` que el spec usa en L99 no espera hidratación del userContext (comparar con la regla P10 del proyecto sobre eventos del SDK). Candidatos de fix estructural para el sprint CI-FLAKES-ACUMULADOS.
 
 ## Deuda técnica / pulido
+
+### Bug histórico recordatorio-onboarding bloque 1 — abierto · prioridad media · origen commit `1ae7ece`
+
+**Síntoma pre-fix (resuelto en main `0255d3a`)**: `pages/api/cron/recordatorio-onboarding.ts` L73 usaba `.eq('proveedor_auth_id', prov.auth_user_id)` sobre `servicios_publicados` — columna **inexistente**. PostgREST respondía 400 → el SDK retornaba `{count: null, error: {...}}` sin que el código leyera `error` → `(count || 0) > 0` siempre false → el bloque 1 enviaba el email "¡Felicidades, publica tu primer servicio!" a proveedores que **ya tenían servicios activos**. El fix (PR #235, 2026-11-27) cambió a `.eq('proveedor_id', prov.id).eq('activo', true)` + fail-closed sobre el error.
+
+**Alcance histórico del daño**: el bug vive en el repo desde el commit `1ae7ece` — fecha original del cron recordatorio-onboarding, mucho antes del sprint badge-f1. Es decir, durante **meses** el bloque 1 estuvo enviando ese email a proveedores que ya publicaban. Métrica desconocida — para estimarla se puede cruzar en prod `proveedores.email_onboarding_at IS NOT NULL` contra `servicios_publicados.proveedor_id` activos al momento del `email_onboarding_at`, pero la timestamp del email no se puede reconstruir exactamente porque solo guarda el instante del envío, no el servicios activos "en ese momento".
+
+**Deuda documental**: anotar en una página admin interna (o en un acta de este sprint) el número aproximado de usuarios afectados para futura referencia y, si corresponde, email de disculpa / clarificación.
+
+**Estado**: fix productivo cerrado (main `0255d3a`). Deuda queda como anotación histórica + decisión producto si se envía algo compensatorio.
+
+### PROVEEDOR-FUNNEL-PRE-CAMPAÑA — abierto · prioridad media · sin fecha (gatillo ≥50 proveedores activos)
+
+Cross-reference: aceptado 2026-11-22 como ítem de [`## Sprints Pre-Campañas`](#sprints-pre-campañas) al tope. Sin fecha de ejecución porque el volumen de signup proveedor hoy es bajo. Top 5 fricciones del wizard multi-step signup proveedor documentadas en [`docs/auditorias/signup-proveedor-20261122.md`](docs/auditorias/signup-proveedor-20261122.md) § Top 5. Ejecución cuando el volumen justifique (≥50 proveedores activos).
+
+### FAST-RECOVERY-PROTOCOL-CODIFICADO — abierto · prioridad media · sin fecha (no urgente)
+
+Cross-reference: aceptado 2026-11-22 como ítem de [`## Sprints Pre-Campañas`](#sprints-pre-campañas) al tope. Codificar en `docs/playbooks/` el protocolo "fast recovery" ante quejas públicas o reseñas negativas durante campañas. Hoy vive como propuesta narrativa dentro de [`docs/planes/calidad-primera-campana.md`](docs/planes/calidad-primera-campana.md); convertir en checklist operacional accionable con pasos T0, T+15 min, T+1h, T+24h + templates de respuesta pública + flow privado DM post-respuesta visible.
+
+### WELCOME-EMAIL-SILENT-FAIL-GUARD — abierto · prioridad **MEDIA** (subió de BAJA el 2026-11-24 PM tras confirmación empírica) · sin fecha (no gating)
+
+[pages/api/auth/welcome.ts:113-127](pages/api/auth/welcome.ts#L113-L127) no chequea `response.error` antes del `res.status(200).json({ success: true, response })`. Resend v4 puede devolver `{ data: null, error: { ... } }` **sin throw** cuando la API rechaza (rate limit, destinatario inválido, dominio no verificado, template oversize). Hoy el handler responde `200 success` con el error anidado dentro del body → **cero `Sentry.captureException`** (el `wrapApiHandlerWithSentry` captura solo throws reales) → silent-failure invisible salvo que alguien lea el response body del fetch desde el caller y haga algo con él (hoy el caller en `signup.ts` lo invoca fire-and-forget).
+
+Fix (~15 min): tras `const response = await resend.emails.send(...)`, chequear `if (response.error) { Sentry.captureMessage('welcome_email_resend_error', { level: 'warning', tags: { rol, errorName: response.error.name }, extra: { message: response.error.message } }); return res.status(502).json({ error: 'Email provider rejected', details: response.error }); }`. Opcional mantener `200 { skipped:true, reason }` siguiendo el patrón de los notify-* de Sprint 3 agendamiento.
+
+**Confirmación empírica 2026-11-24 PM (elevó prioridad a MEDIA)**: durante smoke #149 F-TR-17 de la jornada 24-11, el flow de registro mostró `"¡Listo!"` al PO aunque Resend **rechazó el send silent** (Resend había llegado al 100% cuota free tier — razón del upgrade a Pro ese mismo día). El UI mostró success al usuario + el email jamás llegó + cero alerta productiva. Patrón exacto que la deuda documenta. Sube prioridad porque dejó de ser hipotético: tenemos UN caso real donde el gap costó smoke y pudo costar onboardings reales si hubiera pasado en prod.
+
+Anotado inicialmente 2026-11-24 AM; confirmado empírico 2026-11-24 PM. Docs-only PR si solo agendar; código PR si se arregla después. **No gating** — Resend ahora en Pro 50k/mes (ver [[resend-plan]]) → cap lejos de alcanzable en volumen actual; el fix del guard sigue siendo defense-in-depth para el próximo trigger silencioso (dominio no verificado, template oversize, rate limit post-crecimiento con campañas pagadas).
+
+### ADMIN-SIDEBAR-UNIFY-B — abierto · prioridad MEDIA · post-launch (no gating)
+
+Migrar las 4 pages admin del **Patrón C** (header top-of-page sin sidebar, pre-PR #140) al `AdminLayout` compartido:
+
+- [`pages/admin/evaluaciones.tsx`](pages/admin/evaluaciones.tsx) (`<header>` sticky bg-slate-900).
+- [`pages/admin/proveedores.tsx`](pages/admin/proveedores.tsx) (`<header>` sticky bg-slate-900).
+- [`pages/admin/metricas-proveedores.tsx`](pages/admin/metricas-proveedores.tsx) (idem).
+- [`pages/admin/servicios.tsx`](pages/admin/servicios.tsx) (idem).
+
+Requiere decisión UX sobre qué hacer con el `<header>` top-of-page actual:
+- **Opción A (descartar)**: remover el `<header>` sticky bg-slate-900 y usar el H1 común del `AdminLayout` main content (match /admin + /admin/eventos + /admin/notificaciones).
+- **Opción B (mantener vertical)**: preservar el header rojo-slate pero reposicionado como header del main content (no sticky top), con el sidebar `AdminLayout` a la izquierda.
+
+**Scope estimado**: 2-3h código + visual review. **Gatillo**: cuando el PO quiera uniformidad visual total en /admin/*. Hoy no es bloqueante — las 4 pages funcionan, solo que no comparten sidebar.
+
+Origen: diagnóstico del sprint ADMIN-SIDEBAR-UNIFY-A 2026-11-24 (PR auditor que migró `pages/admin.tsx` al `AdminLayout` tras detección del PO que /admin tenía sidebar distinto a /admin/eventos). PR A solo migró `/admin`; esta B cubre las 4 pages del Patrón C restantes.
+
+### RESEND-REMINDERS-DEDUP — abierto · prioridad MEDIA · sin fecha (no gating)
+
+**Finding del PO 2026-11-24 PM** (durante smoke #149 de la jornada 24-11, observando Resend dashboard post-upgrade Pro): **reminder emails del cron de reservas aparecen duplicados 3× en el mismo timestamp** en Resend Delivered log. Subjects observados (3 veces cada uno):
+
+- `[STAGING] (orig: acanocts+tutor@gmail.com) Mañana: tu reserva con Admin` ×3
+- `[STAGING] (orig: ...) Mañana: reserva de Camila Figueroa Mendoza` ×3
+
+Patrón: 3 envelopes idénticos (mismo recipient, mismo subject, timestamps dentro de segundos entre sí), mismo bucket de hora. Consumo 3× de quota Resend sin valor adicional.
+
+**Diagnóstico preliminar (read-only, sin fix)**:
+
+- **Vercel cron único**: [vercel.json](vercel.json) tiene exactamente **1 schedule** = `{ path: "/api/cron/recordatorio-reserva", schedule: "0 22 * * *" }` → no es triple schedule. El endpoint se dispara 1 vez por día a las 22:00 UTC desde Vercel.
+- **Cero idempotency marker en el handler**: grep del handler [pages/api/cron/recordatorio-reserva.ts](pages/api/cron/recordatorio-reserva.ts) (638 líneas) por `already_sent|ya_enviado|sent_at|idempoten|dedup|recordatorio_enviado|reminded_at` → **0 matches**. El handler fetch reservas elegibles + envía sin marcar "ya envié este reminder para X reserva". Cualquier re-invocación re-envía los mismos emails.
+- **Múltiples callers del endpoint en staging**:
+  - [e2e/fixtures/cron-recordatorio.ts:278](e2e/fixtures/cron-recordatorio.ts#L278): fixtures e2e golpean `/api/cron/recordatorio-reserva` en staging con `?bypassEnv=1 + x-cron-secret` para validarlo.
+  - [e2e/specs/f2-recordatorios-cron/all.spec.ts](e2e/specs/f2-recordatorios-cron/all.spec.ts): suite API-only que hace múltiples invokes del endpoint por test.
+  - [e2e/specs/pan-1/def7-recordatorio-title.spec.ts](e2e/specs/pan-1/def7-recordatorio-title.spec.ts): spec adicional que invoca el endpoint para verificar título de notif.
+- **Hipótesis candidatas del 3×** (sin verificar, para investigar en el sprint):
+  1. **Concurrent CI**: 3 runs e2e en staging ejecutaron la suite `f2-recordatorios-cron` casi simultáneo (concurrency `staging-exclusive` serializa pero múltiples PRs pueden haber corrido en ventanas distintas que coinciden con el bucket de minuto). Cada run invoca el cron → 3 envelopes del mismo reminder.
+  2. **Loop interno del handler** con bug de duplicate fetch (3 queries con mismo resultado → 3 emails).
+  3. **Retry serverless** post-timeout no-idempotente (Vercel function timeout + retry policy → 2 invokes del mismo trigger).
+  4. **Fixture persiste** entre runs sin cleanup limpio → un `[TEST-cron-*]` tutor permanece en BD cuando el próximo run lo matchea otra vez.
+
+**Scope del sprint**:
+
+1. **Localizar causa exacta**: reproducir el patrón con un smoke controlado (invocar endpoint 3 veces explícito en staging + ver si cada invoke envía TODAS las reservas elegibles sin dedup).
+2. **Fix estructural**: agregar idempotency a nivel BD (ej. tabla `recordatorios_enviados` con `(agendamiento_id, target_date)` UNIQUE, INSERT ON CONFLICT DO NOTHING antes del send). Opción B: columna `agendamientos.recordatorio_24h_enviado_at` NOT NULL post-send, filter WHERE recordatorio_24h_enviado_at IS NULL. Opción B es más simple pero mezcla concepts; A es más escalable (próximo "1h antes" sprint que menciona CLAUDE.md necesitará su propia dedup key).
+3. **Guard contra callers e2e en prod**: ya existe `cronGuard` que exige `?bypassEnv=1 + x-cron-secret`. Verificar que en STAGING el guard no permite más de N invokes/hora o similar rate-limit para evitar que el CI drene quota Resend.
+
+**Mitigación provisional**: Pro plan 50k emails/mes (upgrade 2026-11-24, ver [[resend-plan]]) absorbe el 3× consumption sin fricción en volumen actual. Fix estructural puede esperar hasta que el gatillo del sprint suba (crecimiento post-campañas-pagadas o detección de spam a users reales).
+
+**Estimación**: 3-5h entre investigación + fix + test.
+
+Anotado 2026-11-24 PM post-finding del PO en Resend dashboard durante smoke #149. Relacionado: [[resend-plan]] auto-memory, [[RESEND-STAGING-SPLIT]] (si el fix requiere separar workspaces, se puede combinar).
+
+### RESEND-STAGING-SPLIT — abierto · prioridad MEDIA · sin fecha (gatillo = quota mes ≥70%)
+
+Separar la quota Resend de staging/preview de la de prod. Hoy comparten `RESEND_API_KEY` (misma workspace) → CI runs + smokes manuales + previews consumen el mismo cap que los emails productivos. El 2026-11-24 ambos ambientes contribuyeron a saturar la quota free tier → upgrade a Pro ($20/mes 50k emails, ver [[resend-plan]] en auto-memory).
+
+Opciones conocidas:
+
+- **A (ligera, ~2h)**: crear segundo workspace Resend con API key propia para staging + apuntar `RESEND_API_KEY` en Vercel scope Preview a esa key. Prod mantiene la actual. Cero cambio de código, solo env vars.
+- **B (más granular, ~4h)**: rate-limit en `lib/resend.ts` wrapper cuando `!IS_PROD` para cap self-impuesto (ej. 100 emails/día) + telemetry al dashboard interno. Más laborioso pero zero costo de workspace extra.
+
+**Gatillo para arrancar**: cuando la quota mes empiece a acercarse al 70% consumida (monitoreo del PO). Mientras tanto el upgrade Pro da runway cómodo.
+
+Anotado 2026-11-24 post-upgrade a Pro. Relacionado: [[resend-plan]] en auto-memory operativa.
+
+---
 
 - **[abierto — PRIORIDAD BAJA, sprint pan-1 PR-3b 2026-09-11] `email-confirmado.tsx` con `getSession()` en fallback defensivo** — [pages/email-confirmado.tsx:141-148](pages/email-confirmado.tsx#L141-L148). Semántica distinta al bug del bell (no es race del mount productivo — es fallback para detectar sesión previa de OTRA tab cuando la URL viene limpia). No amerita fix inmediato porque (a) el path se dispara solo cuando URL NO trajo token (rama 3 del effect), (b) el fallback termina en `setHasSomethingToProcess(!!data?.session)` que si retorna false por race, la landing muestra el path guest correcto (URL limpia = user probablemente ya está logueado o vino sin sesión previa). Consideración: reemplazar por `useUser()` del contexto sería más limpio y elimina la última superficie del patrón `getSession + useEffect[]` del proyecto. Sprint chico (~30 min) — combinable con cualquier PR que toque `email-confirmado.tsx`.
 

@@ -192,18 +192,22 @@ function GestionServicios() {
     };
 
     return (
-        <div className="w-full pb-12">
+        <>
             <Head><title>Catálogo de Servicios | Admin</title></Head>
 
-            {/* Sprint admin-sidebar-ref Opción III — removido <header> negro
-                + back button; AdminLayout provee el sidebar unificado. */}
-            <div className="mb-8">
-                <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 text-slate-900">
-                    <Briefcase className="text-indigo-500" />
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) + rebase 2026-12-03 —
+                AdminLayout wrap (patrón unificado, criterio PO en destrabe
+                ruleset punto 1). Wrapper externo ya aplica AdminLayout
+                root; acá Fragment para no anidar. Header rojo-slate +
+                back button removidos; sidebar AdminLayout expone back
+                link + nav persistente. */}
+            <div className="mb-6 flex items-center gap-3">
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                    <Briefcase className="text-indigo-500" aria-hidden="true" />
                     Gestión de Servicios
                 </h1>
-                <p className="mt-1 text-sm text-slate-600">Moderación de catálogo publicado</p>
             </div>
+            <p className="text-sm text-slate-600 mb-6">Moderación de catálogo publicado</p>
 
             <div className="max-w-7xl mx-auto">
 
@@ -489,7 +493,7 @@ function GestionServicios() {
             {/* Sprint toast-fix (2026-09-04) — Toaster local removido.
                 Sonner es global: los toast() se enrutan al canonico
                 de pages/_app.tsx:80. NO REAGREGAR (crea duplicado). */}
-        </div>
+        </>
     );
 }
 

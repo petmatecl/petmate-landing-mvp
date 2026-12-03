@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import * as Sentry from '@sentry/nextjs';
 import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { createClient } from '@supabase/supabase-js';
 import { resend } from '../../../lib/resend';
@@ -6,6 +7,9 @@ import NewEvaluationEmail from '../../../components/Emails/NewEvaluationEmail';
 import { emailLimiter } from '../../../lib/rateLimit';
 import { evaluacionNotifySchema } from '../../../lib/validations';
 import { verifySession, isAdmin, maskUid } from '../../../lib/apiAuth';
+import { hasOptedOut } from '../../../lib/emailOptOuts';
+import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
+import { buildUnsubscribeHeaders } from '../../../lib/emails/unsubscribeHeaders';
 
 /**
  * Notifica al proveedor de una evaluacion recibida. Dos paths semanticos
@@ -87,6 +91,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             return res.status(200).json({ skipped: true, reason: 'no_email' });
         }
 
+        // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 (2026-12-01) — chequeo
+        // opt-out previo al send. Category='resenas'.
+        if (await hasOptedOut(proveedor.auth_user_id, 'resenas', supabaseAdmin)) {
+            return res.status(200).json({ skipped: true, reason: 'opted_out' });
+        }
+
         // 4. isFirst: solo aplica al path admin (la review aprobada). Para
         //    el path creator (review todavia pendiente) no aplica — usamos
         //    el subject "subsequent".
@@ -107,17 +117,35 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             ? 'Recibiste tu primera evaluación en Pawnecta'
             : 'Recibiste una nueva evaluación en Pawnecta';
 
+        // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 — link opt-out firmado
+        // + header `List-Unsubscribe` (RFC 2369) para Gmail/Outlook/Yahoo.
+        const unsubscribeUrl = buildUnsubscribeUrl(proveedor.auth_user_id, 'resenas');
+        const unsubscribeHeaders = buildUnsubscribeHeaders(unsubscribeUrl);
+
         const response = await resend.emails.send({
             from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
             to: authUser.user.email,
             subject,
+            ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
             react: NewEvaluationEmail({
                 nombre: proveedor.nombre || 'Proveedor',
                 servicioTitulo: servicio?.titulo || 'tu servicio',
                 rating: ev.rating,
                 comentario: ev.comentario,
+                unsubscribeUrl,
             }) as React.ReactElement,
         });
+
+        // Sprint WELCOME-EMAIL-SILENT-FAIL-GUARD (2026-11-24) — guard
+        // extendido. Resend v4 {data:null, error} sin throw → silent-fail.
+        if (response.error) {
+            Sentry.captureMessage('evaluaciones-notify-email-send-failed', {
+                level: 'warning',
+                tags: { email_error_name: response.error.name ?? 'unknown' },
+                extra: { error: response.error },
+            });
+            return res.status(502).json({ error: 'email-send-failed', details: response.error });
+        }
 
         return res.status(200).json({ success: true, messageId: response.data?.id });
     } catch (error) {

@@ -98,10 +98,15 @@ function MetricasPanel() {
     const maxCom = Math.max(...data.por_comuna.map((c) => c.n), 1);
 
     return (
-        <div className="w-full pb-20 max-w-5xl mx-auto">
-            {/* Sprint admin-sidebar-ref Opción III — removido back button;
-                AdminLayout provee el sidebar con navegación persistente a
-                Dashboard y las otras sub-rutas desde cualquier sub-página. */}
+        <>
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) + rebase 2026-12-03 —
+                AdminLayout wrap (patrón unificado, criterio PO en destrabe
+                ruleset punto 1). Wrapper externo MetricasProveedoresPage ya
+                aplica AdminLayout root, así que acá usamos Fragment para
+                no anidar. Header rojo-slate + back button removidos;
+                sidebar AdminLayout expone el link /admin + resaltado activo.
+                h1 se queda arriba del main para uniformidad con /admin +
+                /admin/eventos. */}
             <div className="mb-6">
                 <h1 className="text-2xl font-bold text-slate-900">Métricas de proveedores</h1>
                 <p className="mt-1 text-sm text-slate-600">
@@ -249,7 +254,7 @@ function MetricasPanel() {
             <p className="text-xs text-slate-400">
                 Datos en tiempo real. La página se recarga en cada visita; no cachea en el browser.
             </p>
-        </div>
+        </>
     );
 }
 

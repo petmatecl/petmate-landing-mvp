@@ -7,6 +7,9 @@ import { escapeHtml } from '../../../lib/sanitize';
 import { newMessageSchema } from '../../../lib/validations';
 import { verifySession } from '../../../lib/apiAuth';
 import { logSupabaseError } from '../../../lib/logSupabaseError';
+import { hasOptedOut } from '../../../lib/emailOptOuts';
+import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
+import { buildUnsubscribeHeaders } from '../../../lib/emails/unsubscribeHeaders';
 
 /**
  * Notifica por email al recipient de un nuevo mensaje de chat. Disparado
@@ -82,6 +85,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         if (authErr) return res.status(500).json({ error: 'auth_lookup_failed' });
         const email = authUser?.user?.email;
         if (!email) return res.status(200).json({ skipped: true, reason: 'no_email' });
+
+        // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 (2026-12-01) — chequeo
+        // opt-out previo al send. Si el destinatario hizo opt-out de
+        // 'mensajes' o 'all', skippeamos el envío sin error.
+        // Fail-open: si la query de hasOptedOut falla, deja pasar el envío.
+        if (await hasOptedOut(recipientAuthId, 'mensajes', supabaseAdmin)) {
+            return res.status(200).json({ skipped: true, reason: 'opted_out' });
+        }
 
         // 5. Nombre del sender desde proveedores OR usuarios_buscadores.
         // Sprint hf-name-resolve (2026-11-10, decisión PO) — reemplazamos
@@ -176,10 +187,23 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             process.env.EMAIL_NOTIFICATIONS_FROM
             || process.env.EMAIL_FROM
             || 'Pawnecta <hola@pawnecta.com>';
+
+        // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 — link opt-out firmado
+        // + header `List-Unsubscribe` RFC 2369 para Gmail/Outlook/Yahoo.
+        // El endpoint de new-message usa HTML inline (no NewMessageEmail
+        // template); el footer se compone acá a mano consistente con los
+        // otros 3 templates React Email.
+        const unsubscribeUrl = buildUnsubscribeUrl(recipientAuthId, 'mensajes');
+        const unsubscribeHeaders = buildUnsubscribeHeaders(unsubscribeUrl);
+        const unsubFooterHtml = unsubscribeUrl
+            ? `<p style="color:#94a3b8;font-size:12px;margin-top:8px;text-align:center">¿No quieres recibir más emails de mensajes? <a href="${escapeHtml(unsubscribeUrl)}" style="color:#64748b;text-decoration:underline">Dejar de recibir</a></p>`
+            : '';
+
         await resend.emails.send({
             from: notificationsFrom,
             to: email,
             subject: `${escapeHtml(senderName)} te envió un mensaje`,
+            ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
             html: `
                 <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
                     <h2 style="color:#0f172a;margin-bottom:8px">Nuevo mensaje en Pawnecta</h2>
@@ -189,6 +213,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
                         Ver mensaje
                     </a>
                     <p style="color:#94a3b8;font-size:12px;margin-top:24px">Pawnecta · Chile</p>
+                    ${unsubFooterHtml}
                 </div>
             `,
         });

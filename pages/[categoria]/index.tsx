@@ -155,11 +155,14 @@ export default function CategoryPage({ categoria, services }: CategoryPageProps)
 }
 
 export const getStaticPaths: GetStaticPaths = async () => {
-    // Legacy slugs (hospedaje, visita-domicilio) se redirigen a /cuidado via next.config.js
+    // Legacy slugs (hospedaje, visita-domicilio) se redirigen a /cuidado via next.config.js.
+    // Sprint SERVICIOS-FUNERARIOS (2026-12-01) PR 4 — agregado 'servicios-funerarios'
+    // post SQL prod (slug BD = slug SEO, matchea categorias_servicio.slug directo).
     const categorias = [
         'cuidado', 'guarderia-diurna', 'paseo',
         'peluqueria', 'adiestramiento', 'veterinaria', 'traslado',
-        'retratos'
+        'retratos',
+        'servicios-funerarios',
     ];
     return {
         paths: categorias.map(slug => ({ params: { categoria: slug } })),

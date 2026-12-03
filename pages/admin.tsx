@@ -6,6 +6,7 @@ import { BarChart3, Users, UserCheck, MessageSquareWarning, MessageSquareText, T
 
 import dynamic from 'next/dynamic';
 import RoleGuard from '../components/Shared/RoleGuard';
+import AdminLayout from '../components/Admin/AdminLayout';
 import { useScrollToTopOnTabChange } from '../lib/hooks/useScrollToTopOnTabChange';
 import AdminSidebar from '../components/Admin/AdminSidebar';
 
@@ -163,83 +164,88 @@ function AdminDashboardInner() {
         }
     }, [activeTab, aprobacionesPendientesCount]);
 
-    // Detect real header height (navbar + optional banner)
-    const [headerH, setHeaderH] = useState(72);
-    useEffect(() => {
-        const measure = () => {
-            const header = document.querySelector('header');
-            if (header) {
-                const rect = header.getBoundingClientRect();
-                setHeaderH(rect.bottom);
-            }
-        };
-        measure();
-        window.addEventListener('resize', measure);
-        // Re-measure after a short delay (banner may close)
-        const t = setTimeout(measure, 500);
-        return () => { window.removeEventListener('resize', measure); clearTimeout(t); };
-    }, []);
-
     return (
-        <div className="min-h-screen bg-[#F8FAFC] font-sans">
+        <AdminLayout>
             <Head>
                 <title>Administración | Pawnecta</title>
             </Head>
 
-            <div className="flex" style={{ paddingTop: headerH }}>
-                {/* Sprint admin-sidebar-ref Opción III — sidebar unificado
-                    compartido con AdminLayout.tsx para que las 6 superficies
-                    admin (/admin + 5 sub-rutas) muestren la misma navegación.
-                    Modo SPA: pasamos onTabClick → tabs son <button> con
-                    setActiveTab. activeTab resalta la tab correcta. */}
-                <AdminSidebar
-                    tabs={tabs}
-                    activeTab={activeTab}
-                    onTabClick={setActiveTab}
-                    activeSubRoute={null}
-                    headerH={headerH}
-                />
-
-                {/* ── CONTENIDO PRINCIPAL ── */}
-                <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 mt-12 lg:mt-0">
-                    <div className="max-w-6xl">
-                        {/* Header */}
-                        <div className="mb-8">
-                            <div className="flex items-center gap-3 flex-wrap">
-                                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                                    {tabs.find(t => t.id === activeTab)?.label || 'Panel de Administración'}
-                                </h1>
-                                <RateLimitBadge />
-                            </div>
-                            {/* Sprint admin-visibilidad (2026-08-27) — subtítulo contextual
-                                por tab activo. El copy genérico "Herramientas de gestión
-                                y moderación" se heredó al tab Feedback donde suena a
-                                "vas a moderar", cuando la vista es solo lectura de
-                                sugerencias y reportes de usuarios. Ternario simple: si
-                                el tab activo tiene subtítulo propio, lo usa; sino el
-                                genérico histórico. */}
-                            <p className="mt-1 text-sm text-slate-500">
-                                {activeTab === 'feedback'
-                                    ? 'Sugerencias y reportes enviados por usuarios del sitio.'
-                                    : 'Herramientas de gestión y moderación del marketplace.'}
-                            </p>
-                        </div>
-
-                        {/* Tab content */}
-                        {activeTab === 'dashboard' && <AdminMetrics setActiveTab={setActiveTab} />}
-                        {activeTab === 'conversion' && (
-                            <div className="space-y-12">
-                                <OfertaMetrics />
-                                <ConversionMetrics />
-                            </div>
-                        )}
-                        {activeTab === 'aprobaciones' && <ProveedorApprovalList />}
-                        {activeTab === 'moderacion' && <EvaluacionModerationList />}
-                        {activeTab === 'proveedores' && <ProveedorManagementList />}
-                        {activeTab === 'feedback' && <FeedbackList />}
-                    </div>
-                </div>
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-A (2026-11-24) + rebase 2026-12-03:
+                wrap con AdminLayout compartido (patrón unificado preferido
+                por el PO 2026-12-03 punto 1 destrabe ruleset). El AdminLayout
+                renderiza AdminSidebar en modo page (link-mode) con las rutas
+                admin reales. Para la SPA interna de /admin con las 6 tabs
+                (dashboard/conversion/aprobaciones/moderacion/proveedores/
+                feedback) usamos este sub-nav horizontal top dentro del content
+                del AdminLayout — NO renderizamos AdminSidebar en modo SPA
+                inline para evitar duplicar la navegación lateral del
+                AdminLayout. Así la navegación global (rutas) vive en el
+                sidebar unificado y la navegación local (sub-secciones de
+                /admin) vive en el sub-nav horizontal. */}
+            <div role="tablist" aria-label="Secciones de administración" className="bg-white border border-slate-200 rounded-xl px-2 py-2 mb-6 flex gap-1.5 overflow-x-auto hide-scrollbar">
+                {tabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTab === tab.id;
+                    return (
+                        <button
+                            key={tab.id}
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-all ${isActive
+                                ? 'bg-accent-600 text-white font-semibold'
+                                : 'text-slate-600 hover:bg-slate-50'
+                                }`}
+                        >
+                            <Icon size={16} />
+                            {tab.label}
+                            {typeof tab.badge === 'number' && tab.badge > 0 && (
+                                <span
+                                    aria-label={`${tab.badge} pendientes`}
+                                    className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold ${isActive ? 'bg-white text-accent-700' : 'bg-accent-600 text-white'}`}
+                                >
+                                    {tab.badge > 99 ? '99+' : tab.badge}
+                                </span>
+                            )}
+                        </button>
+                    );
+                })}
             </div>
-        </div>
+
+            {/* Header del tab activo */}
+            <div className="mb-8">
+                <div className="flex items-center gap-3 flex-wrap">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                        {tabs.find(t => t.id === activeTab)?.label || 'Panel de Administración'}
+                    </h1>
+                    <RateLimitBadge />
+                </div>
+                {/* Sprint admin-visibilidad (2026-08-27) — subtítulo contextual
+                    por tab activo. El copy genérico "Herramientas de gestión
+                    y moderación" se heredó al tab Feedback donde suena a
+                    "vas a moderar", cuando la vista es solo lectura de
+                    sugerencias y reportes de usuarios. Ternario simple: si
+                    el tab activo tiene subtítulo propio, lo usa; sino el
+                    genérico histórico. */}
+                <p className="mt-1 text-sm text-slate-500">
+                    {activeTab === 'feedback'
+                        ? 'Sugerencias y reportes enviados por usuarios del sitio.'
+                        : 'Herramientas de gestión y moderación del marketplace.'}
+                </p>
+            </div>
+
+            {/* Tab content */}
+            {activeTab === 'dashboard' && <AdminMetrics setActiveTab={setActiveTab} />}
+            {activeTab === 'conversion' && (
+                <div className="space-y-12">
+                    <OfertaMetrics />
+                    <ConversionMetrics />
+                </div>
+            )}
+            {activeTab === 'aprobaciones' && <ProveedorApprovalList />}
+            {activeTab === 'moderacion' && <EvaluacionModerationList />}
+            {activeTab === 'proveedores' && <ProveedorManagementList />}
+            {activeTab === 'feedback' && <FeedbackList />}
+        </AdminLayout>
     );
 }
