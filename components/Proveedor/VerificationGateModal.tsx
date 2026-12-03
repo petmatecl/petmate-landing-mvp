@@ -81,8 +81,13 @@ export default function VerificationGateModal({
                 aria-labelledby="verification-gate-title"
                 aria-describedby="verification-gate-desc"
                 className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                style={{ paddingBottom: 'calc(1rem + var(--cookie-banner-h, 0px))' }}
             >
-                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+                {/* Sprint cb-mob-3 fix (2026-12-03) — respeta --cookie-banner-h. */}
+                <div
+                    className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-y-auto"
+                    style={{ maxHeight: 'calc(90vh - var(--cookie-banner-h, 0px))' }}
+                >
                     {/* Header */}
                     <div className="flex items-start justify-between p-5 border-b border-slate-100">
                         <div className="flex items-start gap-3">
