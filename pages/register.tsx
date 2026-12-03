@@ -74,6 +74,13 @@ export default function RegisterWizard() {
   // de confirmación con cooldown 60s. Impacto esperado: +10-15% confirm
   // email (benchmark industria 10-20% abandono si no llega el email).
   const [resendCooldown, setResendCooldown] = useState(0);
+  // Sprint TUTOR-FUNNEL fase 2 (F-TR-10 A + F-TR-12 A+C, 2026-12-03):
+  // tracked post-signup para condicionar copy del Step 4 cuando el
+  // welcome email falló (fetch rechazó o endpoint respondió non-ok). Se
+  // puebla desde el response de /api/auth/signup. null = aún no se hizo
+  // signup o el welcome no está tracked en esa response. true = enviado
+  // OK. false = fail silente capturado — surface accionable al user.
+  const [welcomeSent, setWelcomeSent] = useState<boolean | null>(null);
   const [resendStatus, setResendStatus] = useState<'idle' | 'sending' | 'ok' | 'error'>('idle');
 
   // Step 3: Provider Info
@@ -378,6 +385,13 @@ export default function RegisterWizard() {
         }
         throw new Error(signupData.error || 'Error al crear la cuenta.');
       }
+
+      // Sprint TUTOR-FUNNEL fase 2 (F-TR-10 A + F-TR-12 A+C, 2026-12-03):
+      // leer welcome_sent del response para condicionar copy del Step 4.
+      // El valor es true cuando el welcome endpoint devolvió 2xx; false
+      // cuando falló (rechazo de fetch o non-ok). Default false protege
+      // contra response sin la key (deploy intermedio, caché, etc).
+      setWelcomeSent(typeof signupData.welcome_sent === 'boolean' ? signupData.welcome_sent : null);
 
       // Sprint session-timeout fix-de-fix (2026-08-25) — reset del
       // marker de inactividad post-signup exitoso. Intención explícita
@@ -975,6 +989,23 @@ export default function RegisterWizard() {
                 <p className="text-xs text-slate-500 mb-4 max-w-md mx-auto">
                   ¿No lo encuentras? Revisa tu carpeta de spam o correo no deseado.
                 </p>
+
+                {/* Sprint TUTOR-FUNNEL fase 2 F-TR-12 A+C (2026-12-03):
+                    banner accionable cuando welcome_sent === false. Signal
+                    al user de que puede demorar + CTA explícito al botón
+                    de reenvío de abajo. Solo se muestra si el servidor
+                    confirmó el fail (no ante estado null = tracking
+                    ausente); así preserva el flow "¡Listo!" standard. */}
+                {welcomeSent === false && (
+                  <div className="mb-4 max-w-md mx-auto rounded-lg bg-warning-50 border border-warning-100 px-4 py-3 text-left">
+                    <p className="text-sm text-warning-900 font-medium mb-1">
+                      El email puede demorar unos minutos.
+                    </p>
+                    <p className="text-xs text-warning-900">
+                      Si no te llega en 3 minutos, revisa tu carpeta de spam o toca «Reenviar email de confirmación» abajo.
+                    </p>
+                  </div>
+                )}
 
                 {/* Sprint TUTOR-FUNNEL-PRE-CAMPAÑA (2026-11-23) F-TR-13:
                     botón de reenvío con cooldown 60s. Impacto esperado:

@@ -234,21 +234,43 @@ jobs:
         # Sprint hf-fill-timeout (2026-11-13): agregado check "Pawnecta" en
         # el body como señal de diagnóstico (warning-only, no bloqueante).
         # Ver nota en visual-update-snapshots.yml.
+        #
+        # Sprint e2e-estab (2026-12-03): ampliado a 2 pases consecutivos +
+        # ping ligero a Supabase staging. Causa raíz de los 4 reruns P11
+        # consecutivos del día (4 PRs distintos, 4 specs ajenos al PR, todos
+        # verdes en runs cercanos): el warmup previo (1 hit, sleep 0.5) basta
+        # para la primera ola de specs, pero spec medio/tardío de la suite
+        # vuelve a hitear Vercel cold (Vercel suele reciclar instancias
+        # inactivas ~15-20s). 2 pases consecutivos mantienen las instancias
+        # calientes al arrancar Playwright + Supabase anon ping precalienta
+        # el pool de conexión del proyecto staging (primera query real del
+        # fixture authenticate ya no paga cold connection).
         run: |
           BASE="${{ steps.preview.outputs.url }}"
           BYPASS="?x-vercel-protection-bypass=${{ secrets.PLAYWRIGHT_BYPASS }}"
-          echo "=== Warmup preview endpoints (rapido) ==="
-          for path in "/" "/login" "/explorar" "/proveedor" "/admin" "/mis-reservas"; do
-            TMP=$(mktemp)
-            STATUS=$(curl -s -o "$TMP" -w "%{http_code}" -L "${BASE}${path}${BYPASS}" || echo "000")
-            if grep -q "Pawnecta" "$TMP" 2>/dev/null; then
-              echo "  ${path} → HTTP ${STATUS} (+app)"
-            else
-              echo "  ${path} → HTTP ${STATUS} (sin app)"
-            fi
-            rm -f "$TMP"
-            sleep 0.5
+          echo "=== Warmup preview endpoints (rapido) — 2 pases ==="
+          for pass in 1 2; do
+            echo "--- pase ${pass}/2 ---"
+            for path in "/" "/login" "/explorar" "/proveedor" "/admin" "/mis-reservas"; do
+              TMP=$(mktemp)
+              STATUS=$(curl -s -o "$TMP" -w "%{http_code}" -L "${BASE}${path}${BYPASS}" || echo "000")
+              if grep -q "Pawnecta" "$TMP" 2>/dev/null; then
+                echo "  ${path} → HTTP ${STATUS} (+app)"
+              else
+                echo "  ${path} → HTTP ${STATUS} (sin app)"
+              fi
+              rm -f "$TMP"
+            done
           done
+          echo "=== Supabase staging warmup (ping categorias) ==="
+          SB_URL="${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}"
+          SB_KEY="${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}"
+          if [ -n "$SB_URL" ] && [ -n "$SB_KEY" ]; then
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: ${SB_KEY}" -H "Authorization: Bearer ${SB_KEY}" "${SB_URL}/rest/v1/categorias_servicio?select=slug&limit=1" || echo "000")
+            echo "  categorias_servicio → HTTP ${STATUS}"
+          else
+            echo "  (secrets Supabase no disponibles, skip)"
+          fi
           echo "=== Warmup done (rapido) ==="
 
       # Sprint cue-1-fix B3 (2026-09-24) — CI-SPEC-COUNT: defensa activa
@@ -342,7 +364,7 @@ jobs:
         # rompió la suite F2 y el CI dio verde falso al PR #60.
         run: |
           set -o pipefail
-          npx playwright test e2e/specs/error-audit/ e2e/specs/form-post/ e2e/specs/tipo-b/ e2e/specs/launch-l1/ e2e/specs/pan-1/ e2e/specs/conviene/ e2e/specs/prelaunch/ e2e/specs/prelaunch-1/ e2e/specs/producto-1/ e2e/specs/producto-2/ e2e/specs/sentry/ e2e/specs/zonab-1/ e2e/specs/tipo-cd/ e2e/specs/c-higiene/ e2e/specs/d-ui-paneles/ e2e/specs/d-explorar-mapa/ e2e/specs/e-ux/ e2e/specs/d-base-ui/ e2e/specs/e-explorar-ctas/ e2e/specs/e-header-a11y/ e2e/specs/e-mapa/ e2e/specs/e-notif-toasts/ e2e/specs/visual/ e2e/specs/visits-doble/ e2e/specs/link-confirm-email/ e2e/specs/chat-open-error/ e2e/specs/incidente-usuario-fix/ e2e/specs/cue-1-fix/ e2e/specs/share-mobile/ e2e/specs/pii-nombre-publico/ e2e/specs/nav-mensajes/ e2e/specs/pii-chat-nombre/ e2e/specs/chat-lazy-create/ e2e/specs/fix-footer-links/ e2e/specs/eventos/ e2e/specs/cookie-banner/ e2e/specs/categoria-funerarios/ e2e/specs/cron-runs/ --reporter=list 2>&1 | tee /tmp/rapido-stdout.log
+          npx playwright test e2e/specs/error-audit/ e2e/specs/form-post/ e2e/specs/tipo-b/ e2e/specs/launch-l1/ e2e/specs/pan-1/ e2e/specs/conviene/ e2e/specs/prelaunch/ e2e/specs/prelaunch-1/ e2e/specs/producto-1/ e2e/specs/producto-2/ e2e/specs/sentry/ e2e/specs/zonab-1/ e2e/specs/tipo-cd/ e2e/specs/c-higiene/ e2e/specs/d-ui-paneles/ e2e/specs/d-explorar-mapa/ e2e/specs/e-ux/ e2e/specs/d-base-ui/ e2e/specs/e-explorar-ctas/ e2e/specs/e-header-a11y/ e2e/specs/e-mapa/ e2e/specs/e-notif-toasts/ e2e/specs/visual/ e2e/specs/visits-doble/ e2e/specs/link-confirm-email/ e2e/specs/chat-open-error/ e2e/specs/incidente-usuario-fix/ e2e/specs/cue-1-fix/ e2e/specs/share-mobile/ e2e/specs/pii-nombre-publico/ e2e/specs/nav-mensajes/ e2e/specs/pii-chat-nombre/ e2e/specs/chat-lazy-create/ e2e/specs/fix-footer-links/ e2e/specs/eventos/ e2e/specs/cookie-banner/ e2e/specs/categoria-funerarios/ e2e/specs/cron-runs/ e2e/specs/revalid-desac/ --reporter=list 2>&1 | tee /tmp/rapido-stdout.log
 
       - name: Extract AUTH-RETRY marks to artifact
         # Sprint estab-e2e (2026-09-11) — el `authenticate.ts` helper hace
@@ -474,6 +496,19 @@ jobs:
             rm -f "$TMP"
             sleep 0.5
           done
+          # Sprint e2e-estab (2026-12-03) — Supabase staging ping para
+          # precalentar connection pool (igual que rapido). Reduce latency
+          # de la primera query de setup F2 que hace INSERT a servicios +
+          # agendamientos.
+          echo "=== Supabase staging warmup (ping categorias) ==="
+          SB_URL="${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}"
+          SB_KEY="${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}"
+          if [ -n "$SB_URL" ] && [ -n "$SB_KEY" ]; then
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: ${SB_KEY}" -H "Authorization: Bearer ${SB_KEY}" "${SB_URL}/rest/v1/categorias_servicio?select=slug&limit=1" || echo "000")
+            echo "  categorias_servicio → HTTP ${STATUS}"
+          else
+            echo "  (secrets Supabase no disponibles, skip)"
+          fi
           echo "=== Warmup done ==="
 
       - name: Run Playwright suite F2 (f2-2b + f2-3 + f2-recordatorios-cron) --workers=1

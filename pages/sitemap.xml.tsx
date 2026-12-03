@@ -1,8 +1,26 @@
 import { GetServerSideProps } from "next";
 import { supabase } from "../lib/supabaseClient";
+import { COMUNAS_SEO } from "./[categoria]/[comuna]";
 
 const STATIC_ROUTES = [
     "/", "/explorar", "/blog", "/eventos", "/faq", "/terminos", "/privacidad",
+];
+
+// Sprint SITEMAP-CATEGORIAS (2026-12-01). Lista mirror de los getStaticPaths
+// de pages/[categoria]/index.tsx y pages/[categoria]/[comuna].tsx — slugs
+// de SEO (distinto a slugs BD en algunos casos: guarderia-diurna, paseo,
+// veterinaria). 'servicios-funerarios' agregada del sprint funerarios
+// 2026-12-01. Deuda: cuando Tiendas aterrice, sumar 'tiendas' si tendrá
+// landing SEO propia distinta a /explorar?tipo=tienda.
+const CATEGORIA_SLUGS_SEO = [
+    'cuidado',
+    'guarderia-diurna',
+    'paseo',
+    'peluqueria',
+    'adiestramiento',
+    'veterinaria',
+    'traslado',
+    'servicios-funerarios',
 ];
 
 export const getServerSideProps: GetServerSideProps = async ({ res }) => {
@@ -100,6 +118,23 @@ export const getServerSideProps: GetServerSideProps = async ({ res }) => {
     urls = urls.concat(eventosList.map(e =>
         `  <url><loc>https://pawnecta.com/eventos/${e.id}</loc><lastmod>${now}</lastmod><priority>0.6</priority></url>`
     ));
+
+    // Sprint SITEMAP-CATEGORIAS (2026-12-01). Landings SEO por categoría +
+    // combos categoría × comuna. 8 cats × 15 comunas = 120 URLs / cat.
+    // Pre-sprint: estas URLs se renderizaban via SSG (getStaticPaths) pero
+    // NO estaban en sitemap.xml → Google no las indexaba automáticamente.
+    // Priority 0.6 — contenido evergreen SEO, menor que fichas /servicio/
+    // (0.9) y /proveedor/ (0.8) por abajo del sitio real.
+    urls = urls.concat(CATEGORIA_SLUGS_SEO.map(cat =>
+        `  <url><loc>https://pawnecta.com/${cat}</loc><lastmod>${now}</lastmod><priority>0.6</priority></url>`
+    ));
+    for (const cat of CATEGORIA_SLUGS_SEO) {
+        for (const com of COMUNAS_SEO) {
+            urls.push(
+                `  <url><loc>https://pawnecta.com/${cat}/${com.slug}</loc><lastmod>${now}</lastmod><priority>0.5</priority></url>`
+            );
+        }
+    }
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
