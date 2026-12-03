@@ -61,3 +61,30 @@ Sección completada tras el merge del PR correctivo:
 ### Dependencia residual aceptada
 
 El auditor local sigue dependiendo del compu del PO encendido + VS Code abierto para hacer trabajo *ejecutivo* (commits, merges, diagnósticos). El correctivo (c) solo garantiza que el PO se entera cuando el auditor queda detenido — no resuelve el trabajo nocturno sin el PO al compu. Deuda abierta: evaluar cloud agent via claude.ai como auditor "turno noche" paralelo. Queda para BACKLOG, no se arma en este sprint.
+
+## Bug productivo — modales con max-h-vh ignoran `--cookie-banner-h`
+
+**Descubrimiento**: 2026-12-03 ~15:45 UTC durante diagnóstico del fail #264 cb-mob-3 (`e2e/specs/cookie-banner/interceptacion.spec.ts:247` desktop 1280x800). El test reportó "Regresión cookie-banner: footer.bottom > banner.top — banner tapa footer del modal reserva".
+
+**Causa raíz** (verificada 2026-12-03 15:48 UTC por inspección del código): `components/Servicio/SolicitarAgendamientoModal.tsx:1371` usaba `max-h-[95vh]` en el diálogo interno. El overlay padre tenía `paddingBottom: calc(1rem + var(--cookie-banner-h, 0px))` desde el fix anterior, pero el `max-h` del diálogo NO respetaba el banner → en 1280x800 el modal interno podía crecer hasta 760px (95vh) mientras el espacio NO-banner era 729px (800 - 71) → desbordaba y el footer quedaba bajo el banner.
+
+**Alcance real** (grep del mismo patrón `max-h-[Xvh]` sobre overlay `fixed inset-0 flex items-center`):
+- `components/Servicio/SolicitarAgendamientoModal.tsx` — flow reserva tutor (bug reportado por #264).
+- `components/Proveedor/ServiceFormModal.tsx` — publicar servicio proveedor.
+- `components/Servicio/ExampleCTAModal.tsx` — CTA ejemplo ficha.
+- `components/Proveedor/VerificationGateModal.tsx` — gate verificación identidad.
+- `pages/usuario/mascotas/index.tsx` (2 modales — ficha + crear mascota).
+- Admin modales + ImageLightbox: mismo bug, menor tráfico → deuda BACKLOG media post-launch.
+
+**Desde cuándo existe**: el fix del 2026-11-27 (sprint cookie-banner-mob-2) cubrió **la sticky save bar del perfil proveedor** + **el footer del modal publicar servicio**, pero NO el max-h de los modales. El `--cookie-banner-h` se aplicó solo como `paddingBottom` del overlay en SolicitarAgendamientoModal + ServiceFormModal, dejando pasar el bug del `max-h` del contenido. Entonces el bug ha vivido en producción al menos desde el 2026-11-27 — potencialmente desde más antes para los modales que nunca tuvieron el paddingBottom del overlay (ExampleCTAModal, VerificationGateModal, mascotas).
+
+**Por qué quedó sin detectar**: el test `cookie-banner/interceptacion.spec.ts:247` desktop estuvo en `test.fixme` desde el sprint cookie-banner-mob-2 (2026-11-30). El PR #264 cb-mob-3 lo un-fixme (2026-12-01) con la opción B del plan (comparación bounding box non-overlap) y ahí el test detectó el bug pero quedó en el PR como "regresión no cerrada" hasta este sprint.
+
+**Lección operativa aterrizada**:
+- **Un `test.fixme` sobre un flujo crítico es deuda de prioridad ALTA**, no baja. El test estaba "en fixme" marcado para un fix futuro pero nadie priorizó cerrarlo — el bug productivo vivió al menos 2 días adicionales + afectó flow reserva (el core del producto).
+- Los `test.fixme` sobre superficies críticas (reserva, signup, pago, login) deben revisarse en cada cierre de sprint como ítem de la cola, no acumularse. Ítem para BACKLOG § Deuda técnica: audit mensual de `test.fixme` restantes + fecha de aterrizaje forzosa.
+
+**Fix aplicado** (PR #264 cb-mob-3, commits `d4f6e09` + `3610f14`):
+- Patrón unificado: overlay con `paddingBottom: calc(1rem + var(--cookie-banner-h, 0px))` + diálogo interno con `style={{ maxHeight: 'calc(Xvh - var(--cookie-banner-h, 0px))' }}` (removiendo Tailwind `max-h-[Xvh]`).
+- 5 modales corregidos user-facing (ver lista arriba).
+- Modales admin + ImageLightbox: deuda BACKLOG media post-launch.
