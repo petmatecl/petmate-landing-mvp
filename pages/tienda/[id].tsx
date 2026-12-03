@@ -56,6 +56,13 @@ export const getStaticPaths: GetStaticPaths = async () => {
 };
 
 export const getStaticProps: GetStaticProps<Props> = async (context) => {
+    // Sprint tiendas-off (2026-12-03) — gate TIENDAS_ENABLED. En prod
+    // responde 404 hasta GO visual del PO. Staging + previews encendido.
+    const { TIENDAS_ENABLED } = await import('../../lib/featureFlags');
+    if (!TIENDAS_ENABLED) {
+        return { notFound: true, revalidate: 60 };
+    }
+
     const { id } = context.params as { id: string };
 
     try {

@@ -165,6 +165,13 @@ export default function TiendasDirectorioPage({ tiendas }: Props) {
 }
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
+    // Sprint tiendas-off (2026-12-03) — gate TIENDAS_ENABLED. En prod
+    // responde 404 hasta GO visual del PO. Staging + previews encendido.
+    const { TIENDAS_ENABLED } = await import('../../lib/featureFlags');
+    if (!TIENDAS_ENABLED) {
+        return { notFound: true, revalidate: 60 };
+    }
+
     try {
         const { data, error } = await supabase
             .from('proveedores_publicos')
