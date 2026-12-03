@@ -475,9 +475,12 @@ function MascotaViewModal({ mascota, onClose, onEdit }: {
             role="dialog"
             aria-modal="true"
             aria-label={`Ficha de ${mascota.nombre}`}
+            style={{ paddingBottom: 'calc(1rem + var(--cookie-banner-h, 0px))' }}
         >
+            {/* Sprint cb-mob-3 fix (2026-12-03) — respeta --cookie-banner-h. */}
             <div
-                className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden shadow-2xl flex flex-col animate-in zoom-in-95 duration-200"
+                className="bg-white rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col animate-in zoom-in-95 duration-200"
+                style={{ maxHeight: 'calc(90vh - var(--cookie-banner-h, 0px))' }}
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="flex items-center justify-between p-5 border-b border-slate-200">
@@ -742,8 +745,15 @@ function MascotaFormModal({ userId, mascota, onClose, onSaved }: {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden shadow-2xl flex flex-col animate-in zoom-in-95 duration-200">
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200"
+            style={{ paddingBottom: 'calc(1rem + var(--cookie-banner-h, 0px))' }}
+        >
+            {/* Sprint cb-mob-3 fix (2026-12-03) — respeta --cookie-banner-h. */}
+            <div
+                className="bg-white rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col animate-in zoom-in-95 duration-200"
+                style={{ maxHeight: 'calc(90vh - var(--cookie-banner-h, 0px))' }}
+            >
                 <div className="flex items-center justify-between p-5 border-b border-slate-200">
                     <h2 className="text-lg font-semibold text-slate-900 tracking-tight flex items-center gap-2">
                         <PawPrint size={18} className="text-accent-600" />
