@@ -1,0 +1,110 @@
+# Sprint COLA-WATCHDOG (2026-12-03) — Vigilante externo del auditor.
+#
+# Scope:
+#   - Cron cada 2 horas + workflow_dispatch (smoke manual).
+#   - Lee docs/ops/cola-activa.md y verifica si **Estado cola** == ACTIVA.
+#   - Si ACTIVA: calcula tiempo desde la última actividad del repo
+#     (último commit en main + última corrida de CI, tomando el MÁS reciente).
+#   - Si inactividad >= 3h: dispatch notify-telegram-po con urgency=alert.
+#   - Si INACTIVA o actividad reciente: exit 0 silencioso.
+#
+# Cero secretos nuevos — reusa TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
+# del workflow notify-telegram-po.yml via workflow_dispatch anidado.
+#
+# Fuentes de "actividad del auditor":
+#   - último commit en main (git log -1 --format=%ct main)
+#   - última corrida de CI cualquier workflow (gh run list --limit 1)
+# Cubre los dos canales por donde el auditor deja traza empírica.
+#
+# El workflow es read-only sobre el repo; solo escribe un dispatch al
+# workflow hermano notify-telegram-po.
+
+name: watchdog-cola
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'  # cada 2 horas, en punto
+  workflow_dispatch:       # smoke manual
+
+concurrency:
+  group: watchdog-cola
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write           # necesario para dispatch notify-telegram-po.yml
+
+jobs:
+  check:
+    name: Verificar cola + actividad + alertar si inactivo
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 20  # suficiente para git log -1 timestamps
+
+      - name: Verificar cola + actividad + decidir alerta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          THRESHOLD_HOURS: 3
+        run: |
+          set -o pipefail
+
+          # --- 1. Leer estado cola ---
+          if [ ! -f docs/ops/cola-activa.md ]; then
+            echo "docs/ops/cola-activa.md no existe en main. Watchdog sale silencioso."
+            exit 0
+          fi
+          ESTADO=$(grep -E '^\*\*Estado cola\*\*:' docs/ops/cola-activa.md | head -1 | sed -E 's/.*\*\*Estado cola\*\*:[[:space:]]*//' | tr -d '[:space:]')
+          echo "Estado cola leído: '${ESTADO}'"
+          if [ "${ESTADO}" != "ACTIVA" ]; then
+            echo "Cola no ACTIVA — watchdog sale silencioso."
+            exit 0
+          fi
+
+          # --- 2. Calcular última actividad ---
+          NOW_EPOCH=$(date -u +%s)
+
+          LAST_COMMIT_EPOCH=$(git log -1 --format=%ct main)
+          echo "Último commit main epoch: ${LAST_COMMIT_EPOCH}"
+
+          LAST_RUN_ISO=$(gh run list --limit 1 --json updatedAt --jq '.[0].updatedAt' 2>/dev/null || echo "")
+          if [ -n "${LAST_RUN_ISO}" ]; then
+            LAST_RUN_EPOCH=$(date -u -d "${LAST_RUN_ISO}" +%s)
+          else
+            LAST_RUN_EPOCH=0
+          fi
+          echo "Última corrida CI epoch: ${LAST_RUN_EPOCH} (ISO=${LAST_RUN_ISO})"
+
+          if [ "${LAST_COMMIT_EPOCH}" -gt "${LAST_RUN_EPOCH}" ]; then
+            LAST_ACTIVITY_EPOCH=${LAST_COMMIT_EPOCH}
+            FUENTE="último commit"
+          else
+            LAST_ACTIVITY_EPOCH=${LAST_RUN_EPOCH}
+            FUENTE="última corrida CI"
+          fi
+
+          SECONDS_INACTIVE=$((NOW_EPOCH - LAST_ACTIVITY_EPOCH))
+          HOURS_INACTIVE=$((SECONDS_INACTIVE / 3600))
+          LAST_ACTIVITY_ISO=$(date -u -d @${LAST_ACTIVITY_EPOCH} --iso-8601=seconds)
+
+          echo "Fuente: ${FUENTE}"
+          echo "Última actividad: ${LAST_ACTIVITY_ISO}"
+          echo "Horas inactivas: ${HOURS_INACTIVE} (threshold: ${THRESHOLD_HOURS}h)"
+
+          # --- 3. Decidir alerta ---
+          if [ "${HOURS_INACTIVE}" -lt "${THRESHOLD_HOURS}" ]; then
+            echo "Actividad reciente — cero alerta."
+            exit 0
+          fi
+
+          # --- 4. Alertar via notify-telegram-po ---
+          MSG="Auditor detenido hace ${HOURS_INACTIVE}h. Cola marcada ACTIVA en docs/ops/cola-activa.md; última actividad (${FUENTE}) a las ${LAST_ACTIVITY_ISO}. Escríbele al auditor en VS Code para reanudar, o marca la cola INACTIVA si pausaste intencionalmente."
+          echo "Dispatching notify-telegram-po.yml con mensaje: ${MSG}"
+          gh workflow run notify-telegram-po.yml \
+            -f message="${MSG}" \
+            -f urgency=alert
+          echo "Dispatch OK."
