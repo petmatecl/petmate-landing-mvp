@@ -200,18 +200,23 @@ test.describe('visual público', () => {
                 await page.goto(`/${BYPASS_QUERY}`);
                 await waitForStablePaint(page);
                 await assertPawnectaRendered(page, `home (/) ${vp.name}`);
-                // Sprint home-mask (2026-12-02) — mask zonas dinámicas del home.
-                // Las FranjaDual + EventosWidget renderizan data de
-                // servicios_publicados / eventos que cambia entre generación
-                // de baseline y ejecución del test (ej: seed del slider del
-                // 01-12 agregó 22 servicios ⇒ 51 308 px diff home-desktop).
-                // Patrón idéntico a /explorar ya aplicado (ver L240-266).
-                // Selectores con data-testid agregados en el mismo PR.
+                // Sprint home-mask (2026-12-02) + slider-cat fix (2026-12-03) —
+                // mask zonas dinámicas del home. Las FranjaDual +
+                // EventosWidget + GrillaFiltrable (slider v3) renderizan
+                // data de servicios_publicados/eventos que cambia entre
+                // generación de baseline y ejecución del test (ej: seed
+                // del slider 01-12 agregó 22 servicios ⇒ 51 308 px diff
+                // home-desktop). El slider v3 reemplaza las FranjaDual
+                // agrupadas por una grilla única filtrable — la máscara
+                // original de home-franja-dinamica no cubre la grilla
+                // nueva, por eso #261 slider-cat falló drift post-rebase
+                // hasta este fix. Patrón idéntico a /explorar.
                 const franjasDinamicas = page.locator('[data-testid="home-franja-dinamica"]');
                 const eventosDinamico = page.locator('[data-testid="home-eventos-dinamico"]');
+                const grillaDinamica = page.locator('[data-testid="home-grilla-dinamica"]');
                 await expect(page).toHaveScreenshot(`home-${vp.name}.png`, {
                     ...SNAPSHOT_OPTS,
-                    mask: [franjasDinamicas, eventosDinamico],
+                    mask: [franjasDinamicas, eventosDinamico, grillaDinamica],
                     // Threshold absoluto elevado por mismo motivo que /explorar
                     // (ver L257-266). Enmascarado cubre la mayoría del drift,
                     // pero bordes del mask + contador de eventos en el header

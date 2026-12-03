@@ -66,7 +66,18 @@ export type EventoOferta =
     | 'registro_proveedor_completado'    // ⭐ KEY — POST /api/auth/signup rol=proveedor success
     | 'verificacion_enviada'             // submit wizard verificación (carnet front+dorso)
     | 'servicio_publicado'               // ⭐ KEY — INSERT servicios_publicados success
-    | 'agenda_activada';                 // toggle F1/F2 guardado en ServiceFormModal
+    | 'agenda_activada'                  // toggle F1/F2 guardado en ServiceFormModal
+    // Sprint PRIMER-SERVICIO (2026-12-02) — funnel apertura → envío del modal
+    // publicar, pedido PO Fix A reorientado. Resuelve el gap "cero medición
+    // apertura vs envío" documentado en docs/analisis/primer-servicio-diagnostico-20261202.md
+    | 'publicar_cta_visto'               // mount del CTA primario del dashboard cuando servicios.length === 0
+    | 'publicar_modal_abierto'           // handlePublishClick ejecutado (dashboard o /explorar o cualquier entry)
+    | 'publicar_seccion_completada'      // {seccion: info-basica|precio|agenda|mascotas|comunas|campos-categoria|fotos} — transición a siguiente sección sin error
+    | 'publicar_error_validacion'        // {campo: string, seccion: string} — toast.error en handleSubmit
+    | 'foto_banner_visto'                // mount del banner secundario "Agrega tu foto" post-primer-servicio
+    | 'foto_selector_abierto'            // click al botón del banner que abre file picker
+    | 'foto_subida'                      // {tamano_bytes, formato} — upload success a Storage
+    | 'foto_error_subida';               // {reason: tamano_excedido|formato_invalido|network|other} — fallo capturado
 
 // Funnel Demanda (tutor).
 export type EventoDemanda =
