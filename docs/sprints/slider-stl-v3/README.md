@@ -130,6 +130,29 @@ Captura del error state: [08-comuna-strict-error-1280.png](08-comuna-strict-erro
 | 05 | [05-hero-a-h1-fix-360x640.png](05-hero-a-h1-fix-360x640.png) | Hero A 360x640, "ti" sin huérfano |
 | 06 | [06-filtro-comuna-chip-emptystate-1280.png](06-filtro-comuna-chip-emptystate-1280.png) | Filtro Vitacura + chip + empty state 2 CTAs |
 
+## Iter 4 (2026-12-03 tarde) — ESTILO OPCIÓN 1 del PO
+
+Feedback PO: "estilo cambió a la opción 1 — círculos de color sin casilla, anillo en la elegida. Los ajustes de contraste y de comuna que hiciste se mantienen."
+
+Rediseño del tile `variant='vitrina'`:
+- **Sin casilla / fondo tile**: el `rounded-2xl` con `bg-familia-50` desapareció.
+- **Solo un círculo de color** (`w-14 h-14 md:w-16 md:h-16 bg-familia-600 rounded-full`) con ícono blanco dentro.
+- **Nombre debajo** (`text-familia-800`, `font-medium` default / `font-semibold` active).
+- **Elegido**: `ring-4 ring-offset-2 ring-familia-600` alrededor del círculo (offset blanco = separación visual entre círculo y anillo).
+
+SLUG_COLORS extendido con campo `ring` por slug para que la clase ring-familia-NNN sea literal (Tailwind JIT la detecta en el source). Mismos valores de tono que `iconCircle` (familia-600 excepto deep-900 y slate-700).
+
+Contraste (v3.1 bumps preservados):
+- Círculo + ícono blanco: todas las familias ≥3.4:1 AA (orange-600 3.4, pink-600 3.9, teal-600 4.0, sky-600 4.6, violet-600 5.4, slate-700 9.5, deep-900 12.1).
+- Nombre familia-800 sobre bg-white (ya no hay bg suave) sigue >7:1 AAA.
+
+Comuna strict: **preservado intacto** — `handleSearch` + `onBlur` siguen validando contra COMUNAS_CHILE; errorMsg renderizado bajo el form.
+
+Capturas iter 4:
+- [09-slider-opcion1-circulos-1280.png](09-slider-opcion1-circulos-1280.png) — desktop, default (Todas sin anillo visible porque no filtra).
+- [10-slider-opcion1-activo-paseo-1280.png](10-slider-opcion1-activo-paseo-1280.png) — con "Paseo de Perros" clickeado → anillo pink-600 alrededor del círculo + nombre bold + grilla filtrada a cards paseo.
+- [11-slider-opcion1-mobile-360.png](11-slider-opcion1-mobile-360.png) — mobile 360x640, slider horizontal con círculos visibles.
+
 ## Pendiente del PO (iter 3)
 
 ### Enlaces exactos del preview Vercel (requieren login Vercel)

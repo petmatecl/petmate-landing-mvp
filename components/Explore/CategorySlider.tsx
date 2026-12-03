@@ -86,67 +86,67 @@ const SLUG_ICONS: Record<string, LucideIcon> = {
 export const SLUG_COLORS: Record<string, {
     bg: string; text: string; icon: string;
     bgSuave: string; textSuave: string;
-    iconCircle: string; border: string; textDeep: string;
+    iconCircle: string; border: string; textDeep: string; ring: string;
 }> = {
     todas: {
         bg: 'bg-deep-100', text: 'text-deep-900', icon: 'text-deep-900',
         bgSuave: 'bg-deep-50', textSuave: 'text-deep-900',
-        iconCircle: 'bg-deep-900', border: 'border-deep-900', textDeep: 'text-deep-900',
+        iconCircle: 'bg-deep-900', border: 'border-deep-900', textDeep: 'text-deep-900', ring: 'ring-deep-900',
     },
     cuidado: {
         bg: 'bg-accent-100', text: 'text-accent-900', icon: 'text-accent-900',
         bgSuave: 'bg-accent-50', textSuave: 'text-accent-900',
-        iconCircle: 'bg-accent-600', border: 'border-accent-600', textDeep: 'text-accent-800',
+        iconCircle: 'bg-accent-600', border: 'border-accent-600', textDeep: 'text-accent-800', ring: 'ring-accent-600',
     },
     paseos: {
         bg: 'bg-pink-100', text: 'text-pink-900', icon: 'text-pink-900',
         bgSuave: 'bg-pink-50', textSuave: 'text-pink-900',
         // Sprint slider-stl v3.1 — pink-500 blanco era 3.1:1 (pasa mínimo
         // pero sin margen); pink-600 sube a 3.9:1 holgado.
-        iconCircle: 'bg-pink-600', border: 'border-pink-600', textDeep: 'text-pink-800',
+        iconCircle: 'bg-pink-600', border: 'border-pink-600', textDeep: 'text-pink-800', ring: 'ring-pink-600',
     },
     peluqueria: {
         bg: 'bg-teal-100', text: 'text-teal-900', icon: 'text-teal-900',
         bgSuave: 'bg-teal-50', textSuave: 'text-teal-900',
-        iconCircle: 'bg-teal-600', border: 'border-teal-600', textDeep: 'text-teal-800',
+        iconCircle: 'bg-teal-600', border: 'border-teal-600', textDeep: 'text-teal-800', ring: 'ring-teal-600',
     },
     veterinario: {
         bg: 'bg-violet-100', text: 'text-violet-900', icon: 'text-violet-900',
         bgSuave: 'bg-violet-50', textSuave: 'text-violet-900',
-        iconCircle: 'bg-violet-600', border: 'border-violet-600', textDeep: 'text-violet-800',
+        iconCircle: 'bg-violet-600', border: 'border-violet-600', textDeep: 'text-violet-800', ring: 'ring-violet-600',
     },
     adiestramiento: {
         bg: 'bg-orange-100', text: 'text-orange-900', icon: 'text-orange-900',
         bgSuave: 'bg-orange-50', textSuave: 'text-orange-900',
         // Sprint slider-stl v3.1 (2026-12-03) — subido de orange-500 (2.8:1
         // contra blanco, ⚠ bajo AA 3:1) a orange-600 (3.4:1 ✓) por pedido PO.
-        iconCircle: 'bg-orange-600', border: 'border-orange-600', textDeep: 'text-orange-800',
+        iconCircle: 'bg-orange-600', border: 'border-orange-600', textDeep: 'text-orange-800', ring: 'ring-orange-600',
     },
     guarderia: {
         bg: 'bg-sky-100', text: 'text-sky-900', icon: 'text-sky-900',
         bgSuave: 'bg-sky-50', textSuave: 'text-sky-900',
-        iconCircle: 'bg-sky-600', border: 'border-sky-600', textDeep: 'text-sky-800',
+        iconCircle: 'bg-sky-600', border: 'border-sky-600', textDeep: 'text-sky-800', ring: 'ring-sky-600',
     },
     fotografia: {
         bg: 'bg-pink-100', text: 'text-pink-900', icon: 'text-pink-900',
         bgSuave: 'bg-pink-50', textSuave: 'text-pink-900',
         // Mismo bump que paseos — pink-500 → pink-600 por regla AA 3:1.
-        iconCircle: 'bg-pink-600', border: 'border-pink-600', textDeep: 'text-pink-800',
+        iconCircle: 'bg-pink-600', border: 'border-pink-600', textDeep: 'text-pink-800', ring: 'ring-pink-600',
     },
     traslado: {
         bg: 'bg-teal-100', text: 'text-teal-900', icon: 'text-teal-900',
         bgSuave: 'bg-teal-50', textSuave: 'text-teal-900',
-        iconCircle: 'bg-teal-600', border: 'border-teal-600', textDeep: 'text-teal-800',
+        iconCircle: 'bg-teal-600', border: 'border-teal-600', textDeep: 'text-teal-800', ring: 'ring-teal-600',
     },
     retratos: {
         bg: 'bg-violet-100', text: 'text-violet-900', icon: 'text-violet-900',
         bgSuave: 'bg-violet-50', textSuave: 'text-violet-900',
-        iconCircle: 'bg-violet-600', border: 'border-violet-600', textDeep: 'text-violet-800',
+        iconCircle: 'bg-violet-600', border: 'border-violet-600', textDeep: 'text-violet-800', ring: 'ring-violet-600',
     },
     'servicios-funerarios': {
         bg: 'bg-slate-100', text: 'text-slate-900', icon: 'text-slate-900',
         bgSuave: 'bg-slate-50', textSuave: 'text-slate-900',
-        iconCircle: 'bg-slate-700', border: 'border-slate-700', textDeep: 'text-slate-800',
+        iconCircle: 'bg-slate-700', border: 'border-slate-700', textDeep: 'text-slate-800', ring: 'ring-slate-700',
     },
     // etologia fuera del home CATEGORIES hoy (ver sprint anterior) pero
     // preservada por si entra a futuro. Reciclamos familia violet (misma
@@ -154,23 +154,23 @@ export const SLUG_COLORS: Record<string, {
     etologia: {
         bg: 'bg-violet-100', text: 'text-violet-900', icon: 'text-violet-900',
         bgSuave: 'bg-violet-50', textSuave: 'text-violet-900',
-        iconCircle: 'bg-violet-600', border: 'border-violet-600', textDeep: 'text-violet-800',
+        iconCircle: 'bg-violet-600', border: 'border-violet-600', textDeep: 'text-violet-800', ring: 'ring-violet-600',
     },
     tiendas: {
         bg: 'bg-sky-100', text: 'text-sky-900', icon: 'text-sky-900',
         bgSuave: 'bg-sky-50', textSuave: 'text-sky-900',
-        iconCircle: 'bg-sky-600', border: 'border-sky-600', textDeep: 'text-sky-800',
+        iconCircle: 'bg-sky-600', border: 'border-sky-600', textDeep: 'text-sky-800', ring: 'ring-sky-600',
     },
     // Aliases backwards-compat con slugs legacy.
     hospedaje: {
         bg: 'bg-accent-100', text: 'text-accent-900', icon: 'text-accent-900',
         bgSuave: 'bg-accent-50', textSuave: 'text-accent-900',
-        iconCircle: 'bg-accent-600', border: 'border-accent-600', textDeep: 'text-accent-800',
+        iconCircle: 'bg-accent-600', border: 'border-accent-600', textDeep: 'text-accent-800', ring: 'ring-accent-600',
     },
     domicilio: {
         bg: 'bg-sky-100', text: 'text-sky-900', icon: 'text-sky-900',
         bgSuave: 'bg-sky-50', textSuave: 'text-sky-900',
-        iconCircle: 'bg-sky-600', border: 'border-sky-600', textDeep: 'text-sky-800',
+        iconCircle: 'bg-sky-600', border: 'border-sky-600', textDeep: 'text-sky-800', ring: 'ring-sky-600',
     },
 };
 
@@ -179,7 +179,7 @@ export const SLUG_COLORS: Record<string, {
 const COLORS_FALLBACK = {
     bg: 'bg-slate-100', text: 'text-slate-900', icon: 'text-slate-900',
     bgSuave: 'bg-slate-50', textSuave: 'text-slate-900',
-    iconCircle: 'bg-slate-500', border: 'border-slate-500', textDeep: 'text-slate-800',
+    iconCircle: 'bg-slate-500', border: 'border-slate-500', textDeep: 'text-slate-800', ring: 'ring-slate-500',
 };
 
 export function colorsForSlug(slug: string | null) {
@@ -325,11 +325,12 @@ interface ChipProps {
     variant: SliderVariant;
 }
 
-// Sprint SLIDER-ESTILO iter 3 variante C (2026-12-03). Tile fondo suave
-// con círculo de color vivo adentro + texto en tono oscuro. Unifica todos
-// los tiles bajo el mismo diseño (cero mezcla de texto blanco vs oscuro).
-// Elegido: borde familia + fondo un punto más intenso + check familia.
-// 'Todas' usa deep (azul marca) con misma lógica.
+// Sprint SLIDER-ESTILO iter 4 opción 1 (2026-12-03). Círculos de color
+// SIN casilla alrededor. Nombre oscuro debajo. Elegido: anillo del color
+// familia alrededor del círculo (ring-N offset).
+// Feedback PO: "estilo opción 1 — círculos de color sin casilla, anillo en
+// la elegida". Mantiene los tonos de contraste de v3.1 (familia-600 ícono
+// blanco ≥3.4:1, nombre familia-800 ≥7:1 sobre fondo blanco de la página).
 function CategoryChip({ label, Icon, slug, active, onClick, variant }: ChipProps) {
     const colors = colorsForSlug(slug);
 
@@ -341,36 +342,24 @@ function CategoryChip({ label, Icon, slug, active, onClick, variant }: ChipProps
                 aria-checked={active}
                 onClick={onClick}
                 className={[
-                    'relative shrink-0 snap-start flex flex-col items-center justify-center gap-2',
-                    'w-24 md:w-28 h-24 md:h-28 rounded-2xl transition-all duration-150',
-                    'focus:outline-none focus-visible:ring-4 focus-visible:ring-accent-500 focus-visible:ring-offset-2',
-                    'border-2',
-                    active
-                        ? `${colors.bg} ${colors.border} shadow-md motion-safe:scale-[1.03]`
-                        : `${colors.bgSuave} border-transparent hover:shadow-md motion-safe:hover:scale-[1.02]`,
+                    'relative shrink-0 snap-start flex flex-col items-center justify-start gap-2',
+                    'w-24 md:w-28 pt-1 transition-all duration-150',
+                    'focus:outline-none',
+                    active ? 'motion-safe:scale-[1.03]' : 'motion-safe:hover:scale-[1.02]',
                 ].join(' ')}
             >
-                {active && (
-                    <span
-                        className={[
-                            'absolute top-1.5 right-1.5 inline-flex items-center justify-center',
-                            'w-5 h-5 rounded-full',
-                            colors.iconCircle,
-                        ].join(' ')}
-                        aria-hidden="true"
-                    >
-                        <Check size={14} className="text-white" strokeWidth={2.5} />
-                    </span>
-                )}
-                {/* Círculo con ícono blanco — color vivo de la familia. */}
+                {/* Opción 1 (2026-12-03): círculo de color vivo SIN casilla.
+                    Nombre debajo. Elegido: anillo del color familia con
+                    offset. Sin bg suave de tile. */}
                 <span
                     className={[
-                        'inline-flex items-center justify-center w-10 h-10 rounded-full',
+                        'inline-flex items-center justify-center w-14 h-14 md:w-16 md:h-16 rounded-full shadow-sm',
                         colors.iconCircle,
+                        active ? `ring-4 ring-offset-2 ${colors.ring}` : 'ring-0',
                     ].join(' ')}
                     aria-hidden="true"
                 >
-                    <Icon size={20} className="text-white" strokeWidth={2} />
+                    <Icon size={28} className="text-white" strokeWidth={2} />
                 </span>
                 <span
                     className={[
