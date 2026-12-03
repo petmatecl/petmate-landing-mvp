@@ -5,7 +5,7 @@ import { isPreOptimizedHost } from "../lib/imageOptimizer";
 import { useRouter } from "next/router";
 import { useState, useId, useRef, useEffect } from "react";
 import { mapJoinToServiceResult } from "../lib/serviceMapper";
-import { ServiceResult } from "../components/Explore/ServiceCard";
+import ServiceCard, { ServiceResult } from "../components/Explore/ServiceCard";
 import { COMUNAS_CHILE } from "../lib/comunas";
 import {
   Home, Sun, Footprints, MapPin, Scissors, Award, Stethoscope, Car, Camera,
@@ -24,6 +24,7 @@ import EventosWidget from "../components/Home/EventosWidget";
 // `totalVisitasMes` se mantiene en getStaticProps por si otras secciones
 // futuras lo reutilizan sin re-escribir la query.
 import ServicePlaceholderCard from "../components/Explore/ServicePlaceholderCard";
+import CategorySlider, { type SliderCategory } from "../components/Explore/CategorySlider";
 
 // ─── PrelaunchDemandCapture ─────────────────────────────────────────────────
 function PrelaunchDemandCapture() {
@@ -351,7 +352,7 @@ function FranjaDual({
   if (total === 0) return null;
 
   return (
-    <section aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
+    <section data-testid="home-franja-dinamica" aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 sm:p-6">
           <div className="flex items-center justify-between mb-5 flex-wrap gap-y-1">
@@ -435,7 +436,7 @@ function FranjaCategoria({
   const visible = rankForCarousel(servicios).slice(0, CAROUSEL_MAX);
   if (visible.length === 0) return null;
   return (
-    <section aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
+    <section data-testid="home-franja-dinamica" aria-labelledby={titleId} className="bg-slate-50 py-3 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 sm:p-6">
           <div className="flex items-center justify-between mb-5 flex-wrap gap-y-1">
@@ -480,27 +481,22 @@ interface HomePageProps {
     comunas: number;
     categorias: number;
   };
-  categoryCounts: Record<string, number>;
   totalVisitasMes: number;
+  sliderCategorias: SliderCategory[];
 }
 
-export default function HomePage({ featuredServices, stats, categoryCounts, totalVisitasMes }: HomePageProps) {
+export default function HomePage({ featuredServices, stats, totalVisitasMes, sliderCategorias }: HomePageProps) {
   const router = useRouter();
 
-  const categoriasEstaticas = [
-    { slug: 'cuidado', nombre: 'Cuidado y Hospedaje', descripcion: 'En tu casa, en la del cuidador o en un recinto', Icon: Home },
-    { slug: 'guarderia', nombre: 'Guardería diurna', descripcion: 'Cuidado profesional durante el día', Icon: Sun },
-    { slug: 'paseos', nombre: 'Paseo', descripcion: 'Paseos individuales o grupales cerca', Icon: Footprints },
-    { slug: 'peluqueria', nombre: 'Peluquería', descripcion: 'Baño, corte y estética especializada', Icon: Scissors },
-    { slug: 'adiestramiento', nombre: 'Adiestramiento', descripcion: 'Entrenamiento y corrección conductual', Icon: Award },
-    { slug: 'veterinario', nombre: 'Veterinaria', descripcion: 'Consultas y atención médica cercana', Icon: Stethoscope },
-    { slug: 'traslado', nombre: 'Traslado', descripcion: 'Transporte seguro para tu mascota', Icon: Car },
-    { slug: 'fotografia', nombre: 'Fotografía', descripcion: 'Sesiones fotográficas profesionales para tu mascota', Icon: Camera },
-  ].map(cat => ({
-    ...cat,
-    count: categoryCounts[cat.slug] ?? 0,
-    estado: ((categoryCounts[cat.slug] ?? 0) > 0 ? 'activa' : 'proxima') as 'activa' | 'proxima',
-  }));
+  // Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01) — filtrado in-place.
+  // Al seleccionar una categoría, las franjas del home filtran sin navegar;
+  // "Todas" (null) muestra todas. "Ver todos" lleva a /explorar?categoria=<slug>.
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  // Nombre humano de la categoría seleccionada — para el header "Servicios de X"
+  // y el estado vacío ("Aún no tenemos X en Pawnecta").
+  const selectedCategoryName = selectedCategory
+    ? (sliderCategorias.find(c => c.slug === selectedCategory)?.nombre ?? selectedCategory)
+    : null;
 
   return (
     <div className="min-h-screen bg-white">
@@ -626,70 +622,177 @@ export default function HomePage({ featuredServices, stats, categoryCounts, tota
       </section>
 
       {/* ═══════════════════════════════════════════
-          SECCIÓN 1.5 — WIDGET EVENTOS COMUNIDAD
-          Sprint EVENTOS MVP (2026-11-24): entre Hero y Explorar
-          por categoría (Q6). Fallback 0 eventos = widget OCULTO
-          (zero DOM reservado). Fetch client-side con anon key.
+          SECCIÓN 1.5 — SLIDER DE CATEGORÍAS (vitrina)
+          Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01): posición
+          debajo del hero + arriba de las tarjetas (franjas). Filtrado
+          in-place sin navegar. "Todas" (null) muestra todas las franjas.
+          Enlace "Ver todos" lleva a /explorar?categoria=<slug>.
+          Formato vitrina: icono grande arriba + nombre abajo, más aire.
       ═══════════════════════════════════════════ */}
-      <EventosWidget />
+      {sliderCategorias.length > 0 && (
+        <section aria-labelledby="home-slider-vitrina" className="bg-white pt-6 pb-4 md:pt-8 md:pb-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4 flex items-end justify-between gap-3">
+            <h2 id="home-slider-vitrina" className="text-lg md:text-xl font-semibold text-slate-900">
+              {selectedCategoryName ? `Servicios de ${selectedCategoryName}` : 'Explora por categoría'}
+            </h2>
+            {selectedCategory && (
+              <Link
+                href={`/explorar?categoria=${selectedCategory}`}
+                className="text-sm font-medium text-accent-700 hover:text-accent-800 shrink-0"
+              >
+                Ver todos →
+              </Link>
+            )}
+          </div>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <CategorySlider
+              categories={sliderCategorias}
+              activeSlug={selectedCategory}
+              onSelect={(slug) => setSelectedCategory(slug)}
+              variant="vitrina"
+              ariaLabel="Explorar servicios por categoría"
+            />
+          </div>
+        </section>
+      )}
 
       {/* ═══════════════════════════════════════════
-          SECCIÓN 2 — FRANJAS POR CATEGORÍA (pares)
-          Sprint home-carrusel (2026-11-12): subida antes de
-          "Por qué confiar" (swap de orden) — las franjas van
-          primero porque son el acceso directo al catálogo; el
-          bloque de confianza pasa a servir de refuerzo DESPUÉS
-          de ver los servicios reales.
+          SECCIÓN 2 — GRILLA ÚNICA FILTRABLE
+          Sprint SLIDER-CATEGORIAS revisión PO v3 (2026-12-01):
+          elimina FranjaDual agrupada (bug: elegir "Peluquería" mostraba
+          franja "Veterinario y Peluquería" con ambas). Reemplaza con
+          grilla simple controlada por el slider.
+
+          Orden "Todas" (criterio PO):
+            1. Reales antes que ejemplos (es_ejemplo=false primero).
+            2. Round-robin por categoría (1 de cada cat en cada ronda)
+               para asegurar variedad.
+            3. Dentro de cada ronda: orden por created_at desc (más
+               recientes primero).
+            4. Limit 12 tarjetas (3×4 desktop, 2×6 mobile).
+
+          Categoría elegida: solo servicios de esa categoría, hasta 12.
       ═══════════════════════════════════════════ */}
       {(() => {
         if (!featuredServices || featuredServices.length === 0) return <PrelaunchDemandCapture />;
-        const por: Record<string, any[]> = {};
-        featuredServices.forEach((s: any) => {
-          const slug = s.categoria_slug || 'default';
-          if (!por[slug]) por[slug] = [];
-          if (por[slug].length < 10) por[slug].push(s);
-        });
-        const get = (slug: string) => por[slug] || [];
-        const totalAll = featuredServices.length;
-        if (totalAll === 0) return <PrelaunchDemandCapture />;
 
-        const pairs: Array<{
-          titulo: string; IconA: any; IconB: any;
-          slugA: string; slugB: string; labelA: string; labelB: string;
-        }> = [
-            { titulo: 'Cuidado y Guardería', IconA: Home, IconB: Sun, slugA: 'cuidado', slugB: 'guarderia', labelA: 'Cuidado y Hospedaje', labelB: 'Guardería' },
-            { titulo: 'Paseos y Adiestramiento', IconA: Footprints, IconB: Award, slugA: 'paseos', slugB: 'adiestramiento', labelA: 'Paseos', labelB: 'Adiestramiento' },
-            { titulo: 'Veterinario y Peluquería', IconA: Stethoscope, IconB: Scissors, slugA: 'veterinario', slugB: 'peluqueria', labelA: 'Veterinario', labelB: 'Peluquería' },
-            { titulo: 'Traslado y Fotografía', IconA: Car, IconB: Camera, slugA: 'traslado', slugB: 'fotografia', labelA: 'Traslado', labelB: 'Fotografía' },
-          ];
+        const GRID_LIMIT = 12;
+        type S = any;
+
+        // Separar reales vs ejemplos (los ejemplos quedan al final siempre).
+        const sortRealesPrimero = (a: S, b: S) => {
+          const ea = a.proveedor?.es_ejemplo ? 1 : 0;
+          const eb = b.proveedor?.es_ejemplo ? 1 : 0;
+          return ea - eb;
+        };
+
+        let serviciosFiltrados: S[];
+
+        if (selectedCategory) {
+          // Categoría específica: filtrar por slug + ordenar reales primero.
+          serviciosFiltrados = featuredServices
+            .filter((s: S) => s.categoria_slug === selectedCategory)
+            .sort(sortRealesPrimero)
+            .slice(0, GRID_LIMIT);
+        } else {
+          // "Todas": round-robin por categoría (variedad) + reales primero.
+          const porCat: Record<string, S[]> = {};
+          featuredServices.forEach((s: S) => {
+            const slug = s.categoria_slug || 'default';
+            if (!porCat[slug]) porCat[slug] = [];
+            porCat[slug].push(s);
+          });
+          Object.keys(porCat).forEach(slug => porCat[slug].sort(sortRealesPrimero));
+
+          const slugs = Object.keys(porCat);
+          const mixto: S[] = [];
+          let maxLen = Math.max(...slugs.map(s => porCat[s].length));
+          for (let round = 0; round < maxLen && mixto.length < GRID_LIMIT; round++) {
+            for (const slug of slugs) {
+              if (porCat[slug][round]) mixto.push(porCat[slug][round]);
+              if (mixto.length >= GRID_LIMIT) break;
+            }
+          }
+          // Reorden final: reales primero (para que la grilla no mezcle
+          // ejemplos entre reales incluso con round-robin).
+          serviciosFiltrados = mixto.sort(sortRealesPrimero);
+        }
+
+        // Estado vacío: categoría sin servicios.
+        if (selectedCategory && serviciosFiltrados.length === 0) {
+          return (
+            <section className="bg-white py-16 px-4 sm:px-6 lg:px-8">
+              <div className="max-w-2xl mx-auto text-center">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-accent-50 text-accent-600 mb-4">
+                  <PlusCircle size={32} strokeWidth={1.5} />
+                </div>
+                <h3 className="text-xl font-semibold text-slate-900 mb-2">
+                  Aún no tenemos {selectedCategoryName} en Pawnecta
+                </h3>
+                <p className="text-sm text-slate-500 leading-relaxed mb-6">
+                  ¿Ofreces este servicio? Publica tu perfil y aparece primero cuando los tutores busquen.
+                </p>
+                <Link
+                  href="/register?rol=proveedor"
+                  className="inline-flex items-center justify-center h-12 rounded-xl bg-accent-600 px-6 text-sm font-semibold text-white hover:bg-accent-700 transition-colors"
+                >
+                  Publicar mi servicio
+                </Link>
+              </div>
+            </section>
+          );
+        }
+
+        if (serviciosFiltrados.length === 0) return <PrelaunchDemandCapture />;
+
+        // Tarjeta de invitación al final — texto ajustado por categoría.
+        const inviteText = selectedCategory && selectedCategoryName
+          ? `¿Ofreces ${selectedCategoryName}? Publica tu perfil y aparece aquí.`
+          : '¿Ofreces servicios para mascotas? Publica tu perfil.';
 
         return (
-          <div className="bg-white">
-            {pairs.map((p) => {
-              const sA = get(p.slugA);
-              const sB = get(p.slugB);
-              if (sA.length + sB.length === 0) return null;
-              return (
-                <FranjaDual
-                  key={`${p.slugA}-${p.slugB}`}
-                  titulo={p.titulo}
-                  IconA={p.IconA}
-                  IconB={p.IconB}
-                  serviciosA={sA}
-                  serviciosB={sB}
-                  slugA={p.slugA}
-                  slugB={p.slugB}
-                  labelA={p.labelA}
-                  labelB={p.labelB}
-                  onVerTodosA={() => router.push(`/explorar?categoria=${p.slugA}`)}
-                  onVerTodosB={() => router.push(`/explorar?categoria=${p.slugB}`)}
-                  onVerMas={() => router.push(`/explorar?categoria=${p.slugA},${p.slugB}`)}
-                />
-              );
-            })}
-          </div>
+          /* Sprint slider-cat baseline fix (2026-12-03): data-testid para
+             que el spec visual paginas-clave aplique mask sobre la grilla
+             única filtrable (cards de ServiceCard 100% dinámicas:
+             fotos/nombres/ratings cambian entre renders). Antes del fix,
+             la máscara home-franja-dinamica no cubría esta sección (está
+             fuera de las <section data-testid="home-franja-dinamica">
+             legacy que quedaron para compat). */
+          <section data-testid="home-grilla-dinamica" className="bg-white pb-12 px-4 sm:px-6 lg:px-8">
+            <div className="max-w-7xl mx-auto">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+                {serviciosFiltrados.map((s: S) => (
+                  <ServiceCard key={s.id} service={s as ServiceResult} />
+                ))}
+                {/* Tarjeta invitación — siempre al final de la grilla. */}
+                <Link
+                  href="/register?rol=proveedor"
+                  className="group flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-accent-300 bg-accent-50/40 hover:bg-accent-50 p-6 text-center min-h-[240px] transition-colors"
+                >
+                  <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent-100 text-accent-700 mb-3 group-hover:scale-110 transition-transform">
+                    <PlusCircle size={24} strokeWidth={1.75} />
+                  </div>
+                  <p className="text-sm font-medium text-accent-800 leading-snug">
+                    {inviteText}
+                  </p>
+                  <p className="text-xs text-accent-700 mt-2 font-semibold">
+                    Publicar mi servicio →
+                  </p>
+                </Link>
+              </div>
+            </div>
+          </section>
         );
       })()}
+
+      {/* ═══════════════════════════════════════════
+          SECCIÓN 2.25 — WIDGET EVENTOS COMUNIDAD
+          Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01): widget movido
+          desde justo-debajo-del-hero (donde separaba el slider nuevo de
+          las tarjetas) a después de las franjas. La comunidad eventos
+          complementa pero no interrumpe el flow slider→tarjetas.
+      ═══════════════════════════════════════════ */}
+      <EventosWidget />
 
 
       {/* ═══════════════════════════════════════════
@@ -730,47 +833,6 @@ export default function HomePage({ featuredServices, stats, categoryCounts, tota
                 <p className="text-sm text-slate-500 leading-relaxed">{desc}</p>
               </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════
-          SECCIÓN 3 — GRID DE CATEGORÍAS (acceso secundario)
-          Compacto, cerca del final — patrón ML
-      ═══════════════════════════════════════════ */}
-      <section className="bg-white border-y border-slate-100 py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-xs font-medium text-slate-500 uppercase tracking-widest mb-5">Explorar por categoría</h2>
-          <div className="flex flex-wrap gap-3">
-            {categoriasEstaticas.map((cat) => {
-              const isProxima = cat.estado === 'proxima';
-              return (
-                <button
-                  key={cat.slug}
-                  onClick={() => !isProxima && router.push(`/explorar?categoria=${cat.slug}`)}
-                  disabled={isProxima}
-                  className={`
-                    inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold
-                    transition-all duration-200
-                    ${isProxima
-                      ? 'bg-slate-50 border-slate-200 text-slate-500 cursor-not-allowed'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-accent-600 hover:text-accent-600 hover:bg-accent-50 hover:shadow-sm cursor-pointer'
-                    }
-                  `}
-                >
-                  <cat.Icon className={`w-4 h-4 ${isProxima ? 'text-slate-300' : 'text-accent-600'}`} />
-                  {cat.nombre}
-                  {!isProxima && cat.count > 0 && (
-                    <span className="text-[11px] font-semibold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full">
-                      {cat.count}
-                    </span>
-                  )}
-                  {isProxima && (
-                    <span className="text-[10px] font-medium uppercase tracking-widest text-slate-500">Pronto</span>
-                  )}
-                </button>
-              );
-            })}
           </div>
         </div>
       </section>
@@ -930,28 +992,38 @@ export async function getStaticProps() {
     console.error("Error fetching total_visitas_mes:", err);
   }
 
-  let categoryCounts: Record<string, number> = {};
+  // Sprint SLIDER-CATEGORIAS (2026-12-01) — `categoryCounts` eliminado:
+  // el grid "Explorar por categoría" con counts fue reemplazado por el
+  // CategorySlider (sin counts, consistente con /explorar). Si futuros
+  // tests dependen del count, reintroducir vía otro gSSP o endpoint.
+  // Sprint SLIDER-CATEGORIAS (2026-12-01) — lista de categorías activas
+  // ordenadas por `orden` ASC para alimentar el CategorySlider del home.
+  // Nuevas categorías (Tiendas próximo sprint) aparecen automáticamente
+  // al activarse en la tabla — cero lista fija en el código.
+  let sliderCategorias: SliderCategory[] = [];
   try {
-    const { data: catData } = await supabase
-      .from('servicios_publicados')
-      .select('categoria:categorias_servicio(slug)')
-      .eq('activo', true);
-    if (catData) {
-      catData.forEach((row: any) => {
-        const slug = row.categoria?.slug;
-        if (slug) categoryCounts[slug] = (categoryCounts[slug] ?? 0) + 1;
-      });
+    const { data } = await supabase
+      .from('categorias_servicio')
+      .select('id, slug, nombre, orden, activa')
+      .eq('activa', true)
+      .order('orden', { ascending: true });
+    if (data && data.length > 0) {
+      sliderCategorias = data.map((c: any) => ({
+        id: c.id,
+        slug: c.slug,
+        nombre: c.nombre,
+      }));
     }
   } catch (err) {
-    console.error('Error fetching category counts:', err);
+    console.error('Error fetching slider categorias:', err);
   }
 
   return {
     props: {
       featuredServices,
       stats: statsObj,
-      categoryCounts,
       totalVisitasMes,
+      sliderCategorias,
     },
     revalidate: 30,
   };

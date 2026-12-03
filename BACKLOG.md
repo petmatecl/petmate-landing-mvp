@@ -8,30 +8,22 @@
 
 ### Cola activa 2026-11-23+ (arranca ya)
 
-0a. **[abierto · arranca post-F5 merge] AUTH-TOKEN-PERSIST-FIX-ESTRUCTURAL — prioridad alta · esfuerzo medio**
-   Flake recurrente del setup de auth e2e (`authenticate as proveedor` + `authenticate as tutor` en `e2e/setup/auth*.setup.ts`) con firma canonical `TimeoutError: locator.fill: Timeout 30000ms exceeded`. Hipótesis actuales (no verificadas): SIGNED_IN remount P10 + cold Vercel preview + concurrency cross-workflow Supabase staging. Regla temporal de rerun autónomo expira 2026-12-04 — el sprint es el camino para no renovarla.
-   - **Fase 1 (docs-only, ~30 min)**: `gh run list --workflow e2e-error-audit --limit 30 --json databaseId,conclusion,headBranch,createdAt` + mapeo de cada fail de setup contra timestamps/branch; cálculo de frecuencia real últimos 30 runs; causa raíz con evidencia (no hipótesis — abrir `trace.zip` del artifact de 2-3 fails representativos); 2 opciones de fix con esfuerzo + riesgo.
-   - **Fase 2**: implementa la opción de menor riesgo si solo toca setup e2e (fixture retry, warmup diferente, waitFor explícito, etc) — autónomo. Si toca código productivo (UserContext, login page, lib/supabaseClient) — espera GO PO.
-   - **Criterio de éxito**: 20 runs consecutivos del mismo workflow sin la firma AUTH-TOKEN-PERSIST canonical.
-   - **Antecedente operacional**: PR #237 (nudge copy-fix, 2026-11-27) y PR #238 (dry-run, 2026-11-27) fallaron ambos con esta firma el mismo día; el auditor usó la regla temporal fuera de ventana (slip P7 — la regla había expirado 3 días antes). Admisión + corrección en este mismo PR docs.
-   - **Deuda bloque 1 cron**: ver nota al pie de esta cola ("Bug histórico recordatorio-onboarding bloque 1").
+**Pass de limpieza 2026-12-02 (post slip 20h · ver `docs/bitacora/incidentes-20261202.md`)**: cola actualizada contra código real + merges de la rama main hasta `6e0a8fc` (incluye tren Tiendas opción A). Items cerrados pasan a tachados; items parcialmente aterrizados listan solo el residuo abierto.
 
-
+0a. **~~AUTH-TOKEN-PERSIST-FIX-ESTRUCTURAL~~** — **CERRADO 2026-11-27 PR #241 `11c69445`** (`docs/sprints/plan-lanzamiento-nov-2026.md` § F2 estructural, step `wait-for-preview-ready.sh` + `.serial producto-2` + retiro regla temporal rerun autónomo). Confirmado via `git log` `97d7501 ci(playwright): wait-for-preview-ready blocking + .serial producto-2 + retiro regla AUTH-TOKEN-PERSIST`. La regla temporal se retiró ahí — no hace falta renovar 2026-12-04. Si reaparece la firma `authenticate as proveedor/tutor` TimeoutError se escala al PO como regresión, no se gestiona con rerun autónomo.
 
 1. **[cerrado 2026-11-22 ~18:58 CLT · ejecutado por PO en prod] CATALOGO-CLEANUP-LITE — prioridad media-alta · ~1h**
    Fix a mano de 8 trailing spaces en `servicios_publicados.titulo` + 1 typo "SERVICIO DE PETTSITER" → "Servicio de petsitter" + 1 Unicode cursive en `proveedores.nombre_publico` (proveedor `4ca16056-...` → "Paseítos Perrunos.cl"). Cero cambio de código. SQL preparado por auditor en [`docs/sprints/catalogo-cleanup-lite-sql-20261123.md`](docs/sprints/catalogo-cleanup-lite-sql-20261123.md) (patrón P5: snapshot + UPDATE con RETURNING + verificación posterior con control positivo P8 10ª + rollback escrito). **Evidencia P8 10ª**: bloque 3 de verificación posterior devolvió `fix_ok=true` en las 10 filas. Origen audit: [`docs/auditorias/catalogo-actual-titulos-20261122.md`](docs/auditorias/catalogo-actual-titulos-20261122.md).
 
-2. **[abierto · arranca 2026-11-23] ANALYTICS-FUNNEL-TUTOR — prioridad alta · ~medio día**
-   Implementar los 15 GA4 events faltantes del funnel tutor→contacto. Lista completa en [`docs/analisis/funnel-contacto-tutor-detalle-20261122.md`](docs/analisis/funnel-contacto-tutor-detalle-20261122.md). PR separado, zero merge autónomo, GO explícito del PO post-smoke. **Gating de campañas**: sin este tracking el gasto en ads es ciego al funnel.
+2. **[parcial · residuo abierto 2026-12-02] ANALYTICS-FUNNEL-TUTOR — prioridad alta · estimación residuo ~2h**
+   Fase 1 aterrizada PR original `1b475bf` — instrumenta 7 de 10 eventos nuevos de la taxonomía GA4. **Residuo abierto**: 3 eventos pendientes de la lista completa en [`docs/analisis/funnel-contacto-tutor-detalle-20261122.md`](docs/analisis/funnel-contacto-tutor-detalle-20261122.md). PR separado, zero merge autónomo, GO explícito del PO post-smoke. **Gating de campañas**: sin los 3 restantes el gasto en ads es ciego al funnel bottom. **Orden PO 2026-12-02**: primer item post-Tiendas.
 
-3. **[abierto · arranca 2026-11-23] TUTOR-FUNNEL-PRE-CAMPAÑA — prioridad alta · ~2 días**
-   Top 5 fricciones bloqueantes del flujo signup tutor (ver [`docs/auditorias/signup-tutor-20261122.md`](docs/auditorias/signup-tutor-20261122.md) § Top 5). Decisión del auditor sobre consolidar en 1 PR vs dividir según cohesión de los cambios. Zero merge autónomo.
+3. **[parcial · residuo abierto 2026-12-02] TUTOR-FUNNEL-PRE-CAMPAÑA — prioridad alta · estimación residuo ~1 día**
+   2 fixes aterrizados: F-TR-13 (`1502f72` — botón reenviar confirmación email + cooldown 60s), F-TR-17 (`0892550` — preservar URL origen pre-registro). **Residuo abierto**: F-TR-10 + F-TR-12 (análisis fase 2 ya en `b71a88c` — 3 opciones por hallazgo) + los hallazgos restantes del Top 5 del audit [`docs/auditorias/signup-tutor-20261122.md`](docs/auditorias/signup-tutor-20261122.md). Decisión del auditor sobre consolidar en 1 PR vs dividir según cohesión. Zero merge autónomo. **Orden PO 2026-12-02**: tercer item post-Tiendas (después de EXPLORAR).
 
-4. **[abierto · arranca 2026-11-23] EXPLORAR-PRE-CAMPAÑA — prioridad alta · ~1-2 días**
-   Top 5 fixes de `/explorar` para tráfico pagado (ver [`docs/auditorias/explorar-para-trafico-pagado-20261122.md`](docs/auditorias/explorar-para-trafico-pagado-20261122.md) § Top 5). Landing principal de ads → bloquea prender campañas si no se cierra. PR separado, zero merge autónomo.
+4. **~~EXPLORAR-PRE-CAMPAÑA~~** — **CERRADO 2026-11-24 PR #152 `b50efbc`**. Top 5 fixes de `/explorar` para tráfico pagado aterrizados. **Nueva señal para orden PO 2026-12-02** (segundo item post-Tiendas): el PO mencionó explícitamente EXPLORAR como segundo paso. Puede referirse a un segundo audit / expansión post-launch tras primera semana de campañas; levantar en el turno siguiente qué alcance tiene antes de arrancar. Si es "nada", saltar al item 3 TUTOR-FUNNEL residuo.
 
-5. **[abierto · arranca 2026-11-23] EMAILS-EMOJI-POLICY — prioridad media · ~1-2h**
-   Remover los 7 emojis presentes en templates transaccionales + extender la regla "NO emojis en UI" a "NO emojis en UI ni emails transaccionales" en `CLAUDE.md`. PR separado docs+código. Origen: audit [`docs/auditorias/emails-transaccionales-detalle-20261122.md`](docs/auditorias/emails-transaccionales-detalle-20261122.md).
+5. **~~EMAILS-EMOJI-POLICY~~** — **CERRADO 2026-11-24 PR #153 `7af4c75` + `9935098`**. Grep 2026-12-02 confirma cero emojis en `components/Emails/` (patrón `🎉|🐾|💬|🌟|⭐|🚀|🎊`). Regla ya extendida en `CLAUDE.md`. **Nueva señal para orden PO 2026-12-02** (cuarto item post-Tiendas): similar a EXPLORAR, puede referirse a una nueva pasada de audit emojis / símbolos; levantar alcance antes de arrancar.
 
 ### Aceptados sin fecha (full descripción en sección respectiva)
 
