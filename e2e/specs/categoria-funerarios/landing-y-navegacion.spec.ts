@@ -28,7 +28,7 @@ test.describe('SERVICIOS-FUNERARIOS — landing + navegación desde home', () =>
         { name: 'mobile', width: 360, height: 640 },
         { name: 'desktop', width: 1280, height: 800 },
     ] as const) {
-        test(`[${vp.name}] landing /servicios-funerarios responde + captura`, async ({ page }) => {
+        test(`[${vp.name}] landing /servicios-funerarios responde + captura`, async ({ page }, testInfo) => {
             await page.setViewportSize({ width: vp.width, height: vp.height });
             // Nota (2026-12-01): el assertion de `toHaveTitle(/Servicios
             // funerarios/i)` depende de que la BD de staging tenga la fila
@@ -50,14 +50,18 @@ test.describe('SERVICIOS-FUNERARIOS — landing + navegación desde home', () =>
             const h1 = page.getByRole('heading', { level: 1 }).first();
             await expect(h1).toBeVisible({ timeout: 10_000 });
 
-            // Captura adjunta al HTML report. Mobile 360x640 / desktop 1280x800.
-            await page.screenshot({
-                path: `test-results/funerarios-landing-${vp.name}-${vp.width}x${vp.height}-${Date.now()}.png`,
-                fullPage: false,
+            // Sprint cookie-banner-mob-3 (2026-12-01) — fix testInfo.attach()
+            // para que las capturas lleguen al Playwright HTML report + al
+            // artifact del CI (en #259 quedaban solo en filesystem efímero
+            // del runner, nunca llegaban al zip del artifact).
+            const buf = await page.screenshot({ fullPage: false });
+            await testInfo.attach(`funerarios-landing-${vp.name}-${vp.width}x${vp.height}`, {
+                body: buf,
+                contentType: 'image/png',
             });
         });
 
-        test(`[${vp.name}] /explorar?categoria=servicios-funerarios renderiza con chip activo`, async ({ page }) => {
+        test(`[${vp.name}] /explorar?categoria=servicios-funerarios renderiza con chip activo`, async ({ page }, testInfo) => {
             await page.setViewportSize({ width: vp.width, height: vp.height });
             await page.goto('/explorar?categoria=servicios-funerarios');
             await page.waitForLoadState('networkidle');
@@ -67,14 +71,15 @@ test.describe('SERVICIOS-FUNERARIOS — landing + navegación desde home', () =>
             // Primer heading visible = ancla razonable del load.
             await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 10_000 });
 
-            // Captura el estado filtrado.
-            await page.screenshot({
-                path: `test-results/funerarios-explorar-${vp.name}-${vp.width}x${vp.height}-${Date.now()}.png`,
-                fullPage: false,
+            // Captura el estado filtrado — attach al report.
+            const buf = await page.screenshot({ fullPage: false });
+            await testInfo.attach(`funerarios-explorar-${vp.name}-${vp.width}x${vp.height}`, {
+                body: buf,
+                contentType: 'image/png',
             });
         });
 
-        test(`[${vp.name}] home → dropdown categoría abre "Servicios funerarios"`, async ({ page }) => {
+        test(`[${vp.name}] home → dropdown categoría abre "Servicios funerarios"`, async ({ page }, testInfo) => {
             await page.setViewportSize({ width: vp.width, height: vp.height });
             await page.goto('/');
             await page.waitForLoadState('networkidle');
@@ -94,9 +99,10 @@ test.describe('SERVICIOS-FUNERARIOS — landing + navegación desde home', () =>
             const opt = page.getByText(/Servicios funerarios/i).first();
             await expect(opt).toBeVisible({ timeout: 5_000 });
 
-            await page.screenshot({
-                path: `test-results/funerarios-home-dropdown-${vp.name}-${vp.width}x${vp.height}-${Date.now()}.png`,
-                fullPage: false,
+            const buf = await page.screenshot({ fullPage: false });
+            await testInfo.attach(`funerarios-home-dropdown-${vp.name}-${vp.width}x${vp.height}`, {
+                body: buf,
+                contentType: 'image/png',
             });
         });
     }

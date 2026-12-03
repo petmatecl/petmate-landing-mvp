@@ -71,7 +71,7 @@ test.describe.serial('cookie-banner-fix — perfil proveedor', () => {
         { name: 'mobile', width: 360, height: 640 },
         { name: 'desktop', width: 1280, height: 800 },
     ] as const) {
-        test(`[${vp.name}] con banner visible, sticky save bar del perfil es clicable sin force`, async ({ page }) => {
+        test(`[${vp.name}] con banner visible, sticky save bar del perfil es clicable sin force`, async ({ page }, testInfo) => {
             await page.setViewportSize({ width: vp.width, height: vp.height });
             // Sprint cookie-banner-mob (2026-11-29) — usamos ?seccion=informacion
             // en el deep-link para que el sub-tab Información quede activo desde
@@ -116,12 +116,14 @@ test.describe.serial('cookie-banner-fix — perfil proveedor', () => {
             // aparece. Cualquiera de los dos confirma que el click se registró.
             // No esperamos el toast completo — solo que no haya intercepción.
 
-            // Evidencia mobile: screenshot post-click para validación visual
-            // del banner + sticky bar coexistiendo sin solapamiento.
+            // Evidencia mobile: attach al HTML report (fix sprint
+            // cookie-banner-mob-3 — antes se escribía a disk sin llegar
+            // al artifact del CI).
             if (vp.name === 'mobile') {
-                await page.screenshot({
-                    path: `test-results/cookie-banner-perfil-mobile-${Date.now()}.png`,
-                    fullPage: false,
+                const buf = await page.screenshot({ fullPage: false });
+                await testInfo.attach('cookie-banner-perfil-mobile', {
+                    body: buf,
+                    contentType: 'image/png',
                 });
             }
         });
@@ -229,32 +231,20 @@ test.describe.serial('cookie-banner-fix — modal confirmar reserva (tutor)', ()
         { name: 'mobile', width: 360, height: 640 },
         { name: 'desktop', width: 1280, height: 800 },
     ] as const) {
-        // Sprint cookie-banner-mob-2 (2026-11-30) — un-fixme mobile (requisito
-        // PO). Desktop queda con fixme y deuda cookie-banner-mob-3 documentada
-        // abajo.
+        // Sprint cookie-banner-mob-3 (2026-12-01) — un-fixme desktop
+        // (opción B del plan previo): reemplaza `elementFromPoint` del centro
+        // del footer por **comparación de boundingBox non-overlap**. Verifica
+        // directo que el banner no solapa el footer verticalmente —
+        // independiente de si el picker transient queda encima del punto
+        // central (loader state) o si el footer está debajo de scroll
+        // (modal F2 desktop con picker inline grande).
         //
-        // Flow mobile: tap sticky bar (abre MobileActionSheet) → tap "Reservar"
-        // dentro del sheet (cierra sheet + abre modal) → verificar footer con
-        // `document.elementFromPoint`.
+        // Invariante: en un modal centrado con paddingBottom = var(--cookie-banner-h),
+        // el footer del modal queda SIEMPRE arriba del banner sticky bottom
+        // → footer.bottom <= banner.top (tolerancia 1px por rounding).
         //
-        // Flow desktop: pendiente debug. Observación iter 2 CI run 46528646900:
-        // tras abrir el modal con click en sidebar CTA desktop, elementFromPoint
-        // sobre el centro del botón "Confirmar reserva" retorna el banner
-        // como ancestor (cookieBannerAncestor=true, fail). El fix productivo
-        // (paddingBottom calc en modal) está correcto, pero el modal F2
-        // desktop renderiza el picker inline grande que empuja el footer
-        // debajo del viewport visible — elementFromPoint sobre el centro
-        // ACTUAL del footer cae fuera del modal, en el area del banner que
-        // queda abajo. Fix cookie-banner-mob-3: (a) scroll al footer antes
-        // del elementFromPoint, o (b) comparar boundingBox del banner vs
-        // footer (verificar banner.top >= footer.bottom).
-        if (vp.name === 'desktop') {
-            test.fixme(`[${vp.name}] con banner visible, footer del modal reserva es clicable sin force`, async () => {
-                // Deuda cookie-banner-mob-3: ver comment arriba del fixme.
-            });
-            continue;
-        }
-        test(`[${vp.name}] con banner visible, footer del modal reserva es clicable sin force`, async ({ page }) => {
+        // Si falla la relación, el fix productivo regresó (banner tapa footer).
+        test(`[${vp.name}] con banner visible, footer del modal reserva es clicable sin force`, async ({ page }, testInfo) => {
             if (!servicio) {
                 throw new Error('Fixture `servicio` no inicializado — beforeAll falló.');
             }
@@ -307,45 +297,38 @@ test.describe.serial('cookie-banner-fix — modal confirmar reserva (tutor)', ()
                 .last();
             await expect(confirmarBtn).toBeVisible({ timeout: 10_000 });
 
-            // Verificación del bug cookie-banner: el banner NO debe interceptar
-            // el centro del botón footer. En lugar de `click({ trial: true })`
-            // (que falla por stability si el picker transita a loading state),
-            // usamos `document.elementFromPoint` directo sobre el centro del
-            // botón — si el banner tapa, `elementFromPoint` retorna el banner;
-            // si el modal con paddingBottom cubre correctamente, retorna el
-            // botón o un descendant (ej. el icono interno).
-            const bbox = await confirmarBtn.boundingBox();
-            if (!bbox) throw new Error('No se pudo medir boundingBox del botón footer.');
-            const cx = Math.round(bbox.x + bbox.width / 2);
-            const cy = Math.round(bbox.y + bbox.height / 2);
-            const interception = await page.evaluate(({ x, y }) => {
-                const el = document.elementFromPoint(x, y);
-                return {
-                    tagName: el?.tagName ?? null,
-                    buttonAncestor: !!el?.closest('button'),
-                    cookieBannerAncestor: !!el?.closest('[role="region"][aria-label*="cookie" i]'),
-                };
-            }, { x: cx, y: cy });
+            // Verificación del bug cookie-banner via bbox non-overlap.
+            //
+            // Scroll al footer primero — el modal F2 desktop renderiza un
+            // picker inline grande que puede dejar el footer debajo de
+            // scroll; scrollIntoView lo trae al viewport sin force-click.
+            await confirmarBtn.scrollIntoViewIfNeeded();
 
-            // El fix productivo (paddingBottom calc en modal con --cookie-banner-h)
-            // asegura que el footer quede por encima del banner. Si interception
-            // reporta el banner ancestor, el fix falló (regresión productiva).
-            // Esta es la ÚNICA assertion crítica del test.
-            expect(interception.cookieBannerAncestor).toBe(false);
-            // Log debug — en mobile/desktop el elementAtCenter puede caer sobre
-            // overlays transient del picker F2 (loading state) o del sheet en
-            // animación de cierre. NO es assertion crítica; el test solo cubre
-            // la regresión del banner cookie.
-            console.log(
-                `[cookie-banner / reserva ${vp.name}] elementAtCenter:`,
-                JSON.stringify(interception),
-            );
+            const footerBbox = await confirmarBtn.boundingBox();
+            if (!footerBbox) throw new Error('No se pudo medir boundingBox del footer.');
 
-            // Captura 360×640 / 1280×800 como evidencia visual del fix (adjunta
-            // al artifact test-results/ para Playwright HTML report).
-            await page.screenshot({
-                path: `test-results/cookie-banner-reserva-${vp.name}-${Date.now()}.png`,
-                fullPage: false,
+            const bannerLocator = page.getByRole('region', { name: /Aviso de cookies/i });
+            const bannerBbox = await bannerLocator.boundingBox();
+            if (!bannerBbox) throw new Error('No se pudo medir boundingBox del banner.');
+
+            const footerBottom = footerBbox.y + footerBbox.height;
+            const bannerTop = bannerBbox.y;
+
+            // Invariante: footer.bottom <= banner.top (tolerancia 1px por
+            // rounding subpixel del browser). Si falla, el banner solapa
+            // el footer → regresión del fix productivo paddingBottom.
+            expect(
+                footerBottom,
+                `Regresión cookie-banner: footer.bottom (${footerBottom}) > banner.top (${bannerTop}) — el banner tapa el footer del modal reserva en ${vp.name}.`,
+            ).toBeLessThanOrEqual(bannerTop + 1);
+
+            // Evidencia visual adjunta al HTML report (fix testInfo.attach()
+            // del sprint cookie-banner-mob-3 — antes se escribía a disk sin
+            // llegar al artifact del CI).
+            const buf = await page.screenshot({ fullPage: false });
+            await testInfo.attach(`cookie-banner-reserva-${vp.name}`, {
+                body: buf,
+                contentType: 'image/png',
             });
         });
     }
