@@ -2,7 +2,7 @@ import { useRef, useState, useEffect, useCallback } from 'react';
 import {
     ChevronLeft, ChevronRight, LayoutGrid, Home, Sun, PawPrint,
     Scissors, Truck, Stethoscope, Dumbbell, Camera, Palette,
-    Flower2, MapPin, Store, BrainCircuit,
+    Flower2, MapPin, Store, BrainCircuit, Check,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -39,6 +39,47 @@ const SLUG_ICONS: Record<string, LucideIcon> = {
     hospedaje: Home,
     domicilio: MapPin,
 };
+
+// Sprint SLIDER-ESTILO iter 2 (2026-12-02). Paleta vivida por slug con
+// tokens de marca reales de Pawnecta (accent-* verde, deep-* teal) +
+// shades vivos 500/600 para que destaquen. Donde blanco no cumple AA
+// sobre el fondo vivo, se cambia el texto al mismo tono *-900 (no se
+// oscurece el fondo). Cero grises en las 12 posiciones.
+//
+// Variantes consumidas por ServiceCard (pill compacto en la tarjeta) +
+// CategoryChip del slider:
+//   - bg / text / icon: fondo sólido + texto blanco o *-900 según AA.
+//     Usado por CategoryChip variant='vitrina'.
+//   - bgSuave / textSuave: fondo claro (100) + texto oscuro (900).
+//     Usado por CategoryChip variant='filtro' (label variant B) +
+//     ServiceCard pill.
+export const SLUG_COLORS: Record<string, { bg: string; text: string; icon: string; bgSuave: string; textSuave: string }> = {
+    todas:                   { bg: 'bg-deep-900',    text: 'text-white',       icon: 'text-white',       bgSuave: 'bg-deep-50',    textSuave: 'text-deep-900' },
+    adiestramiento:          { bg: 'bg-orange-500',  text: 'text-orange-900',  icon: 'text-orange-900',  bgSuave: 'bg-orange-100', textSuave: 'text-orange-900' },
+    cuidado:                 { bg: 'bg-accent-600',  text: 'text-white',       icon: 'text-white',       bgSuave: 'bg-accent-100', textSuave: 'text-accent-900' },
+    etologia:                { bg: 'bg-violet-600',  text: 'text-white',       icon: 'text-white',       bgSuave: 'bg-violet-100', textSuave: 'text-violet-900' },
+    fotografia:              { bg: 'bg-amber-500',   text: 'text-amber-900',   icon: 'text-amber-900',   bgSuave: 'bg-amber-100',  textSuave: 'text-amber-900' },
+    guarderia:               { bg: 'bg-sky-600',     text: 'text-white',       icon: 'text-white',       bgSuave: 'bg-sky-100',    textSuave: 'text-sky-900' },
+    paseos:                  { bg: 'bg-pink-500',    text: 'text-pink-900',    icon: 'text-pink-900',    bgSuave: 'bg-pink-100',   textSuave: 'text-pink-900' },
+    peluqueria:              { bg: 'bg-teal-500',    text: 'text-teal-900',    icon: 'text-teal-900',    bgSuave: 'bg-teal-100',   textSuave: 'text-teal-900' },
+    retratos:                { bg: 'bg-orange-500',  text: 'text-orange-900',  icon: 'text-orange-900',  bgSuave: 'bg-orange-100', textSuave: 'text-orange-900' },
+    'servicios-funerarios':  { bg: 'bg-indigo-500',  text: 'text-white',       icon: 'text-white',       bgSuave: 'bg-indigo-100', textSuave: 'text-indigo-900' },
+    traslado:                { bg: 'bg-amber-500',   text: 'text-amber-900',   icon: 'text-amber-900',   bgSuave: 'bg-amber-100',  textSuave: 'text-amber-900' },
+    veterinario:             { bg: 'bg-violet-600',  text: 'text-white',       icon: 'text-white',       bgSuave: 'bg-violet-100', textSuave: 'text-violet-900' },
+    // Aliases backwards-compat con servicios legacy.
+    hospedaje:               { bg: 'bg-accent-600',  text: 'text-white',       icon: 'text-white',       bgSuave: 'bg-accent-100', textSuave: 'text-accent-900' },
+    domicilio:               { bg: 'bg-indigo-500',  text: 'text-white',       icon: 'text-white',       bgSuave: 'bg-indigo-100', textSuave: 'text-indigo-900' },
+};
+
+// Fallback usado cuando un slug no está en el mapa (categoría nueva aún
+// no cargada en SLUG_COLORS). Slate neutro — única posición gris
+// aceptada, y solo como red de seguridad fuera de las 12 canónicas.
+const COLORS_FALLBACK = { bg: 'bg-slate-500', text: 'text-white', icon: 'text-white', bgSuave: 'bg-slate-100', textSuave: 'text-slate-900' };
+
+export function colorsForSlug(slug: string | null) {
+    if (slug === null) return SLUG_COLORS.todas;
+    return SLUG_COLORS[slug] ?? COLORS_FALLBACK;
+}
 
 export interface SliderCategory {
     id: string;
@@ -144,6 +185,7 @@ export default function CategorySlider({
                     <CategoryChip
                         label="Todas"
                         Icon={LayoutGrid}
+                        slug={null}
                         active={activeSlug === null}
                         onClick={() => onSelect(null)}
                         variant={variant}
@@ -155,6 +197,7 @@ export default function CategorySlider({
                                 key={cat.id}
                                 label={cat.nombre}
                                 Icon={Icon}
+                                slug={cat.slug}
                                 active={cat.slug === activeSlug}
                                 onClick={() => onSelect(cat.slug)}
                                 variant={variant}
@@ -170,12 +213,24 @@ export default function CategorySlider({
 interface ChipProps {
     label: string;
     Icon: LucideIcon;
+    slug: string | null;
     active: boolean;
     onClick: () => void;
     variant: SliderVariant;
 }
 
-function CategoryChip({ label, Icon, active, onClick, variant }: ChipProps) {
+// Sprint SLIDER-ESTILO iter 2 — tile color sólido por slug + Check top-right
+// cuando active. Ring distinto según brillo del fondo (ring-white para
+// fondos oscuros con texto blanco; ring-slate-900 para fondos claros con
+// texto *-900), scale-[1.04] + motion-safe para prefers-reduced-motion.
+function CategoryChip({ label, Icon, slug, active, onClick, variant }: ChipProps) {
+    const colors = colorsForSlug(slug);
+    // Fondos con texto blanco → ring-white. Fondos claros (texto *-900)
+    // → ring-slate-900. Esto asegura contraste del ring independiente
+    // del color del tile.
+    const isDarkTile = colors.text === 'text-white';
+    const ringActive = isDarkTile ? 'ring-white' : 'ring-slate-900';
+
     if (variant === 'vitrina') {
         return (
             <button
@@ -184,19 +239,33 @@ function CategoryChip({ label, Icon, active, onClick, variant }: ChipProps) {
                 aria-checked={active}
                 onClick={onClick}
                 className={[
-                    'shrink-0 snap-start flex flex-col items-center justify-center gap-2',
-                    'w-24 md:w-28 h-24 md:h-28 rounded-2xl border-2 transition-all',
-                    'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2',
+                    'relative shrink-0 snap-start flex flex-col items-center justify-center gap-2',
+                    'w-24 md:w-28 h-24 md:h-28 rounded-2xl transition-all duration-150',
+                    'focus:outline-none focus-visible:ring-4 focus-visible:ring-accent-500 focus-visible:ring-offset-2',
+                    colors.bg,
                     active
-                        ? 'bg-accent-50 border-accent-500 shadow-sm'
-                        : 'bg-white border-slate-200 hover:border-accent-300 hover:shadow-sm',
+                        ? `ring-2 ring-offset-2 ${ringActive} motion-safe:scale-[1.04] shadow-md`
+                        : 'motion-safe:hover:scale-[1.02] hover:shadow-md',
                 ].join(' ')}
             >
-                <Icon size={28} className={active ? 'text-accent-700' : 'text-slate-600'} strokeWidth={1.75} />
+                {active && (
+                    <span
+                        className={[
+                            'absolute top-1.5 right-1.5 inline-flex items-center justify-center',
+                            'w-5 h-5 rounded-full',
+                            isDarkTile ? 'bg-white' : 'bg-slate-900',
+                        ].join(' ')}
+                        aria-hidden="true"
+                    >
+                        <Check size={14} className={isDarkTile ? 'text-slate-900' : 'text-white'} strokeWidth={2.5} />
+                    </span>
+                )}
+                <Icon size={28} className={colors.icon} strokeWidth={1.75} />
                 <span
                     className={[
                         'text-[11px] md:text-xs leading-tight text-center px-1 line-clamp-2',
-                        active ? 'text-accent-800 font-semibold' : 'text-slate-700 font-medium',
+                        colors.text,
+                        active ? 'font-semibold' : 'font-medium',
                     ].join(' ')}
                 >
                     {label}
@@ -205,7 +274,9 @@ function CategoryChip({ label, Icon, active, onClick, variant }: ChipProps) {
         );
     }
 
-    // variant === 'filtro'
+    // variant === 'filtro' — pill compacto con label variant B (fondo
+    // suave en inactivo + sólido en active). Pensada para /explorar
+    // mobile donde conviven muchos chips en fila horizontal.
     return (
         <button
             type="button"
@@ -213,15 +284,23 @@ function CategoryChip({ label, Icon, active, onClick, variant }: ChipProps) {
             aria-checked={active}
             onClick={onClick}
             className={[
-                'shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-sm whitespace-nowrap transition-colors',
-                'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500',
+                'relative shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-sm whitespace-nowrap',
+                'transition-all duration-150',
+                'focus:outline-none focus-visible:ring-4 focus-visible:ring-accent-500',
                 active
-                    ? 'bg-accent-50 border-accent-300 text-accent-800 font-medium'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-accent-300 hover:text-accent-700',
+                    ? `${colors.bg} ${colors.text} ring-2 ring-offset-1 ${ringActive} font-semibold`
+                    : `${colors.bgSuave} ${colors.textSuave} font-medium hover:brightness-95`,
             ].join(' ')}
         >
-            <Icon size={16} className={active ? 'text-accent-700' : 'text-slate-500'} />
+            <Icon
+                size={16}
+                className={active ? colors.icon : colors.textSuave}
+                strokeWidth={active ? 2.25 : 1.75}
+            />
             <span>{label}</span>
+            {active && (
+                <Check size={14} className={colors.icon} strokeWidth={2.5} aria-hidden="true" />
+            )}
         </button>
     );
 }
