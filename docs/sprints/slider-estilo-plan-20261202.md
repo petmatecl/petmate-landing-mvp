@@ -1,157 +1,180 @@
-# SLIDER-ESTILO — Plan (post slider v3 + Tiendas + PRIMER-SERVICIO)
+# SLIDER-ESTILO — Plan (variante B: color sólido + Lucide + texto)
 
-**Fecha**: 2026-12-02. **Estado**: plan + especificación de assets. Implementación esperando los stickers del PO.
+**Fecha**: 2026-12-02. **Estado**: plan actualizado post-decisión PO (reemplaza la variante de stickers del plan anterior). Implementación entra en cola después del slider v3 (#261), antes de Tiendas.
 
-**Pedido PO 2026-12-02**: el slider v3 está aprobado visualmente pero PO lo encuentra "estéticamente plano". Siguiente paso = más color + stickers 2D con borde blanco. Aplicable después al componente "Tiendas" y a cards de categoría en otras páginas.
+**Decisión PO 2026-12-02 (tarde)**: no habrá stickers ni imágenes. Cada tile es color sólido por categoría + ícono Lucide de línea (los actuales del slider v3) + nombre. El mismo mapa de color aplica además a las etiquetas de categoría en service cards.
 
-**Orden**: después de Tiendas (jueves 03-12 GO visual) y PRIMER-SERVICIO (Fix A + eventual Fix 2.b publicación mínima). NO desplaza prioridades.
+**Rama propuesta**: `slider-stl` (10 chars, dentro del presupuesto P12).
 
----
-
-## Specs de los stickers que el PO entrega
-
-**Carpeta**: `public/stickers/categorias/` (la crea el PR al mergear). Nombres por slug exacto de categoría:
-
-| Slug categoría | Archivo esperado |
-|---|---|
-| cuidado | `cuidado.png` |
-| paseos | `paseos.png` |
-| peluqueria | `peluqueria.png` |
-| veterinario | `veterinario.png` |
-| adiestramiento | `adiestramiento.png` |
-| guarderia | `guarderia.png` |
-| fotografia | `fotografia.png` |
-| traslado | `traslado.png` |
-| retratos | `retratos.png` |
-| etologia | `etologia.png` |
-| servicios-funerarios | `servicios-funerarios.png` |
-| todas | `todas.png` (opcional — fallback LayoutGrid si no existe) |
-
-**Formato**: PNG o WebP con transparencia (fondo transparente obligatorio). WebP es ~30% más liviano a misma calidad; aceptado por `next/image` sin config adicional.
-
-**Dimensiones @2x (archivo que entregas)**:
-- **128×128 px** (~90-130 px visible renderizado según variant filtro o vitrina, @2x es el tamaño del asset que entregas).
-
-**Peso máximo por archivo**: **40 kB**. Más allá degrada LCP del home + CLS de Section 2 (slider). Si al exportar sobrepasa 40 kB:
-- PNG → comprimir con tinypng.com o imagemin.
-- WebP → `cwebp -q 85` (default) baja ~20% vs PNG a igual calidad percibida.
-
-**Estilo visual** (guía para el ilustrador — PO decide quién lo hace):
-- Sticker 2D plano.
-- **Borde blanco grueso** (3-6 px @2x) todo alrededor del sticker. El borde blanco es el identificador visual del estilo.
-- Sombra suave 2-4 px opacidad 15-25% para que "flote" sobre el tile.
-- Paleta coherente entre stickers (misma saturación + rango de valor). PO decide paleta base.
-- Sujeto claro por slug: cada categoría tiene 1 personaje/objeto principal centrado. Ejemplos sugeridos (PO decide final):
-  - cuidado → casita con corazón.
-  - paseos → correa + huella.
-  - peluqueria → tijeras + mechón pelo.
-  - veterinario → maletín médico + cruz.
-  - etologia → cerebro + corazón.
-  - fotografia → cámara retro.
-
-**Entrega del PO al auditor**: los 11-12 archivos subidos al chat como adjuntos o vía carpeta compartida. El auditor los pone en `public/stickers/categorias/` y abre PR.
+**Lo que se elimina del plan previo**:
+- Carpeta `public/stickers/categorias/` y todas las especificaciones de assets PNG/WebP.
+- Peso máximo 40 kB por sticker.
+- Dependencia de entrega de assets por parte del PO.
+- La cita literal de CLAUDE.md sobre imágenes IA queda archivada en la bitácora del día — ya no bloquea ni aplica, porque este sprint no introduce imágenes.
 
 ---
 
-## Mapa de color por slug (auditor define, PO ajusta)
+## Specs del tile
 
-Un solo mapa en `components/Explore/CategorySlider.tsx` (export const `SLUG_COLORS: Record<string, { bgSuave: string; bgIntensa: string; text: string }>`). Cada color pasa contraste AA (4.5:1) para el texto blanco o slate-900 según bg.
-
-| Slug | bg suave (estado inactivo) | bg intensa (activo) | Text |
-|---|---|---|---|
-| todas | `bg-slate-50` | `bg-slate-200` | `text-slate-900` |
-| cuidado | `bg-amber-50` | `bg-amber-200` | `text-amber-900` |
-| paseos | `bg-sky-50` | `bg-sky-200` | `text-sky-900` |
-| peluqueria | `bg-pink-50` | `bg-pink-200` | `text-pink-900` |
-| veterinario | `bg-emerald-50` | `bg-emerald-200` | `text-emerald-900` |
-| adiestramiento | `bg-orange-50` | `bg-orange-200` | `text-orange-900` |
-| guarderia | `bg-violet-50` | `bg-violet-200` | `text-violet-900` |
-| fotografia | `bg-indigo-50` | `bg-indigo-200` | `text-indigo-900` |
-| traslado | `bg-cyan-50` | `bg-cyan-200` | `text-cyan-900` |
-| retratos | `bg-rose-50` | `bg-rose-200` | `text-rose-900` |
-| etologia | `bg-lime-50` | `bg-lime-200` | `text-lime-900` |
-| servicios-funerarios | `bg-stone-50` | `bg-stone-200` | `text-stone-900` |
-
-Verificación contrast ratio (WebAIM): slate-900 sobre todos los `*-50` da > 15:1 (AAA). Sobre los `*-200` baja a ~7-10:1 según tono, todos > 4.5:1 (AA). Mantener ambos estados en el mismo PR.
+- **Fondo**: color sólido por categoría (shade intenso de Tailwind, `*-500` a `*-700` según contraste).
+- **Ícono Lucide de línea** (los mismos que hay hoy en el slider v3), centrado o arriba del tile, tamaño actual.
+- **Nombre** de la categoría debajo, 1-2 líneas, centrado.
+- **Color de ícono y texto**: blanco O el tono más oscuro de la misma familia (`*-900`), según cuál cumpla contraste AA 4.5:1. Elección por color documentada en la tabla.
+- Esquinas redondeadas generosas (`rounded-2xl` = 1 rem).
+- Sin gradientes. Sin sombras pesadas.
 
 ---
 
-## Cambios al componente CategorySlider
+## Mapa `SLUG_COLORS`
 
-### Visual
+Un solo mapa en `components/Explore/CategorySlider.tsx`, exportado como `SLUG_COLORS: Record<string, { bg: string; text: string }>`.
 
-- Tile cambia de `icon (Lucide) 28px` a `<Image src="/stickers/categorias/<slug>.png" width={90} height={90} alt="" />` en el centro-arriba del tile.
-- Fallback cuando falta el PNG: el icono Lucide actual sigue presente como respaldo (se renderiza condicional `{ hasSticker ? <Image /> : <Icon /> }`). Detección: cargar imagen con `onError` → set state `hasSticker=false`.
-- Sticker "sobresale levemente del tile": `translate-y-[-8px]` o `-mt-2` al top. Sombra suave `drop-shadow-md` o SVG filter custom si drop-shadow no da calidad.
-- Color de fondo del tile: `SLUG_COLORS[slug].bgSuave` (inactivo), `SLUG_COLORS[slug].bgIntensa` + `ring-2 ring-offset-2 ring-accent-500` (activo).
-- Texto label debajo del sticker, 2 líneas, centrado, `SLUG_COLORS[slug].text`.
+**Valor por defecto para slug no mapeado** (categoría futura que entre al catálogo sin tocar este archivo): `{ bg: 'bg-slate-500', text: 'text-white' }` — neutro, cumple AA con margen, nunca festivo, nunca se confunde con marca ni funerarios.
 
-### Interacción
+**Paleta base**: verde (marca) + azul oscuro (marca) + ámbar + coral + azul + violeta + turquesa + rosa + gris sobrio para funerarios. 9 colores distintos distribuidos en 12 posiciones (11 categorías + "Todas"). Repeticiones separadas por ≥4 posiciones. Cero vecinos con el mismo color ni con familia perceptualmente cercana (emerald/teal nunca pegados, amber/orange nunca pegados, slate-700/slate-600 nunca pegados).
 
-- Hover desktop: `transform rotate-[-2deg]` + `scale-[1.03]` transition 200 ms.
-- `@media (prefers-reduced-motion: reduce)`: cero transforma, solo cambia bg + ring.
-- Tap mobile: ring activo + `transform scale-[0.98]` 100 ms.
+### Asignación propuesta (orden alfabético del carrusel, "Todas" al inicio)
 
-### Performance
+| Pos | Slug | Fondo (Tailwind) | Texto | Ratio AA estimado | Verificación |
+|---|---|---|---|---|---|
+| 1 | todas | `bg-slate-700` (azul oscuro marca) | `text-white` | ~10:1 | ✓ AA/AAA estimado |
+| 2 | adiestramiento | `bg-orange-600` | `text-white` | ~4.7:1 | verificar WebAIM pre-commit |
+| 3 | cuidado | `bg-emerald-700` (verde marca) | `text-white` | ~5.5:1 | verificar |
+| 4 | etologia | `bg-sky-700` | `text-white` | ~6:1 | verificar |
+| 5 | fotografia | `bg-amber-500` | `text-amber-900` | ~8:1 | verificar — amber no cumple AA con white, usa text-amber-900 |
+| 6 | guarderia | `bg-violet-600` | `text-white` | ~5.2:1 | verificar |
+| 7 | paseos | `bg-teal-700` | `text-white` | ~5.5:1 | verificar |
+| 8 | peluqueria | `bg-pink-600` | `text-white` | ~4.6:1 | verificar — puede necesitar `pink-700` para cumplir con margen |
+| 9 | retratos | `bg-amber-500` | `text-amber-900` | ~8:1 | repetido (separado 4 pos de #5) |
+| 10 | servicios-funerarios | `bg-slate-600` | `text-white` | ~7:1 | tono sobrio pedido por PO (gris azulado, no festivo) |
+| 11 | traslado | `bg-emerald-700` | `text-white` | ~5.5:1 | repetido (separado 8 pos de #3) |
+| 12 | veterinario | `bg-violet-600` | `text-white` | ~5.2:1 | repetido (separado 6 pos de #6) |
 
-- Las 12 imágenes @2x se precargan con `next/image` + `priority={false}` (lazy) excepto la primera 3-4 visibles → `priority` para esas. CategorySlider recibe prop `prioritySlugs: string[]` que marca cuáles son first-visible.
-- Formato automático WebP via Next Image si el browser lo soporta (default Next 15).
-- LCP target: cero regresión (los stickers son 128×128 @2x = ~90 kB total si WebP, ~160 kB si PNG). El home-desktop actual tiene LCP ~1.8s; no debería degradar.
+**Fallback catchall**: `bg-slate-500` + `text-white` para cualquier slug nuevo que entre al catálogo sin aparecer en el mapa.
+
+### Verificación circular de vecindad (1→2→...→12→1)
+
+| Par | Colores | ¿OK? |
+|---|---|---|
+| 1-2 | slate-700 ↔ orange-600 | ✓ (muy distintos) |
+| 2-3 | orange-600 ↔ emerald-700 | ✓ |
+| 3-4 | emerald-700 ↔ sky-700 | ✓ (verde vs azul claro) |
+| 4-5 | sky-700 ↔ amber-500 | ✓ (opuestos) |
+| 5-6 | amber-500 ↔ violet-600 | ✓ |
+| 6-7 | violet-600 ↔ teal-700 | ✓ |
+| 7-8 | teal-700 ↔ pink-600 | ✓ |
+| 8-9 | pink-600 ↔ amber-500 | ✓ (rosa vs amarillo) |
+| 9-10 | amber-500 ↔ slate-600 | ✓ |
+| 10-11 | slate-600 ↔ emerald-700 | ✓ |
+| 11-12 | emerald-700 ↔ violet-600 | ✓ |
+| 12-1 (loop) | violet-600 ↔ slate-700 | ✓ |
+
+Cero vecinos repetidos, cero familias cercanas pegadas.
+
+### Verificación de contraste WebAIM (pre-commit obligatorio)
+
+Antes del commit del PR, correr cada par `bg` / `text` contra [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/) con los hex exactos de Tailwind:
+
+- `slate-700` = `#334155`, `slate-600` = `#475569`, `slate-500` = `#64748B`, `white` = `#FFFFFF`.
+- `emerald-700` = `#047857`, `emerald-900` = `#064E3B`.
+- `orange-600` = `#EA580C`, `orange-900` = `#7C2D12`.
+- `sky-700` = `#0369A1`, `sky-900` = `#0C4A6E`.
+- `amber-500` = `#F59E0B`, `amber-900` = `#78350F`.
+- `violet-600` = `#7C3AED`, `violet-900` = `#4C1D95`.
+- `teal-700` = `#0F766E`, `teal-900` = `#134E4A`.
+- `pink-600` = `#DB2777`, `pink-900` = `#831843`.
+
+Si algún par no cumple 4.5:1, ajustar shade (bajar/subir una notch, o cambiar el texto a la variante `*-900` de la familia). **Tabla final con los ratios reales + decisión por color documentada en el body del PR**.
+
+**Criterios del pedido PO — verificación**:
+- ✓ Base marca presente (emerald-700 cuidado, slate-700 todas).
+- ✓ Complementos armonizados (ámbar, coral=orange, azul=sky, violeta, turquesa=teal, rosa=pink).
+- ✓ "Todas" con azul oscuro de marca para distinguirla del resto.
+- ✓ Funerarios sobrio (`slate-600` gris azulado, no festivo).
+- ✓ Repeticiones no vecinas.
+- ✓ Un solo mapa con fallback para categorías futuras.
+- ✓ Un sticker/color por slug — slug nuevo sin tocar el mapa cae al fallback neutro.
 
 ---
 
-## Aplicabilidad a otras páginas
+## Estado elegido (no depende solo del color)
 
-### Tiendas (post-merge Tiendas)
-- La misma lógica de sticker + color aplica a las "categorías de tienda" (nuevas, definidas en migration Tiendas v2). PR separado tras merge Tiendas.
+Tres señales combinadas para que el estado activo se note sin requerir lectura de color:
 
-### Cards de categoría en /explorar + landings /[categoria]
-- Los links de categoría en el Footer + sidebar /explorar actualmente son texto plano. Mismo pattern sticker + color aplica como refuerzo visual en esas superficies. PR separado tras aterrizar el slider con stickers.
+- **Anillo exterior**: `ring-2 ring-offset-2 ring-slate-900` (o `ring-white` si el fondo del tile es oscuro — por par decidir en commit, para contraste del anillo mismo).
+- **Aumento leve de tamaño**: `scale-[1.04]` transition 180 ms ease-out.
+- **Marca de selección**: ícono Lucide `Check` 18-20 px en esquina top-right del tile, color inverso al bg (`text-white` sobre fondos oscuros, `text-slate-900` sobre amber).
+
+**No elegidos**: mantienen color sólido tal cual, sin apagar ni overlay.
+
+**Hover (no seleccionado)**: `scale-[1.02]` transition 150 ms ease-out. `@media (prefers-reduced-motion: reduce)` → cero transform, solo cambio sutil de `ring-opacity` o shade del borde.
+
+**Foco teclado visible**: `focus-visible:ring-4 focus-visible:ring-offset-2 focus-visible:ring-accent-500` separado del anillo "seleccionado" (distinto color o grosor) para que teclado-focus no se confunda con state activo.
+
+---
+
+## Aplicabilidad al label de categoría en service cards
+
+El mismo `SLUG_COLORS` aplica a la pill de categoría dentro de `components/Explore/ServiceCard.tsx`. Implementación: la pill actual `<span class="bg-accent-100 text-accent-800">` pasa a consumir el mapa.
+
+**Dos variantes** para el PR, PO decide tras preview:
+
+- **Variante A — shade fuerte (igual al slider)**: la pill usa el mismo `bg` + `text` del mapa. Máxima consistencia visual con el slider, pero compite con la foto del servicio.
+- **Variante B — shade suave**: el mismo mapa expone `bgSuave` (`*-100`) + `textSuave` (`*-900`) y la pill los consume. Mismo mapa, visualmente más calmo sobre la card.
+
+Capturas separadas para ambas en el PR. PO decide cuál queda tras verlas.
+
+---
+
+## Preview + capturas
+
+- `/` home (slider visible).
+- `/explorar` (slider arriba + cards con label).
+- Desktop **1280×800** + mobile **360×640**.
+- Capturas con y sin categoría activa seleccionada, para mostrar el estado.
+- Capturas de ambas variantes del label (A fuerte y B suave).
 
 ---
 
 ## PR plan
 
-**Rama**: `slider-stk` (10 chars). Crear tras:
-1. Merge de Tiendas (jueves 03-12 estimado post GO visual PO).
-2. Merge de PRIMER-SERVICIO Fix A (PR #273 cuando CI cierra).
-3. Decisión PO sobre Fix 2.b publicación mínima.
-4. **Entrega del PO** de los 11-12 stickers al auditor.
+**Rama**: `slider-stl`.
 
-**Scope del PR**:
-- Agrega los stickers a `public/stickers/categorias/`.
-- Mapa `SLUG_COLORS` + reemplazo de icon-fallback-first → sticker-primary-icon-fallback en `CategorySlider.tsx`.
-- Clases CSS del tile nuevo (bg color + ring activo + transform hover respetando prefers-reduced-motion).
-- Smoke manual: captura desktop (1280×800) + mobile (360×640) del home y /explorar.
+**Scope**:
+- `components/Explore/CategorySlider.tsx`: export `SLUG_COLORS`, aplicar `bg` sólido + texto inverso + estado activo con ring/scale/Check icon. Zero cambio al componente wrapper, zero cambio a los íconos Lucide del v3.
+- `components/Explore/ServiceCard.tsx`: aplicar `SLUG_COLORS[slug]` a la pill (default variante A — shade fuerte; variante B queda listo para intercambiar cambiando 2 clases si el PO la prefiere).
 
 **Tests**:
-- No se agregan tests e2e nuevos (visual regression cae en el baseline general).
-- Lighthouse pre-merge para confirmar cero regresión LCP/CLS.
+- Unit mapa: `SLUG_COLORS` tiene las 11 categorías + "todas" + fallback accesible.
+- Visual regression: regen baseline `/` y `/explorar` dentro del mismo PR (es el PR que cambia esas páginas a propósito — regla PO "regenerar baseline solo en el PR que cambia la página" se cumple).
+- Zero e2e específicos nuevos.
 
-**Merge no autónomo**. Preview + capturas + sección "Pendiente del PO" en el status con "GO visual slider-stk".
+**Lighthouse pre-merge**: capturas desktop + mobile para confirmar cero regresión LCP/CLS (regla operativa P-perf: todo fix o cambio de estilo se mide en preview antes del merge).
 
-**Fuera de scope en este PR**:
-- Stickers de Tiendas (sprint propio).
-- Stickers de cards categoría en /explorar + landings (sprint propio).
-- Sistema de versionado de stickers (si hay que refrescar paleta trimestralmente — sprint post-launch si la señal lo justifica).
+**Merge no autónomo**. Entrega en "Pendiente del PO" con:
+- Preview Vercel URL.
+- Capturas 1280×800 y 360×640, con/sin selección, variantes A y B del label.
+- Tabla contraste WebAIM con ratios reales verificados.
+- Resumen Lighthouse pre-merge preview vs baseline prod.
 
 ---
 
-## Lo que el PO tiene que hacer
+## Orden actualizado en la cola
 
-1. **Decidir origen de los stickers**. La regla que hoy existe en CLAUDE.md sobre imágenes NO prohíbe explícitamente IA fuera del blog — aplica solo a `lib/blogData.ts` (field `coverImage`) y a los `<img>` dentro del `content` de posts. Cita literal:
+```
+#275 home-mask → #274 gastos-upd → #272 nudge-skips → #273 prim-serv-a
+→ #264 cb-mob-3 → #265 resend-split → #261 slider-cat → #271 cron-health
+→ #267 sitemap-cat → slider-stl → Tiendas → prim-serv-b
+```
 
-   > "**Imágenes del blog deben ser reales**: fotos de bancos gratuitos (Unsplash, Pexels, Pixabay), capturas reales de la plataforma, o fotos propias con autorización escrita. **Prohibidas**: imágenes generadas con IA, logos o marcas de agua visibles, personas con cara frontal reconocible, perros o gatos con rasgos artificiales. Regla aterrizada 2026-11-19 (sprint `blog-img-fix`) y actualizada 2026-11-20 PM (sprint `blog-img-unsplash`) cuando el PO decidió permitir Unsplash/Pexels/Pixabay tras la auditoría inicial que encontró 4/7 covers eran IA + 3/7 eran stock. [...] Aplica a `lib/blogData.ts` (field `coverImage`) y a cualquier `<img>` dentro del `content` HTML/Markdown del post."
-   >
-   > — CLAUDE.md § convenciones de código, línea 126. Fecha aterrizaje: 2026-11-19 (ampliada 2026-11-20). Motivo original: audit `docs/auditorias/blog-imagenes-ia-20261119.md` encontró 4 de 7 covers de blog eran IA + 3 de 7 eran stock sin autorización.
+`slider-stl` adelanta a Tiendas para que el PO vea el estilo pronto; Tiendas hereda el mismo `SLUG_COLORS` al aterrizar (zero código extra para Tiendas, solo importar el mapa).
 
-   **Implicación para stickers del slider**: la regla NO cubre superficies fuera del blog hoy. El PO decide si los stickers del slider:
-   - (a) Ilustración propia / freelance humano (fuera del alcance de la regla original, totalmente permitido).
-   - (b) Ilustración generada con IA (estrictamente la regla del blog no la prohíbe para esta superficie, pero el PO puede extenderla si quiere coherencia).
-   - (c) Stock libre con estilo coherente (Freepik / Flaticon / etc., atribuyendo si corresponde).
+---
 
-   El auditor NO decide esto. El PO responde antes de arrancar el PR.
+## Lo que el PO decide después del preview
 
-2. **Entregar los 11-12 stickers** según specs (PNG/WebP transparente, 128×128 @2x, borde blanco, sombra suave, < 40 kB c/u).
-3. **Ajustar el mapa `SLUG_COLORS`** si quiere paletas distintas (auditor propone default arriba, PO modifica si tiene preferencias).
-4. **GO visual** post-preview Vercel.
+1. **Variante del label en card** (A shade fuerte / B shade suave).
+2. **Swaps de color** si alguna repetición le molesta (emerald en 3 y 11, amber en 5 y 9, violet en 6 y 12) o si quiere ajustar el shade de alguna categoría puntual.
+3. **GO visual** para merge.
+
+El mapa `SLUG_COLORS` es un archivo chico (12 líneas efectivas); cualquier ajuste de shade o reasignación es un commit chico sobre la misma rama antes del merge.
