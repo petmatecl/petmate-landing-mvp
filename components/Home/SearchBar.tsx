@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/router';
-import { Search, MapPin, LayoutGrid, ChevronDown } from 'lucide-react';
+import { Search, MapPin, LayoutGrid, ChevronDown, X } from 'lucide-react';
 
 import { COMUNAS_CHILE, filtrarComunasPorTermino } from '../../lib/comunas';
 import { trackEvent } from '../../lib/gtag';
@@ -209,6 +209,25 @@ export default function SearchBar({ variant = "inline", showCategoria = true, on
                     autoComplete="off"
                     className="flex-1 bg-transparent text-slate-900 text-sm font-medium focus:outline-none placeholder:text-slate-500 placeholder:font-normal min-w-0"
                 />
+                {/* Sprint HOME-HERO v3 (2026-12-03) — X para limpiar el campo
+                    apenas hay texto. Si el hero recibe onSubmitInline (hero
+                    A/B del sprint HOME-HERO-COMPACTO), también resetea el
+                    filtro del home via el mismo callback con comuna vacía. */}
+                {comunaQuery && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setComunaQuery('');
+                            setShowComunaList(false);
+                            setErrorMsg('');
+                            if (onSubmitInline) onSubmitInline('');
+                        }}
+                        aria-label="Limpiar comuna"
+                        className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                )}
                 {showComunaList && comunasFiltradas.length > 0 && (
                     <ul id="hero-comuna-listbox" role="listbox" aria-label="Sugerencias de comuna" className="absolute z-30 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto py-1">
                         {comunasFiltradas.map(c => (

@@ -593,8 +593,11 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-6
                           flex flex-col lg:flex-row items-center gap-6">
             <div className="flex-1 max-w-xl w-full">
-              <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold text-slate-900
-                             leading-tight tracking-tight mb-3">
+              {/* Sprint HOME-HERO v3 — text-wrap:balance evita palabra huérfana
+                  ("ti" en una línea sola). Redujo tamaños un tier para dejar
+                  al H1 completo caber sin saltos feos. */}
+              <h1 className="text-xl md:text-2xl lg:text-3xl font-bold text-slate-900
+                             leading-tight tracking-tight mb-3" style={{ textWrap: 'balance' }}>
                 Servicios para tu mascota,{" "}
                 <span className="text-accent-700">cerca de ti</span>
               </h1>
@@ -705,17 +708,21 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
 
       {selectedComuna && (
         <div className="bg-accent-50 border-b border-accent-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-3 flex-wrap">
             <p className="text-xs md:text-sm text-accent-900">
               Mostrando resultados en <strong>{selectedComuna}</strong>
               {selectedCategoryName ? <> para <strong>{selectedCategoryName}</strong></> : null}.
             </p>
+            {/* Sprint HOME-HERO v3 — chip X junto al texto (no al extremo
+                opuesto) por feedback PO. Quita el filtro con un click. */}
             <button
               type="button"
               onClick={() => setSelectedComuna('')}
-              className="text-xs text-accent-700 font-semibold hover:underline"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-accent-300 text-xs font-medium text-accent-800 hover:bg-accent-100 transition-colors"
+              aria-label={`Quitar filtro de ${selectedComuna}`}
             >
-              Quitar filtro
+              {selectedComuna}
+              <span aria-hidden="true">×</span>
             </button>
           </div>
         </div>
@@ -836,26 +843,57 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           serviciosFiltrados = mixto.sort(sortRealesPrimero);
         }
 
-        // Estado vacío: categoría sin servicios.
-        if (selectedCategory && serviciosFiltrados.length === 0) {
+        // Sprint HOME-HERO v3 (2026-12-03) — empty state con filtro comuna
+        // activo (de hero A o B). Pedido PO: "aún no hay servicios en
+        // [comuna]" + 2 CTAs: quitar filtros + publica gratis en esa comuna.
+        // Si además hay categoría: el texto lo refleja y ofrece quitar
+        // cualquiera de los 2 filtros por separado.
+        if (serviciosFiltrados.length === 0 && (selectedCategory || selectedComuna)) {
+          const tieneAmbos = !!selectedCategory && !!selectedComuna;
+          const titulo = tieneAmbos
+            ? `Aún no hay ${selectedCategoryName} en ${selectedComuna}`
+            : selectedComuna
+              ? `Aún no hay servicios en ${selectedComuna}`
+              : `Aún no tenemos ${selectedCategoryName} en Pawnecta`;
+          const ctaPublica = selectedComuna
+            ? `¿Ofreces servicios en ${selectedComuna}? Publica gratis`
+            : '¿Ofreces este servicio? Publica tu perfil';
           return (
             <section className="bg-white py-16 px-4 sm:px-6 lg:px-8">
               <div className="max-w-2xl mx-auto text-center">
                 <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-accent-50 text-accent-600 mb-4">
                   <PlusCircle size={32} strokeWidth={1.5} />
                 </div>
-                <h3 className="text-xl font-semibold text-slate-900 mb-2">
-                  Aún no tenemos {selectedCategoryName} en Pawnecta
-                </h3>
+                <h3 className="text-xl font-semibold text-slate-900 mb-2">{titulo}</h3>
                 <p className="text-sm text-slate-500 leading-relaxed mb-6">
-                  ¿Ofreces este servicio? Publica tu perfil y aparece primero cuando los tutores busquen.
+                  Mientras tanto, puedes quitar un filtro para ver más resultados, o invitar a un proveedor a cubrir esta zona.
                 </p>
-                <Link
-                  href="/register?rol=proveedor"
-                  className="inline-flex items-center justify-center h-12 rounded-xl bg-accent-600 px-6 text-sm font-semibold text-white hover:bg-accent-700 transition-colors"
-                >
-                  Publicar mi servicio
-                </Link>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  {selectedComuna && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedComuna('')}
+                      className="inline-flex items-center justify-center h-12 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      Ver todas las comunas
+                    </button>
+                  )}
+                  {selectedCategory && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory(null)}
+                      className="inline-flex items-center justify-center h-12 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      Ver todas las categorías
+                    </button>
+                  )}
+                  <Link
+                    href="/register?rol=proveedor"
+                    className="inline-flex items-center justify-center h-12 rounded-xl bg-accent-600 px-6 text-sm font-semibold text-white hover:bg-accent-700 transition-colors"
+                  >
+                    {ctaPublica}
+                  </Link>
+                </div>
               </div>
             </section>
           );
