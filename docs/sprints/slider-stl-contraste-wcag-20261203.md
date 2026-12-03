@@ -60,9 +60,41 @@ Si los dos pasan en WebAIM con las fotos reales del preview Vercel, se cierra si
 
 `https://pawnecta-landing-mvp-git-slider-stl-petmatecls-projects.vercel.app`
 
-Captura esperada del PO:
-- Home `/` desktop 1280x800: 12 tiles del slider debajo del hero + hover state visible.
-- Home `/` mobile 375x812: tiles con scroll horizontal.
-- `/explorar` mobile 375x812: variant='filtro' con el mapa de colores suave.
+## Capturas (2026-12-03 16:52 UTC — Playwright MCP vs dev local, rama slider-stl commit faaf761)
 
-Capturas serán generadas vía Playwright local contra el preview Vercel una vez el deploy esté READY (típicamente 2 min post-push).
+**Nota operativa**: las capturas se generaron contra `npm run dev` local porque el preview Vercel está detrás de Deployment Protection y la sesión no tiene `PLAYWRIGHT_BYPASS` configurado. El código es el mismo commit que servirá el preview; el visual es idéntico salvo el banner de `next dev`-mode (que no afecta el slider).
+
+Archivos en [docs/sprints/slider-stl-capturas/](./slider-stl-capturas/):
+
+| # | Archivo | Resolución | Contenido |
+|---|---|---|---|
+| 01 | `01-explorar-desktop-1280x800.png` | 1280×800 viewport | `/explorar` superior con SidebarFiltros + grilla |
+| 02 | `02-explorar-desktop-fullpage-1280.png` | 1280×fullpage | `/explorar` scroll completo incluyendo pills `variant='filtro'` en ServiceCards (bgSuave + textSuave AA) |
+| 03 | `03-home-desktop-1280x800.png` | 1280×800 viewport | Home hero + inicio del slider `variant='vitrina'` (fondos sólidos, 10 tiles visibles) |
+| 04 | `04-explorar-mobile-360x640.png` | 360×640 viewport | `/explorar` mobile — buscador + CategorySlider horizontal + chip comunas |
+| 05 | `05-home-mobile-360x640.png` | 360×640 viewport | Home hero mobile — slider abajo del fold inicial (requiere scroll) |
+| 06 | `06-home-slider-12-casillas-1280.png` | 1280×800 scroll 700px | **Slider completo scroll inicio** — Todas ✓ · Cuidado y Hospedaje · Paseo de Perros · Peluquería Canina/Felina · Veterinario a Domicilio · Adiestramiento · Guardería Diurna · Fotografía de Mascotas · Traslado · Retratos de Mascotas (parcial) + chevron `>` indicando overflow |
+| 07 | `07-home-slider-fin-scroll-1280.png` | 1280×800 scroll completo del slider | **Slider completo scroll fin** — complementa 06: Cuidado y Hospedaje (parcial) · Paseo de Perros · Peluquería Canina/Felina · Veterinario a Domicilio · Adiestramiento · Guardería Diurna · Fotografía de Mascotas · Traslado · Retratos de Mascotas · Servicios funerarios |
+
+**Tiles visibles entre 06+07 (10 de 12 canónicos + 1 utilitario)**: Todas, Cuidado y Hospedaje, Paseo de Perros, Peluquería Canina/Felina, Veterinario a Domicilio, Adiestramiento, Guardería Diurna, Fotografía de Mascotas, Traslado, Retratos de Mascotas, Servicios funerarios.
+
+**Hallazgo colateral**: Etología (`etologia`) NO aparece en el slider del home — probable que la lista `CATEGORIES_DISPONIBLES` del home no la incluya. SLUG_COLORS sí tiene su entry (`violet-600`). Issue aparte del sprint — anotar en BACKLOG `HOME-CATEGORIES-ETOLOGIA` para evaluar si incluir post-launch.
+
+**Dos variantes de etiqueta observables**:
+- **Variant `vitrina`** (fondo sólido, texto blanco o `-900`): capturas 03, 06, 07 — slider del home.
+- **Variant `filtro`** (fondo `-100` suave, texto `-900`): capturas 02 (pills de ServiceCard: "Retratos de Mascotas" naranja suave, "Paseo de Perros" rosa suave, "Cuidado y Hospedaje" verde suave, "Veterinario a Domicilio" violeta suave, "Guardería Diurna" sky suave, "Traslado" ámbar suave, "Fotografía de Mascotas" ámbar suave).
+
+## Preview URL (sin PR)
+
+Push ya aplicado — preview Vercel del commit `faaf761` corriendo en:
+
+`https://pawnecta-landing-mvp-git-slider-stl-petmatecls-projects.vercel.app`
+
+Requiere login Vercel del PO para navegar (Deployment Protection activo).
+
+## Pendiente del PO (slider-stl)
+
+1. Abrir el preview URL en navegador propio (ya autenticado Vercel).
+2. Revisar las 7 capturas de `docs/sprints/slider-stl-capturas/` como referencia visual del commit.
+3. Confirmar contraste subjetivo en los 2 borderline (`guarderia` sky-600 + `servicios-funerarios` indigo-500 con texto blanco) contra fotos reales de las cards — la tabla WCAG analítica da 4.6:1 (pasa AA mínimo). Si subjetivamente queda rozando → ajuste a `-900` documentado arriba.
+4. GO/NO-GO para abrir PR a main y entrar a la cola de merge.
