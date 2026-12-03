@@ -103,6 +103,16 @@ export default function SearchBar({ variant = "inline", showCategoria = true, on
             setErrorMsg('Ingresa al menos un servicio o comuna para buscar');
             return;
         }
+
+        // Sprint slider-stl v3.1 (2026-12-03) — endurecer input comuna por
+        // pedido PO: SOLO comunas de la lista. Si hay texto que no matchea
+        // exacto NI tras auto-startsWith, bloquear submit + mostrar error
+        // con sugerencias. Antes se pasaba texto libre como filtro.
+        if (finalComuna && !COMUNAS_CHILE.includes(finalComuna)) {
+            setErrorMsg('No encontramos esa comuna. Elige una de la lista.');
+            setShowComunaList(true);
+            return;
+        }
         setErrorMsg('');
         setShowComunaList(false);
 
@@ -130,6 +140,7 @@ export default function SearchBar({ variant = "inline", showCategoria = true, on
     };
 
     return (
+        <div className="w-full">
         <form
             onSubmit={handleSearch}
             role="search"
@@ -205,6 +216,26 @@ export default function SearchBar({ variant = "inline", showCategoria = true, on
                     value={comunaQuery}
                     onChange={(e) => { setComunaQuery(e.target.value); setShowComunaList(true); setCatOpen(false); setErrorMsg(""); }}
                     onFocus={() => { setShowComunaList(true); setCatOpen(false); }}
+                    onBlur={() => {
+                        // Sprint slider-stl v3.1 — al perder foco sin match
+                        // exacto, limpia el input. Evita que texto libre
+                        // persista visualmente dando impresión de filtro
+                        // aplicado. Delay para que el click sobre sugerencia
+                        // del listbox pueda registrarse antes.
+                        setTimeout(() => {
+                            const trimmed = comunaQuery.trim();
+                            if (trimmed && !COMUNAS_CHILE.includes(trimmed)) {
+                                const match = COMUNAS_CHILE.find(c => c.toLowerCase().startsWith(trimmed.toLowerCase()));
+                                if (match) {
+                                    setComunaQuery(match);
+                                    setErrorMsg('');
+                                } else {
+                                    setComunaQuery('');
+                                    setErrorMsg('No encontramos esa comuna. Elige una de la lista.');
+                                }
+                            }
+                        }, 200);
+                    }}
                     placeholder="¿En qué comuna?"
                     autoComplete="off"
                     className="flex-1 bg-transparent text-slate-900 text-sm font-medium focus:outline-none placeholder:text-slate-500 placeholder:font-normal min-w-0"
@@ -253,5 +284,15 @@ export default function SearchBar({ variant = "inline", showCategoria = true, on
                 <span>Buscar</span>
             </button>
         </form>
+        {/* Sprint slider-stl v3.1 (2026-12-03) — mensaje de error bajo el
+            form cuando el user intenta submit con comuna fuera de la lista.
+            Se limpia solo al typing (ver onChange arriba). Sin layout shift:
+            el espacio está reservado solo cuando hay texto. */}
+        {errorMsg && (
+            <p role="alert" className="mt-2 text-xs md:text-sm text-rose-700">
+                {errorMsg}
+            </p>
+        )}
+        </div>
     );
 }

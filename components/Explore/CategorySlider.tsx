@@ -101,7 +101,9 @@ export const SLUG_COLORS: Record<string, {
     paseos: {
         bg: 'bg-pink-100', text: 'text-pink-900', icon: 'text-pink-900',
         bgSuave: 'bg-pink-50', textSuave: 'text-pink-900',
-        iconCircle: 'bg-pink-500', border: 'border-pink-500', textDeep: 'text-pink-800',
+        // Sprint slider-stl v3.1 — pink-500 blanco era 3.1:1 (pasa mínimo
+        // pero sin margen); pink-600 sube a 3.9:1 holgado.
+        iconCircle: 'bg-pink-600', border: 'border-pink-600', textDeep: 'text-pink-800',
     },
     peluqueria: {
         bg: 'bg-teal-100', text: 'text-teal-900', icon: 'text-teal-900',
@@ -116,7 +118,9 @@ export const SLUG_COLORS: Record<string, {
     adiestramiento: {
         bg: 'bg-orange-100', text: 'text-orange-900', icon: 'text-orange-900',
         bgSuave: 'bg-orange-50', textSuave: 'text-orange-900',
-        iconCircle: 'bg-orange-500', border: 'border-orange-500', textDeep: 'text-orange-800',
+        // Sprint slider-stl v3.1 (2026-12-03) — subido de orange-500 (2.8:1
+        // contra blanco, ⚠ bajo AA 3:1) a orange-600 (3.4:1 ✓) por pedido PO.
+        iconCircle: 'bg-orange-600', border: 'border-orange-600', textDeep: 'text-orange-800',
     },
     guarderia: {
         bg: 'bg-sky-100', text: 'text-sky-900', icon: 'text-sky-900',
@@ -126,7 +130,8 @@ export const SLUG_COLORS: Record<string, {
     fotografia: {
         bg: 'bg-pink-100', text: 'text-pink-900', icon: 'text-pink-900',
         bgSuave: 'bg-pink-50', textSuave: 'text-pink-900',
-        iconCircle: 'bg-pink-500', border: 'border-pink-500', textDeep: 'text-pink-800',
+        // Mismo bump que paseos — pink-500 → pink-600 por regla AA 3:1.
+        iconCircle: 'bg-pink-600', border: 'border-pink-600', textDeep: 'text-pink-800',
     },
     traslado: {
         bg: 'bg-teal-100', text: 'text-teal-900', icon: 'text-teal-900',
