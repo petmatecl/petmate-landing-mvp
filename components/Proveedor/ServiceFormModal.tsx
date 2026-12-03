@@ -652,7 +652,10 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
         };
 
         if (!categoriaId) return toast.error("Selecciona una categoría.");
-        if (!titulo.trim()) return toast.error("El título es obligatorio.");
+        if (!titulo.trim()) {
+            trackEvent('publicar_error_validacion', { campo: 'titulo', seccion: 'info-basica' });
+            return toast.error("El título es obligatorio.");
+        }
         if (titulo.length > 80) return toast.error("El título es muy largo (máx. 80 caracteres).");
         if (!descripcion.trim()) return toast.error("La descripción es obligatoria.");
         // Sprint panel-prov-fixes (2026-08-27) — mínimo 100 caracteres.
@@ -693,7 +696,10 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
         // este guard es cinturón server-side simbólico (nunca debería
         // dispararse en flujo normal).
         if (descripcion.length > 1000) return toast.error("La descripción es muy larga (máx. 1000 caracteres).");
-        if (!precioDesde) return toast.error("El precio desde es obligatorio.");
+        if (!precioDesde) {
+            trackEvent('publicar_error_validacion', { campo: 'precioDesde', seccion: 'precio' });
+            return toast.error("El precio desde es obligatorio.");
+        }
         if (!perros && !gatos && !otras) return toast.error("Selecciona al menos un tipo de mascota aceptada.");
         if (comunasCobertura.length === 0) return toast.error("Selecciona al menos una comuna de cobertura.");
         if (fotos.length === 0) return toast.error("Agrega al menos una foto — los servicios con fotos reciben muchas más consultas.");
@@ -1576,6 +1582,21 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
         return map;
     }, [getSectionState]);
 
+    // Sprint PRIMER-SERVICIO (2026-12-02) — instrumentación `publicar_seccion_completada`.
+    // Observa transiciones de cada slug a `complete` por primera vez por mount.
+    // Si el usuario vuelve y rompe la completitud, no re-emitimos — el evento
+    // debe medir el momento en que el proveedor terminó la sección, no cada
+    // ida y vuelta.
+    const seccionesCompletadasRef = useRef<Set<string>>(new Set());
+    useEffect(() => {
+        for (const [slug, estado] of Object.entries(sectionStates)) {
+            if (estado === 'complete' && !seccionesCompletadasRef.current.has(slug)) {
+                seccionesCompletadasRef.current.add(slug);
+                trackEvent('publicar_seccion_completada', { seccion: slug });
+            }
+        }
+    }, [sectionStates]);
+
     const progressPct = useMemo(() => {
         const obligatorios = FORM_SECTIONS.filter((s) => s.obligatorio);
         if (obligatorios.length === 0) return 0;
@@ -1712,7 +1733,10 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="bg-white rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl relative my-auto"
+                /* Sprint cb-mob-3 fix (2026-12-03) — max-h respeta
+                   --cookie-banner-h (mismo bug que SolicitarAgendamientoModal). */
+                className="bg-white rounded-3xl w-full max-w-4xl flex flex-col shadow-2xl relative my-auto"
+                style={{ maxHeight: 'calc(92vh - var(--cookie-banner-h, 0px))' }}
             >
                 {/* Header */}
                 <div className="flex items-center justify-between p-6 border-b border-slate-100 shrink-0">
