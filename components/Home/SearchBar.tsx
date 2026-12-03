@@ -20,11 +20,27 @@ const CATEGORIAS = [
 
 interface SearchBarProps {
     variant?: "hero" | "inline";
+    /**
+     * Sprint HOME-HERO-COMPACTO (2026-12-03): el PO quitó el selector de
+     * categoría del hero (duplicaba al slider que ya está debajo). Esta
+     * prop controla la visibilidad del dropdown de categoría. Default
+     * `true` (comportamiento histórico); se pone `false` desde el hero
+     * nuevo del home.
+     */
+    showCategoria?: boolean;
+    /**
+     * Sprint HOME-HERO-COMPACTO (2026-12-03): callback opcional para que
+     * el hero reciba la comuna sin forzar navegación a /explorar. Cuando
+     * se pasa, el submit NO hace router.push; invoca onSubmitInline(comuna)
+     * para que el home filtre in-place. Si no se pasa, comportamiento
+     * actual (navega a /explorar).
+     */
+    onSubmitInline?: (comuna: string) => void;
 }
 
 const ROTATING_HINTS = ['Paseador', 'Peluquería', 'Hospedaje'];
 
-export default function SearchBar({ variant = "inline" }: SearchBarProps) {
+export default function SearchBar({ variant = "inline", showCategoria = true, onSubmitInline }: SearchBarProps) {
     const router = useRouter();
     const [categoria, setCategoria] = useState('');
     const [catOpen, setCatOpen] = useState(false);
@@ -78,12 +94,28 @@ export default function SearchBar({ variant = "inline" }: SearchBarProps) {
             }
         }
 
-        if (!categoria && !finalComuna) {
+        // Sprint HOME-HERO-COMPACTO (2026-12-03): sin selector categoría +
+        // callback inline. El error de "ingresa al menos X" se relaja cuando
+        // la UI es solo comuna — permitir submit sin comuna no agrega info
+        // útil al home (ya muestra todas las categorías del slider).
+        const requireMinimo = showCategoria;
+        if (requireMinimo && !categoria && !finalComuna) {
             setErrorMsg('Ingresa al menos un servicio o comuna para buscar');
             return;
         }
         setErrorMsg('');
         setShowComunaList(false);
+
+        // Modo inline (home nuevo): el hero invoca callback, no navega.
+        if (onSubmitInline) {
+            trackEvent('busqueda_realizada', {
+                categoria: '(sin_categoria)',
+                comuna: finalComuna || '(sin_comuna)',
+            });
+            onSubmitInline(finalComuna);
+            return;
+        }
+
         const query: Record<string, string> = {};
         if (categoria) query.categoria = categoria;
         if (finalComuna) query.comuna = finalComuna;
@@ -110,51 +142,52 @@ export default function SearchBar({ variant = "inline" }: SearchBarProps) {
                     : "bg-white border border-slate-200"}
             `}
         >
-            {/* Campo Categoría — custom dropdown */}
-            <div ref={catRef} className="relative flex items-center flex-1 px-4 py-3 border-b sm:border-b-0 sm:border-r border-slate-200 gap-3 min-w-0">
-                <LayoutGrid className="w-5 h-5 text-slate-500 shrink-0" />
-                <button
-                    type="button"
-                    onClick={() => { setCatOpen(!catOpen); setShowComunaList(false); }}
-                    aria-haspopup="listbox"
-                    aria-expanded={catOpen}
-                    aria-controls="hero-categoria-listbox"
-                    aria-label="Seleccionar categoría de servicio"
-                    className="flex-1 flex items-center justify-between bg-transparent text-sm font-medium focus:outline-none cursor-pointer min-w-0"
-                >
-                    <span className={`truncate whitespace-nowrap ${selectedCatLabel ? 'text-slate-900' : 'text-slate-500 transition-opacity duration-500'}`}>
-                        {selectedCatLabel || ROTATING_HINTS[hintIndex]}
-                    </span>
-                    <ChevronDown size={16} className={`text-slate-500 transition-transform shrink-0 ml-1 ${catOpen ? 'rotate-180' : ''}`} />
-                </button>
+            {showCategoria && (
+                <div ref={catRef} className="relative flex items-center flex-1 px-4 py-3 border-b sm:border-b-0 sm:border-r border-slate-200 gap-3 min-w-0">
+                    <LayoutGrid className="w-5 h-5 text-slate-500 shrink-0" />
+                    <button
+                        type="button"
+                        onClick={() => { setCatOpen(!catOpen); setShowComunaList(false); }}
+                        aria-haspopup="listbox"
+                        aria-expanded={catOpen}
+                        aria-controls="hero-categoria-listbox"
+                        aria-label="Seleccionar categoría de servicio"
+                        className="flex-1 flex items-center justify-between bg-transparent text-sm font-medium focus:outline-none cursor-pointer min-w-0"
+                    >
+                        <span className={`truncate whitespace-nowrap ${selectedCatLabel ? 'text-slate-900' : 'text-slate-500 transition-opacity duration-500'}`}>
+                            {selectedCatLabel || ROTATING_HINTS[hintIndex]}
+                        </span>
+                        <ChevronDown size={16} className={`text-slate-500 transition-transform shrink-0 ml-1 ${catOpen ? 'rotate-180' : ''}`} />
+                    </button>
 
-                {catOpen && (
-                    <ul id="hero-categoria-listbox" role="listbox" aria-label="Categorías de servicio" className="absolute z-30 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-64 overflow-y-auto py-1">
-                        <li>
-                            <button type="button"
-                                role="option"
-                                aria-selected={!categoria}
-                                className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${!categoria ? 'text-accent-800 font-semibold bg-accent-50' : 'text-slate-600 hover:bg-slate-50'}`}
-                                onMouseDown={() => { setCategoria(''); setCatOpen(false); setErrorMsg(''); }}
-                            >
-                                Todos los servicios
-                            </button>
-                        </li>
-                        {CATEGORIAS.map(c => (
-                            <li key={c.slug}>
+                    {catOpen && (
+                        <ul id="hero-categoria-listbox" role="listbox" aria-label="Categorías de servicio" className="absolute z-30 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-64 overflow-y-auto py-1">
+                            <li>
                                 <button type="button"
                                     role="option"
-                                    aria-selected={categoria === c.slug}
-                                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${categoria === c.slug ? 'text-accent-800 font-semibold bg-accent-50' : 'text-slate-700 hover:bg-slate-50'}`}
-                                    onMouseDown={() => { setCategoria(c.slug); setCatOpen(false); setErrorMsg(''); }}
+                                    aria-selected={!categoria}
+                                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${!categoria ? 'text-accent-800 font-semibold bg-accent-50' : 'text-slate-600 hover:bg-slate-50'}`}
+                                    onMouseDown={() => { setCategoria(''); setCatOpen(false); setErrorMsg(''); }}
                                 >
-                                    {c.label}
+                                    Todos los servicios
                                 </button>
                             </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
+                            {CATEGORIAS.map(c => (
+                                <li key={c.slug}>
+                                    <button type="button"
+                                        role="option"
+                                        aria-selected={categoria === c.slug}
+                                        className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${categoria === c.slug ? 'text-accent-800 font-semibold bg-accent-50' : 'text-slate-700 hover:bg-slate-50'}`}
+                                        onMouseDown={() => { setCategoria(c.slug); setCatOpen(false); setErrorMsg(''); }}
+                                    >
+                                        {c.label}
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
 
             {/* Campo Comuna */}
             <div ref={comunaRef} className="relative flex items-center flex-1 px-4 py-3 gap-3 min-w-0">
