@@ -51,7 +51,55 @@ Alternables por URL en el mismo preview:
 2. `pages/index.tsx`: lee `router.query.hero`, estado `selectedComuna`, renderiza 1 de 3 heros según `heroVariant`, pasa `setSelectedComuna` al SearchBar inline. Pre-filtra la grilla por comuna antes del slider filter.
 3. "Chip de filtro activo" aparece bajo el hero cuando `selectedComuna` ≠ ''. Permite "Quitar filtro" con 1 click.
 
-## LCP medición local (2026-12-03 — build prod `npm run build && npm run start` rama slider-stl commit `5465fe0`)
+## LCP medición local round 2 (post-fixes) — 2026-12-03
+
+**Fixes aplicados tras round 1** (commit `fdd9ca1` capturó el baseline rojo; este commit los resuelve):
+
+1. **Hero variant resuelto en el server** (`getServerSideProps` lee `?hero=` → prop al componente). Antes: `router.query.hero` leído client-side → mismatch SSR/hidratación → swap de hero post-hidratación → CLS 0.5-0.6. Ahora: HTML inicial tiene el hero correcto → cero swap → CLS 0.
+2. **`min-h-[260px] lg:min-h-[180px]`** en hero A y **`min-h-[200px] lg:min-h-[80px]`** en hero B — reserva altura inicial para absorber variación de render.
+3. **`priority={true}`** en la PRIMERA ServiceCard de la grilla cuando `heroVariant === 'b'` (sin foto hero) — mueve el LCP target a un elemento priorizado. En A y original, la foto del hero sigue con priority; la primera card sigue lazy.
+
+### Tabla round 2 (build prod rama slider-stl + fixes round 2)
+
+| Variante | Viewport | LCP | FCP | CLS | TBT | Perf | Vs baseline (r2) |
+|---|---|---|---|---|---|---|---|
+| Original | desktop | 1.1 s | 0.4 s | 0.001 | 0 ms | 97 | baseline |
+| A compacto | desktop | 1.0 s | 0.4 s | 0.001 | 0 ms | 98 | **LCP ✓ · CLS ✓ · Perf ✓** |
+| B franja | desktop | **0.6 s** | 0.4 s | 0.001 | 0 ms | 99 | **LCP mejora · CLS ✓ · Perf ✓** |
+| Original | mobile | 4.8 s | 2.0 s | 0 | 140 ms | 79 | baseline |
+| A compacto | mobile | 4.7 s | 2.0 s | 0 | 240 ms | 76 | **LCP ✓ · CLS ✓** |
+| B franja | mobile | **3.6 s** | 2.0 s | 0 | 140 ms | 86 | **LCP mejora · CLS ✓ · Perf ✓** |
+
+### Veredicto round 2
+
+- **Ambas variantes cumplen el gate del PO**: LCP igual o mejor que original + CLS <0.1 (todos en 0 / 0.001).
+- B mobile LCP mejoró de 6.0s (r1) → 3.6s (r2) tras el priority al primer card. El target del LCP es ahora la primera foto del grid, priorizada.
+- B desktop LCP MEJORA baseline (0.6s vs 1.1s) porque sin foto hero, el primer elemento grande ya renderizado es más chico.
+- CLS en todas es ≤0.001 (fix SSR resolvió el swap post-hidratación).
+
+**El PO ya puede elegir A o B puramente por lo visual.** Los números técnicos no vetan a ninguna.
+
+### Tabla round 1 (pre-fixes — preservada para auditoría)
+
+<details>
+<summary>Ver mediciones round 1 (baseline rojo, antes de SSR + priority)</summary>
+
+| Variante | Viewport | LCP | CLS | Perf |
+|---|---|---|---|---|
+| Original | desktop | 1.0 s | 0.001 | 99 |
+| A | desktop | 1.0 s | 0.168 | 92 |
+| B | desktop | 1.0 s | 0.322 | 83 |
+| Original | mobile | 3.6 s | 0.004 | 88 |
+| A | mobile | 2.0 s | 0.593 | 74 |
+| B | mobile | **6.0 s** | 0.643 | 53 |
+
+Causas identificadas en r1 (todas resueltas en r2):
+- CLS alto A/B: `router.query.hero` leído client-side post-hidratación → swap de hero de original al elegido → shift del contenedor. Fix: SSR del variant.
+- LCP B mobile 6.0s: sin foto hero, el LCP element saltaba a la primera foto de card (lazy sin priority). Fix: priority a primera card cuando heroVariant='b'.
+
+</details>
+
+## LCP medición local round 1 (histórico, pre-fixes)
 
 Lighthouse CLI + Chrome headless. Preset desktop + mobile default. Perf solo.
 

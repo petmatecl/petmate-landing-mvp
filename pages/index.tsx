@@ -483,9 +483,10 @@ interface HomePageProps {
   };
   totalVisitasMes: number;
   sliderCategorias: SliderCategory[];
+  initialHeroVariant: string;
 }
 
-export default function HomePage({ featuredServices, stats, totalVisitasMes, sliderCategorias }: HomePageProps) {
+export default function HomePage({ featuredServices, stats, totalVisitasMes, sliderCategorias, initialHeroVariant }: HomePageProps) {
   const router = useRouter();
 
   // Sprint SLIDER-CATEGORIAS revisión PO (2026-12-01) — filtrado in-place.
@@ -504,11 +505,13 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
   // ambos filtros en la query.
   const [selectedComuna, setSelectedComuna] = useState<string>('');
 
-  // Sprint HOME-HERO-COMPACTO (2026-12-03) — variante del hero elegida
-  // por `?hero=a` (compacto) o `?hero=b` (franja). Cualquier otro valor
-  // (o ausencia) cae al hero original. PO decide entre A y B viendo el
-  // mismo preview; una vez aprobado se vuelve default el elegido.
-  const heroVariant = typeof router.query.hero === 'string' ? router.query.hero.toLowerCase() : '';
+  // Sprint HOME-HERO-COMPACTO round 2 (2026-12-03) — ahora el server
+  // resuelve la variante del hero y la emite como prop. Antes el cliente
+  // leía `router.query.hero` después de hidratar; el servidor había
+  // renderizado el hero original y el swap generaba el 0.58+ CLS que el
+  // PO capturó en Lighthouse. Al venir del server el hero correcto en el
+  // HTML inicial, cero mismatch.
+  const heroVariant = initialHeroVariant;
 
   return (
     <div className="min-h-screen bg-white">
@@ -586,7 +589,7 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           al slider). Filtro de comuna va in-place al estado del home.
       ═══════════════════════════════════════════ */}
       {heroVariant === 'a' ? (
-        <section className="bg-slate-50 border-b border-slate-200" data-hero-variant="a">
+        <section className="bg-slate-50 border-b border-slate-200 min-h-[260px] lg:min-h-[180px]" data-hero-variant="a">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-6
                           flex flex-col lg:flex-row items-center gap-6">
             <div className="flex-1 max-w-xl w-full">
@@ -619,7 +622,7 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           </div>
         </section>
       ) : heroVariant === 'b' ? (
-        <section className="bg-slate-50 border-b border-slate-200" data-hero-variant="b">
+        <section className="bg-slate-50 border-b border-slate-200 min-h-[200px] lg:min-h-[80px]" data-hero-variant="b">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 lg:py-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
               <h1 className="text-xl md:text-2xl lg:text-3xl font-bold text-slate-900 leading-tight tracking-tight shrink-0">
@@ -876,8 +879,15 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           <section data-testid="home-grilla-dinamica" className="bg-white pb-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-7xl mx-auto">
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-                {serviciosFiltrados.map((s: S) => (
-                  <ServiceCard key={s.id} service={s as ServiceResult} />
+                {serviciosFiltrados.map((s: S, idx: number) => (
+                  /* Sprint HOME-HERO-COMPACTO round 2 (2026-12-03) —
+                     cuando el hero B no renderiza foto, el LCP element
+                     se mueve a la primera foto de card (lazy por default)
+                     → LCP 6s mobile. Fix: priority + fetchpriority='high'
+                     a la PRIMERA card cuando heroVariant='b'. En A y
+                     original, la foto del hero mantiene priority y la
+                     primera card sigue lazy. */
+                  <ServiceCard key={s.id} service={s as ServiceResult} priority={idx === 0 && heroVariant === 'b'} />
                 ))}
                 {/* Tarjeta invitación — siempre al final de la grilla. */}
                 <Link
@@ -1002,7 +1012,18 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
   );
 }
 
-export async function getStaticProps() {
+// Sprint HOME-HERO-COMPACTO round 2 (2026-12-03) — convertido a
+// `getServerSideProps` temporalmente mientras el PO compara las 3
+// variantes de hero. El server lee `?hero=a|b` del request y lo pasa
+// como prop → cero mismatch entre el HTML inicial y el render
+// hidratado → cero CLS por swap post-hidratación.
+// Al elegir el hero final (GO del PO), se vuelve a getStaticProps +
+// ISR revalidate 30s + hero hardcoded sin query param.
+export async function getServerSideProps(context: { query: Record<string, string | string[]> }) {
+  const rawHero = context.query.hero;
+  const heroQuery = typeof rawHero === 'string' ? rawHero.toLowerCase() : '';
+  const initialHeroVariant = heroQuery === 'a' || heroQuery === 'b' ? heroQuery : '';
+
   let featuredServices: ServiceResult[] = [];
   try {
     const { data } = await supabase
@@ -1139,7 +1160,7 @@ export async function getStaticProps() {
       stats: statsObj,
       totalVisitasMes,
       sliderCategorias,
+      initialHeroVariant,
     },
-    revalidate: 30,
   };
 }
