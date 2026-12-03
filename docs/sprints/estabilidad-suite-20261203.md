@@ -80,16 +80,25 @@ Ninguna branch concentra más de 4 fails en 2 semanas — distribución uniforme
 
 **Lectura**: cancelled NO es un fail estructural. Pero el ratio 19% mantiene alta la "no-señal" — la suite no termina de validarse en ~1/5 de los runs. Trade-off aceptado: reducir cancel implica reducir serialización → riesgo de contaminación cross-PR sobre Supabase staging (regla CI-CONCURRENCY ya documentada).
 
-### Patrón C — Pico 2026-11-24 (21 fails) — investigación pendiente
+### Patrón C — Pico 2026-11-24 (21 fails) — firmado post-investigación 2026-12-03
 
-21 fails distribuidos en 21 branches distintos (todos independientes). 15/21 son branches `docs-*` o `*-pre` que NO tocan código runtime relevante. Hipótesis:
+**Investigación F3**: abierta en el mismo sprint. Revisados `gh run view --log-failed` de 5 fails representativos del 24-11:
 
-- (a) Un incidente externo (Supabase staging degradado, Vercel preview cold start sistemático, fuente externa como Supabase Auth flake) que degradó la ventana completa del día.
-- (b) Un cambio productivo mergeado temprano ese día introdujo una regresión amplia que afectó muchos PRs hasta que se rebasearon.
+| Run ID | Branch | Firma primaria |
+|---|---|---|
+| 45511304642 | `vis-baseline` | `✘ 182/186 [visual] explorar (/explorar)` (desktop + mobile) |
+| 45496474892 | `docs-rem-dedup` | `✘ 181 home` + `✘ 182 explorar` + `✘ 183 login` |
+| 45485196597 | `fix-email-signup` | `✘ 181 home` + `✘ 182 explorar` + `✘ 183 login` |
+| 45483567955 | `welcome-guard` | `✘ 181 home` + `✘ 182 explorar` + `✘ 183 login` |
+| 45447035791 | `eventos-mvp-4` | `✘ 182/186 [visual] explorar` (desktop + mobile) |
 
-**Evidencia rápida pendiente**: revisar los 21 run IDs + abrir 2-3 `error-context.md` para firmar la causa. Si es (a), queda como data histórico. Si es (b), ya fue corregido por los merges posteriores pero valdría la pena nombrarlo y aterrizar la regla operativa que evita la próxima vez.
+**Firma única**: drift visual de `/explorar` + algunos también `/home` + `/login`. Mismo mecanismo que el drift del home del día actual — contenido dinámico de staging/data cambió, baseline del snapshot quedó desactualizado, todo PR que corre contra ese baseline hereda el fail.
 
-**Esfuerzo**: ~30 min. Queda como ítem de seguimiento ese sprint si el PO lo quiere.
+**Causa raíz**: entre el 2026-11-22 y el 2026-11-24 se poblaron nuevos servicios / eventos en Supabase staging (jornada signup tutor + eventos-mvp sprints) que modificaron el render visual de `/explorar` + `/home`. El fix vino con los sprints `vis-expl-mask` + `funerarios-e2e` (visibles en el top-fails de la ventana) que regeneraron baseline con mask.
+
+**Conclusión**: el pico 24-11 es la **misma clase de bug que el drift home-desktop de hoy** — solo que afectó `/explorar` en vez de `/home`. Confirma que **F2 es regla prioritaria** (no opcional como propuesta inicial): cada vez que se pueble data en superficies con visual snapshots sin regenerar baseline, se reproduce el patrón.
+
+**Lección operativa reforzada**: esto NO es un incidente ambiental (hipótesis (a) descartada) ni una regresión productiva sin rebase (hipótesis (b) parcial). Es un patrón **estructural del acoplamiento entre staging-data + visual-snapshots** que ya se repitió 2 veces en 2 semanas (11-24 explorar, 12-01 home). Sin F2 como regla, la próxima semana vuelve a ocurrir — y el patrón es escalable: `/categoria/[comuna]`, `/eventos`, cualquier página con contenido dinámico.
 
 ### Patrón D — AUTH-TOKEN-PERSIST (resuelto)
 
@@ -104,8 +113,8 @@ Ninguna branch concentra más de 4 fails en 2 semanas — distribución uniforme
 | # | Fix | Prioridad | Esfuerzo | Blocker | Impacto |
 |---|---|---|---|---|---|
 | F1 | Destrabar ruleset + merge #275 + rebase de los 6 rojos | **CRÍTICA** | 3 min PO + 40 min auditor | Decisión PO ruleset | Resuelve 85% de los fails recientes |
-| F2 | Regla operativa "seed/migration que puebla datos con visual snapshots → disparar visual-update-snapshots en el mismo PR" | ALTA | 15 min docs | — | Previene próxima incidencia drift visual |
-| F3 | Investigar pico 2026-11-24 (abrir 2-3 artifacts, firmar causa) | MEDIA | 30 min | — | Clarifica si fue (a) ambiental o (b) regresión; si (b), aterrizar regla |
+| F2 | Regla operativa "seed/migration/sprint-que-puebla-data en superficies con visual snapshots → disparar `visual-update-snapshots` en el mismo PR". Propuesta ampliada tras F3: esto NO es opcional, es la contrapesa estructural al acoplamiento data-staging + visual-snapshots. Aterrizar en `CLAUDE.md` como regla P-numerada permanente. | **CRÍTICA** (misma severidad que F1) | 20 min docs + copy a CLAUDE.md | Requiere GO PO porque toca CLAUDE.md (regla permanente 2026-11-27) | Previene reincidencia del patrón que YA ocurrió 2 veces en 2 semanas (`/explorar` 24-11, `/home` 01-12) |
+| F3 | ~~Investigar pico 2026-11-24~~ **CERRADO 2026-12-03** — firmado como misma causa que el drift home: data cambió en staging + baseline visual quedó desactualizado. Sprints `vis-expl-mask` + `funerarios-e2e` fueron los correctivos. Es evidencia empírica que sustenta la elevación de F2 a prioridad CRÍTICA. | — | — | — | — |
 | F4 | Dashboard semanal de success rate del workflow — útil como señal operativa para detectar picos de fail como el actual temprano | BAJA | 2-3h (puede ser docs-only con comando `gh run list` guardado como script) | — | Visibilidad |
 | F5 | Reducir ratio cancelled: evaluar si `cancel-in-progress: true` dentro del mismo branch (no cross-branch) aplica sin romper serialización contra Supabase | BAJA | 30 min investigación + 15 min cambio | — | Baja ruido operativo |
 
