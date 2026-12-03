@@ -218,9 +218,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       });
     }
 
+    // Sprint TUTOR-FUNNEL fase 2 (F-TR-10 Opción A + F-TR-12 A+C combinado,
+    // 2026-12-03): tracked `welcomeSent` para surface al client (register
+    // Step 4 muestra copy accionable cuando es false) + captureException a
+    // Sentry con tag `welcome_email_fail` para detectar patrones de fail
+    // sin depender de que el user reporte.
+    let welcomeSent = false;
     if (internalSecret) {
       try {
-        await fetch(`${siteUrl}/api/auth/welcome`, {
+        const welcomeRes = await fetch(`${siteUrl}/api/auth/welcome`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -229,8 +235,27 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           },
           body: JSON.stringify({ userId, email, nombre: nombre.trim(), rol, confirmationUrl }),
         });
+        if (welcomeRes.ok) {
+          welcomeSent = true;
+        } else {
+          // Welcome endpoint devolvió non-2xx: fail accionable (resend rate
+          // limit, template issue, auth internal). Captura a Sentry + surface
+          // al client via welcome_sent=false.
+          const bodyPreview = await welcomeRes.text().catch(() => '');
+          Sentry.captureException(
+            new Error(`welcome_email_fail: welcome endpoint responded ${welcomeRes.status}`),
+            {
+              tags: { welcome_email_fail: 'true', route: '/api/auth/signup', rol },
+              extra: { status: welcomeRes.status, body_preview: bodyPreview.slice(0, 500) },
+            },
+          );
+        }
       } catch (welcomeErr) {
-        console.warn('Welcome email failed (non-blocking):', welcomeErr);
+        // Fetch rechazó (red, DNS, timeout). Captura a Sentry + surface al
+        // client. welcomeSent se mantiene en false.
+        Sentry.captureException(welcomeErr instanceof Error ? welcomeErr : new Error(String(welcomeErr)), {
+          tags: { welcome_email_fail: 'true', route: '/api/auth/signup', rol, error_type: 'fetch_reject' },
+        });
       }
     }
 
@@ -352,7 +377,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       }
     }
 
-    return res.status(201).json({ ok: true, userId });
+    // Sprint TUTOR-FUNNEL fase 2 (F-TR-10 A + F-TR-12 A+C, 2026-12-03):
+    // welcome_sent surface al client → register Step 4 condiciona copy
+    // accionable cuando el welcome falló silente.
+    return res.status(201).json({ ok: true, userId, welcome_sent: welcomeSent });
   } catch (err: any) {
     console.error('Signup API error:', err);
     return res.status(500).json({ error: 'Error interno del servidor' });
