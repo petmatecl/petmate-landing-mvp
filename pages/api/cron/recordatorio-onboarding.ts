@@ -43,6 +43,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordE
 
   try {
     let sent = 0;
+    // Sprint nudge-skip-counters (2026-12-02) — contadores de skip para
+    // observabilidad del cron. Antes el `details` solo traía `sent: N` y
+    // era imposible distinguir "0 enviados porque nadie elegible" de
+    // "0 enviados porque todos ya tenían servicio". Ahora el details
+    // incluye los 3 skippedServicioActivoB* para los 2 bloques que
+    // chequean servicios activos (B1 + B3). B2 no chequea servicios
+    // activos — es nudge de foto, independiente de si publica o no.
+    let skippedServicioActivoB1 = 0;
+    let skippedServicioActivoB3 = 0;
     const dryRunBloque1: Array<{ nombre: string; email: string; dias_signup: number }> = [];
     const dryRunBloque2: Array<{ nombre: string; email: string; dias_signup: number }> = [];
     const dryRunBloque3: Array<{ nombre: string; email: string; nudge_count: number; dias_signup: number }> = [];
@@ -87,7 +96,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordE
         logSupabaseError('api-cron:recordatorio-onboarding:count_servicios_bloque1', countErrB1, { providerId: prov.id });
         continue;
       }
-      if ((serviciosActivosB1 || 0) > 0) continue;
+      if ((serviciosActivosB1 || 0) > 0) { skippedServicioActivoB1++; continue; }
 
       const { data: authUser, error: authErr } = await supabaseAdmin.auth.admin.getUserById(prov.auth_user_id);
       logSupabaseError('api-cron:recordatorio-onboarding:auth_lookup_service', authErr, { providerId: prov.auth_user_id });
@@ -228,7 +237,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordE
         logSupabaseError('api-cron:recordatorio-onboarding:count_servicios_bloque3', countErrB3, { providerId: prov.id });
         continue;
       }
-      if ((countServicios || 0) > 0) continue;
+      if ((countServicios || 0) > 0) { skippedServicioActivoB3++; continue; }
 
       const { data: authUserNudge, error: authErrNudge } = await supabaseAdmin.auth.admin.getUserById(prov.auth_user_id);
       logSupabaseError('api-cron:recordatorio-onboarding:auth_lookup_nudge', authErrNudge, { providerId: prov.auth_user_id });
@@ -305,8 +314,17 @@ async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordE
         total_candidatos: dryRunBloque1.length + dryRunBloque2.length + dryRunBloque3.length,
       });
     }
-    await ctx.recordEnd('success', { sent });
-    return res.status(200).json({ success: true, sent });
+    await ctx.recordEnd('success', {
+      sent,
+      skippedServicioActivoB1,
+      skippedServicioActivoB3,
+    });
+    return res.status(200).json({
+      success: true,
+      sent,
+      skippedServicioActivoB1,
+      skippedServicioActivoB3,
+    });
   } catch (err: any) {
     // Sweep #1 finding [70]: sin `details` en el response.
     console.error('Error en cron onboarding:', err);

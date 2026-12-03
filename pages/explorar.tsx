@@ -18,6 +18,7 @@ import { useUser } from "../contexts/UserContext";
 import { toast } from "sonner";
 
 import SidebarFiltros from "../components/Explore/SidebarFiltros";
+import CategorySlider from "../components/Explore/CategorySlider";
 import ServiceCard, { ServiceResult } from "../components/Explore/ServiceCard";
 import ServicePlaceholderCard from "../components/Explore/ServicePlaceholderCard";
 import { mapRpcToServiceResult } from "../lib/serviceMapper";
@@ -685,6 +686,23 @@ export default function ExplorarPage() {
 
                     {/* ÁREA DE RESULTADOS */}
                     <div className="flex-1 min-w-0">
+
+                        {/* Sprint SLIDER-CATEGORIAS (2026-12-01) — slider
+                            SOLO en mobile (lg:hidden). En desktop el sidebar
+                            de la izquierda ya muestra el selector de categoría
+                            y se duplicaba. Mobile: sincroniza con el drawer
+                            de filtros via `filters.categoria` como single
+                            source of truth — ambos leen y escriben el mismo
+                            state, así que cualquier cambio desde el drawer
+                            se refleja aquí y viceversa (revisión PO 2026-12-01). */}
+                        <div className="lg:hidden mb-6 -mx-4 sm:-mx-6">
+                            <CategorySlider
+                                categories={categories}
+                                activeSlug={filters.categoria}
+                                onSelect={(slug) => updateQueryParams({ categoria: slug })}
+                                variant="filtro"
+                            />
+                        </div>
 
                         {/* Encabezado */}
                         {/* Sprint EXPLORAR-PRE-CAMPAÑA (2026-11-23) H4: H1 con
