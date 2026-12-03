@@ -53,7 +53,7 @@ import type React from 'react';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { resend } from '../../../lib/resend';
-import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
+import { skipIfNonProd, validateCronRequest, isBypassEnvAllowed } from '../../../lib/cronGuard';
 import { withCronRun } from '../../../lib/cronRuns';
 import {
     formatRangoNoches, formatRangoNochesPartes, ymdChile,
@@ -102,7 +102,9 @@ type Elegible = {
 async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordEnd: (status: 'success'|'error'|'skipped_env'|'skipped_guard', details?: Record<string, unknown>|null) => Promise<void> }) {
     if (!validateCronRequest(req, res)) { await ctx.recordEnd('skipped_guard', { reason: 'validateCronRequest' }); return; }
 
-    const bypassEnv = req.query.bypassEnv === '1';
+    // Sprint RESEND-STAGING-SPLIT addendum (2026-12-01): bypassEnv gate
+    // via isBypassEnvAllowed() — bloqueado en prod aunque CRON_SECRET se filtre.
+    const bypassEnv = req.query.bypassEnv === '1' && isBypassEnvAllowed();
     if (!bypassEnv && skipIfNonProd(req, res)) { await ctx.recordEnd('skipped_env', { env: process.env.VERCEL_ENV ?? 'unknown' }); return; }
 
     const dryRun = req.query.dryRun === '1';

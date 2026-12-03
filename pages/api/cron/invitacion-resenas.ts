@@ -36,7 +36,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { createClient } from '@supabase/supabase-js';
 import { resend } from '../../../lib/resend';
-import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
+import { skipIfNonProd, validateCronRequest, isBypassEnvAllowed } from '../../../lib/cronGuard';
 import { withCronRun } from '../../../lib/cronRuns';
 import { hasOptedOut } from '../../../lib/emailOptOuts';
 import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
@@ -53,8 +53,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordE
     if (!validateCronRequest(req, res)) { await ctx.recordEnd('skipped_guard', { reason: 'validateCronRequest' }); return; }
 
     // Gate de entorno. Se saltea con ?bypassEnv=1 (autenticado por secret),
-    // util para smoke en staging con datos controlados.
-    const bypassEnv = req.query.bypassEnv === '1';
+    // util para smoke en staging con datos controlados. **isBypassEnvAllowed
+    // bloquea el bypass en producción** (sprint RESEND-STAGING-SPLIT 2026-12-01
+    // PO): un parámetro que salta chequeos en un endpoint cron no puede
+    // estar disponible en prod aunque el CRON_SECRET se filtre.
+    const bypassEnv = req.query.bypassEnv === '1' && isBypassEnvAllowed();
     if (!bypassEnv && skipIfNonProd(req, res)) { await ctx.recordEnd('skipped_env', { env: process.env.VERCEL_ENV ?? 'unknown' }); return; }
 
     const dryRun = req.query.dryRun === '1';
