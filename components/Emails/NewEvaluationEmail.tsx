@@ -1,11 +1,13 @@
 import * as React from 'react';
 import { Html, Head, Preview, Body, Container, Section, Text, Button, Hr, Img } from '@react-email/components';
+import UnsubscribeFooter from './_shared/UnsubscribeFooter';
 
 interface NewEvaluationEmailProps {
     nombre: string;
     servicioTitulo: string;
     rating: number;
     comentario: string;
+    unsubscribeUrl?: string | null;
 }
 
 export const NewEvaluationEmail = ({
@@ -13,11 +15,12 @@ export const NewEvaluationEmail = ({
     servicioTitulo,
     rating,
     comentario,
+    unsubscribeUrl,
 }: NewEvaluationEmailProps) => {
     return (
         <Html>
             <Head />
-            <Preview>{`🎉 Has recibido una nueva evaluación de ${rating} estrellas para tu servicio en Pawnecta.`}</Preview>
+            <Preview>{`Has recibido una nueva evaluación de ${rating} estrellas para tu servicio en Pawnecta.`}</Preview>
             <Body style={main}>
                 <Container style={container}>
                     <Section style={header}>
@@ -32,7 +35,7 @@ export const NewEvaluationEmail = ({
 
                         <Section style={evaluationBox}>
                             <Text style={ratingStars}>
-                                Calificación: <strong>{rating} de 5 estrellas</strong> {rating === 5 ? '🌟' : '⭐'}
+                                Calificación: <strong>{rating} de 5 estrellas</strong>
                             </Text>
                             <Hr style={hrLight} />
                             <Text style={commentText}>
@@ -55,6 +58,10 @@ export const NewEvaluationEmail = ({
                             Pawnecta SpA • El lugar seguro para el cuidado de mascotas.<br />
                             Si tienes dudas, contáctanos a soporte@pawnecta.com
                         </Text>
+                        <UnsubscribeFooter
+                            unsubscribeUrl={unsubscribeUrl}
+                            categoryLabel="de reseñas"
+                        />
                     </Section>
                 </Container>
             </Body>

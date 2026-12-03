@@ -36,7 +36,11 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { createClient } from '@supabase/supabase-js';
 import { resend } from '../../../lib/resend';
-import { skipIfNonProd } from '../../../lib/cronGuard';
+import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
+import { withCronRun } from '../../../lib/cronRuns';
+import { hasOptedOut } from '../../../lib/emailOptOuts';
+import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
+import { buildUnsubscribeHeaders } from '../../../lib/emails/unsubscribeHeaders';
 import { InvitacionResenaEmail } from '../../../components/Emails/InvitacionResenaEmail';
 import { formatFechaServicioInline } from '../../../lib/formatFecha';
 import { logSupabaseError } from '../../../lib/logSupabaseError';
@@ -45,29 +49,20 @@ import type React from 'react';
 const BUFFER_HORAS = 24;
 const BATCH_LIMIT = 30;
 
-async function handler(req: NextApiRequest, res: NextApiResponse) {
-    if (req.method !== 'GET' && req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
-    }
-
-    // Auth por secret (Vercel Cron manda `Authorization: Bearer <secret>`;
-    // aceptamos tambien x-cron-secret para invocaciones manuales).
-    const authHeader = req.headers.authorization;
-    const secret = req.headers['x-cron-secret'] || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
-    if (!process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
-        return res.status(401).json({ error: 'Unauthorized' });
-    }
+async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordEnd: (status: 'success'|'error'|'skipped_env'|'skipped_guard', details?: Record<string, unknown>|null) => Promise<void> }) {
+    if (!validateCronRequest(req, res)) { await ctx.recordEnd('skipped_guard', { reason: 'validateCronRequest' }); return; }
 
     // Gate de entorno. Se saltea con ?bypassEnv=1 (autenticado por secret),
     // util para smoke en staging con datos controlados.
     const bypassEnv = req.query.bypassEnv === '1';
-    if (!bypassEnv && skipIfNonProd(req, res)) return;
+    if (!bypassEnv && skipIfNonProd(req, res)) { await ctx.recordEnd('skipped_env', { env: process.env.VERCEL_ENV ?? 'unknown' }); return; }
 
     const dryRun = req.query.dryRun === '1';
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!supabaseUrl || !serviceKey) {
+        await ctx.recordEnd('error', { reason: 'missing_config' });
         return res.status(500).json({ error: 'Missing config' });
     }
     const supabaseAdmin = createClient(supabaseUrl, serviceKey);
@@ -168,6 +163,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         }
 
         if (dryRun) {
+            await ctx.recordEnd('success', { dryRun: true, elegibles: elegibles.length });
             return res.status(200).json({
                 success: true,
                 dryRun: true,
@@ -195,16 +191,29 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
                     continue;
                 }
 
+                // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 (2026-12-01) —
+                // chequeo opt-out previo al send. Category='invitaciones'.
+                if (await hasOptedOut(e.tutorAuthId, 'invitaciones', supabaseAdmin)) {
+                    failures.push({ id: e.agendamientoId, reason: 'opted_out' });
+                    continue;
+                }
+
                 // 2) Deep link a la ficha del servicio con contexto del agendamiento.
                 const reviewUrl = `${siteUrl}/servicio/${e.servicioId}?resenar=${e.agendamientoId}`;
 
                 // 3) Envio email (via Resend). El helper `resend.emails.send`
                 //    hace redirect automatico a AUDIT_INBOX en staging (ver
                 //    lib/resend.ts).
+                //    Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 — link opt-out
+                //    firmado + header List-Unsubscribe RFC 2369.
+                const unsubscribeUrl = buildUnsubscribeUrl(e.tutorAuthId, 'invitaciones');
+                const unsubscribeHeaders = buildUnsubscribeHeaders(unsubscribeUrl);
+
                 await resend.emails.send({
                     from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
                     to: authUser.user.email,
                     subject: `¿Cómo te fue con ${e.proveedorNombre}? Cuéntanos tu experiencia`,
+                    ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
                     react: InvitacionResenaEmail({
                         tutorNombre: e.tutorNombre,
                         proveedorNombre: e.proveedorNombre,
@@ -212,6 +221,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
                         mascotaNombre: e.mascotaNombre,
                         reviewUrl,
                         fechaServicioFormato: e.fechaServicioFormato,
+                        unsubscribeUrl,
                     }) as React.ReactElement,
                 });
 
@@ -247,6 +257,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             }
         }
 
+        await ctx.recordEnd('success', {
+            candidates: candidatos?.length ?? 0,
+            eligible: elegibles.length,
+            sent,
+            failures: failures.length,
+        });
         return res.status(200).json({
             success: true,
             candidates: candidatos?.length ?? 0,
@@ -254,11 +270,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             sent,
             failures,
         });
-    } catch (err) {
+    } catch (err: any) {
         // Sweep #1 finding [70]: sin `details` en el response.
         console.error('Error en cron invitacion-resenas:', err);
+        await ctx.recordEnd('error', { message: String(err?.message || err) });
         return res.status(500).json({ error: 'Internal error' });
     }
 }
 
-export default wrapApiHandlerWithSentry(handler, '/api/cron/invitacion-resenas');
+export default wrapApiHandlerWithSentry(withCronRun('invitacion-resenas', handler), '/api/cron/invitacion-resenas');

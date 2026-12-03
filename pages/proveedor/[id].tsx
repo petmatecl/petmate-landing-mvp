@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { isPreOptimizedHost } from '../../lib/imageOptimizer';
 import { useRouter } from 'next/router';
-import { GetServerSideProps } from 'next';
+import { GetStaticPaths, GetStaticProps } from 'next';
 import ShareButtons from '../../components/Share/ShareButtons';
 import { getOgImageUrl, getCanonicalUrl } from '../../lib/shareUrl';
 import { supabase } from '../../lib/supabaseClient';
@@ -841,7 +841,37 @@ export default function ProveedorPage({ proveedor, servicios, globalRatingPromed
     );
 }
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
+// Sprint PERF F5 (2026-11-27) — ISR con revalidate 60s + on-demand via
+// /api/revalidate/proveedor. Ninguna prop del gSSP dependía del user logueado;
+// favoritos y ownership son client-side. Perfiles suspendidos / sin proveedor
+// → notFound:true → Next cachea el 404.
+//
+// Sprint CACHE-FICHAS (2026-12-01 post-deploy caché frío) — pre-genera todas
+// las fichas de proveedores aprobados en build. Pre-sprint:
+// `paths: []` + `fallback: 'blocking'` → cada ficha se generaba on-demand
+// en el PRIMER hit post-deploy, con TTFB ~1.5s de penalización por el
+// gSSP bloqueante (fetch Supabase + render). Con varios merges diarios +
+// reset de caché ISR en cada deploy, los primeros usuarios post-merge
+// pagaban esa penalty. Post-sprint: build adds ~40s (54 páginas totales),
+// primera visita HIT inmediato. `fallback: 'blocking'` sigue para
+// proveedores nuevos aprobados entre builds.
+export const getStaticPaths: GetStaticPaths = async () => {
+    try {
+        const { data, error } = await supabase
+            .from('proveedores_publicos')
+            .select('id');
+        if (error || !data) return { paths: [], fallback: 'blocking' };
+        return {
+            paths: data.map(p => ({ params: { id: p.id } })),
+            fallback: 'blocking',
+        };
+    } catch (err) {
+        console.error('[getStaticPaths proveedor] fetch failed:', err);
+        return { paths: [], fallback: 'blocking' };
+    }
+};
+
+export const getStaticProps: GetStaticProps = async (context) => {
     const { id } = context.params as { id: string };
 
     try {
@@ -864,7 +894,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
             .maybeSingle();
 
         if (provError || !proveedor) {
-            return { notFound: true };
+            return { notFound: true, revalidate: 60 };
         }
 
         // Defense-in-depth: la vista proveedores_publicos ya devuelve lat/lng
@@ -878,32 +908,46 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
         proveedor.lat = latPublica;
         proveedor.lng = lngPublica;
 
-        const { data: rawServices } = await supabase
-            .from('servicios_publicados')
-            .select(`
-                id, titulo, descripcion, precio_desde, precio_hasta, unidad_precio, fotos, destacado,
-                visitas_total, visitas_mes, favoritos_total, detalles,
-                categorias_servicio!inner (nombre, slug, icono)
-            `)
-            .eq('proveedor_id', id)
-            .eq('activo', true);
-
-        const { data: evaluaciones } = await supabase
-            .from('evaluaciones')
-            .select('rating, servicio_id')
-            .eq('proveedor_id', id)
-            .eq('estado', 'aprobado');
-
-        // Diplomas aprobados (tabla `certificaciones`). RLS ya filtra
-        // estado='aprobado' via policy public_read_approved_cert, pero
-        // filtro explicito por defensa en profundidad — si la RLS se
-        // deshabilita / modifica, este SSR sigue sin exponer pendientes.
-        const { data: certificacionesAprobadasRaw } = await supabase
-            .from('certificaciones')
-            .select('id, titulo, institucion, anio, documento_url')
-            .eq('proveedor_id', id)
-            .eq('estado', 'aprobado')
-            .order('created_at', { ascending: false });
+        // Sprint PERF F1 (2026-11-27) — las 4 queries dependientes solo del
+        // `id` del proveedor se paralelizan con Promise.all (eran 4 round-trips
+        // serializados a PostgREST, ~1 s adicional). La diplomas query
+        // conserva el `order('created_at')` que la hacía ordenada.
+        const [
+            { data: rawServices },
+            { data: evaluaciones },
+            { data: certificacionesAprobadasRaw },
+            { count: contactosCount },
+        ] = await Promise.all([
+            supabase
+                .from('servicios_publicados')
+                .select(`
+                    id, titulo, descripcion, precio_desde, precio_hasta, unidad_precio, fotos, destacado,
+                    visitas_total, visitas_mes, favoritos_total, detalles,
+                    categorias_servicio!inner (nombre, slug, icono)
+                `)
+                .eq('proveedor_id', id)
+                .eq('activo', true),
+            supabase
+                .from('evaluaciones')
+                .select('rating, servicio_id')
+                .eq('proveedor_id', id)
+                .eq('estado', 'aprobado'),
+            // Diplomas aprobados (tabla `certificaciones`). RLS ya filtra
+            // estado='aprobado' via policy public_read_approved_cert, pero
+            // filtro explicito por defensa en profundidad — si la RLS se
+            // deshabilita / modifica, este SSR sigue sin exponer pendientes.
+            supabase
+                .from('certificaciones')
+                .select('id, titulo, institucion, anio, documento_url')
+                .eq('proveedor_id', id)
+                .eq('estado', 'aprobado')
+                .order('created_at', { ascending: false }),
+            // Contact count (all time).
+            supabase
+                .from('contactos')
+                .select('*', { head: true, count: 'exact' })
+                .eq('proveedor_id', id),
+        ]);
         const certificacionesAprobadas: CertificacionPublica[] = certificacionesAprobadasRaw || [];
 
         let globalRatingPromedio = 0;
@@ -949,12 +993,6 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
             });
         }
 
-        // Contact count (all time)
-        const { count: contactosCount } = await supabase
-            .from('contactos')
-            .select('*', { head: true, count: 'exact' })
-            .eq('proveedor_id', id);
-
         // Visitas totales agregadas de todos los servicios activos del
         // proveedor. Se computa en JS sobre rawServices (que ya viene con
         // visitas_total + filtro activo=true) — evita una query SUM extra.
@@ -973,11 +1011,12 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
         };
 
         return {
-            props: { proveedor: proveedorSanitizado, servicios, globalRatingPromedio, globalTotalEvaluaciones, contactosCount: contactosCount || 0, certificacionesAprobadas, visitasTotalProveedor }
+            props: { proveedor: proveedorSanitizado, servicios, globalRatingPromedio, globalTotalEvaluaciones, contactosCount: contactosCount || 0, certificacionesAprobadas, visitasTotalProveedor },
+            revalidate: 60,
         };
 
     } catch (e) {
-        console.error('Error en getServerSideProps de proveedor', e);
-        return { notFound: true };
+        console.error('Error en getStaticProps de proveedor', e);
+        return { notFound: true, revalidate: 60 };
     }
 };

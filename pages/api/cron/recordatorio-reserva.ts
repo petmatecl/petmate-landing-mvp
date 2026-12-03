@@ -53,13 +53,17 @@ import type React from 'react';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { resend } from '../../../lib/resend';
-import { skipIfNonProd } from '../../../lib/cronGuard';
+import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
+import { withCronRun } from '../../../lib/cronRuns';
 import {
     formatRangoNoches, formatRangoNochesPartes, ymdChile,
     formatFechaSinHora, formatHoraCorta, formatBloqueHorarioSinFecha,
 } from '../../../lib/formatFecha';
 import { resolverDonde } from '../../../lib/emails/resolvers';
 import { RecordatorioReservaEmail } from '../../../components/Emails/RecordatorioReservaEmail';
+import { hasOptedOut } from '../../../lib/emailOptOuts';
+import { buildUnsubscribeUrl } from '../../../lib/emails/unsubscribeUrl';
+import { buildUnsubscribeHeaders } from '../../../lib/emails/unsubscribeHeaders';
 
 const BATCH_LIMIT = 30;
 const SUB_BATCH = 5;
@@ -95,27 +99,17 @@ type Elegible = {
     checkOutHora: string | null;
 };
 
-async function handler(req: NextApiRequest, res: NextApiResponse) {
-    if (req.method !== 'GET' && req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
-    }
-
-    // Auth por secret (Vercel Cron manda Bearer; header alternativo para
-    // smoke manual). Alineado con `invitacion-resenas.ts`.
-    const authHeader = req.headers.authorization;
-    const secret = req.headers['x-cron-secret'] || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
-    if (!process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
-        return res.status(401).json({ error: 'Unauthorized' });
-    }
+async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordEnd: (status: 'success'|'error'|'skipped_env'|'skipped_guard', details?: Record<string, unknown>|null) => Promise<void> }) {
+    if (!validateCronRequest(req, res)) { await ctx.recordEnd('skipped_guard', { reason: 'validateCronRequest' }); return; }
 
     const bypassEnv = req.query.bypassEnv === '1';
-    if (!bypassEnv && skipIfNonProd(req, res)) return;
+    if (!bypassEnv && skipIfNonProd(req, res)) { await ctx.recordEnd('skipped_env', { env: process.env.VERCEL_ENV ?? 'unknown' }); return; }
 
     const dryRun = req.query.dryRun === '1';
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!supabaseUrl || !serviceKey) return res.status(500).json({ error: 'Missing config' });
+    if (!supabaseUrl || !serviceKey) { await ctx.recordEnd('error', { reason: 'missing_config' }); return res.status(500).json({ error: 'Missing config' }); }
     const supabaseAdmin = createClient(supabaseUrl, serviceKey);
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.pawnecta.com';
 
@@ -312,6 +306,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         }
 
         if (dryRun) {
+            await ctx.recordEnd('success', { dryRun: true, candidates: candidatos?.length ?? 0, elegibles: elegibles.length });
             return res.status(200).json({
                 success: true,
                 dryRun: true,
@@ -498,6 +493,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             timestamp: new Date().toISOString(),
         });
 
+        await ctx.recordEnd('success', {
+            candidates: candidatos?.length ?? 0,
+            eligible: elegibles.length,
+            sentTutor,
+            sentProveedor,
+            failures: failures.length,
+        });
         return res.status(200).json({
             success: true,
             now: new Date(nowMs).toISOString(),
@@ -506,8 +508,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             sent: { tutor: sentTutor, proveedor: sentProveedor },
             failures,
         });
-    } catch (err) {
+    } catch (err: any) {
         console.error('Error en cron recordatorio-reserva:', err);
+        await ctx.recordEnd('error', { message: String(err?.message || err) });
         return res.status(500).json({ error: 'Internal error' });
     }
 }
@@ -539,7 +542,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 //
 // Otros 2 candidatos anotados en BACKLOG como "aplicar solo si aparece
 // caso concreto sin traza" (notifications/create, disponibilidad-noches).
-export default wrapApiHandlerWithSentry(handler, '/api/cron/recordatorio-reserva');
+export default wrapApiHandlerWithSentry(withCronRun('recordatorio-reserva', handler), '/api/cron/recordatorio-reserva');
 
 // ----------------------------------------------------------------------------
 // enviarRecordatorio — envía email (via Resend con RecordatorioReservaEmail
@@ -553,6 +556,16 @@ async function enviarRecordatorio(
     siteUrl: string,
 ): Promise<void> {
     const esTutor = destinatario === 'tutor';
+    // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 (2026-12-01) — chequeo opt-out
+    // previo al send. Category='recordatorios'. Si el destinatario (tutor o
+    // proveedor) hizo opt-out, el cron skippea su envío + la marca de este
+    // destinatario queda NULL (se re-intentará mañana — pero re-fallará
+    // mientras opt-out esté activo).
+    const destinatarioAuthId = esTutor ? e.tutor.authId : e.proveedor.authId;
+    if (await hasOptedOut(destinatarioAuthId, 'recordatorios', supabaseAdmin)) {
+        console.log('[recordatorio-reserva] skipped opt_out', { agendamientoId: e.agendamientoId, destinatario });
+        return;
+    }
     const to = esTutor ? e.tutor.email : e.proveedor.email;
     const nombreDestinatario = esTutor ? e.tutor.nombre : e.proveedor.nombre;
     const nombreOtro = esTutor ? e.proveedor.nombre : e.tutor.nombre;
@@ -592,10 +605,16 @@ async function enviarRecordatorio(
         ? `Se coordina por chat con ${nombreOtro}`
         : e.donde;
 
+    // Sprint EMAILS-UNSUBSCRIBE-UNIFIED PR 2 — link opt-out firmado
+    // + header List-Unsubscribe RFC 2369. authId del destinatario.
+    const unsubscribeUrl = buildUnsubscribeUrl(destinatarioAuthId, 'recordatorios');
+    const unsubscribeHeaders = buildUnsubscribeHeaders(unsubscribeUrl);
+
     await resend.emails.send({
         from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
         to,
         subject: emailSubject,
+        ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
         react: RecordatorioReservaEmail({
             destinatario,
             familia: e.familia,
@@ -610,6 +629,7 @@ async function enviarRecordatorio(
             donde,
             copyCancelacion,
             panelUrl,
+            unsubscribeUrl,
         }) as React.ReactElement,
     });
 

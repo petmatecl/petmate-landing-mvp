@@ -3,23 +3,13 @@ import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { createClient } from '@supabase/supabase-js';
 import { resend } from '../../../lib/resend';
 import { escapeHtml } from '../../../lib/sanitize';
-import { skipIfNonProd } from '../../../lib/cronGuard';
+import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
 import { logSupabaseError } from '../../../lib/logSupabaseError';
+import { withCronRun } from '../../../lib/cronRuns';
 
-async function handler(req: NextApiRequest, res: NextApiResponse) {
-    if (req.method !== 'GET' && req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
-    }
-
-    if (skipIfNonProd(req, res)) return;
-
-    // Secure with a shared secret
-    // Vercel Cron sends Authorization: Bearer <secret>
-    const authHeader = req.headers.authorization;
-    const secret = req.headers['x-cron-secret'] || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
-    if (!process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
-        return res.status(401).json({ error: 'Unauthorized' });
-    }
+async function handler(req: NextApiRequest, res: NextApiResponse, ctx: { recordEnd: (status: 'success'|'error'|'skipped_env'|'skipped_guard', details?: Record<string, unknown>|null) => Promise<void> }) {
+    if (!validateCronRequest(req, res)) { await ctx.recordEnd('skipped_guard', { reason: 'validateCronRequest' }); return; }
+    if (skipIfNonProd(req, res)) { await ctx.recordEnd('skipped_env', { env: process.env.VERCEL_ENV ?? 'unknown' }); return; }
 
     const supabaseAdmin = createClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -111,13 +101,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             sent++;
         }
 
+        await ctx.recordEnd('success', { sent });
         return res.status(200).json({ success: true, sent });
 
-    } catch (err) {
+    } catch (err: any) {
         // Sweep #1 finding [70]: sin `details` en el response.
         console.error('Error en cron recordatorio-mensajes:', err);
+        await ctx.recordEnd('error', { message: String(err?.message || err) });
         return res.status(500).json({ error: 'Internal error' });
     }
 }
 
-export default wrapApiHandlerWithSentry(handler, '/api/cron/recordatorio-mensajes');
+export default wrapApiHandlerWithSentry(withCronRun('recordatorio-mensajes', handler), '/api/cron/recordatorio-mensajes');

@@ -1,7 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { wrapApiHandlerWithSentry } from '@sentry/nextjs';
 import { createClient } from '@supabase/supabase-js';
-import { skipIfNonProd } from '../../../lib/cronGuard';
+import { skipIfNonProd, validateCronRequest } from '../../../lib/cronGuard';
+import { recordCronRunStart, recordCronRunEnd } from '../../../lib/cronRuns';
 
 /**
  * Cron: resetea visitas_mes a 0 en servicios_publicados y proveedores.
@@ -11,38 +12,44 @@ import { skipIfNonProd } from '../../../lib/cronGuard';
  *   Authorization: Bearer ${CRON_SECRET}  (Vercel cron)
  *   o x-cron-secret: ${CRON_SECRET}        (manual / external scheduler)
  */
+const CRON_NAME = 'reset-visitas-mes';
+
 async function handler(req: NextApiRequest, res: NextApiResponse) {
-    if (req.method !== 'GET' && req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
-    }
-
-    if (skipIfNonProd(req, res)) return;
-
-    const authHeader = req.headers.authorization;
-    const secret = req.headers['x-cron-secret'] || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
-    if (!process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
-        return res.status(401).json({ error: 'Unauthorized' });
-    }
-
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!supabaseUrl || !serviceKey) {
-        return res.status(500).json({ error: 'Missing config' });
+    const supabaseAdmin = (supabaseUrl && serviceKey) ? createClient(supabaseUrl, serviceKey) : null;
+
+    // Record start aunque los guards rechacen — para distinguir
+    // "no corrió" de "corrió + skipped" en cron_runs.
+    const runId = supabaseAdmin ? await recordCronRunStart(CRON_NAME, supabaseAdmin) : null;
+
+    if (!validateCronRequest(req, res)) {
+        if (supabaseAdmin) await recordCronRunEnd(runId, 'skipped_guard', { reason: 'validateCronRequest' }, supabaseAdmin);
+        return;
+    }
+    if (skipIfNonProd(req, res)) {
+        if (supabaseAdmin) await recordCronRunEnd(runId, 'skipped_env', { env: process.env.VERCEL_ENV ?? 'unknown' }, supabaseAdmin);
+        return;
     }
 
-    const supabaseAdmin = createClient(supabaseUrl, serviceKey);
+    if (!supabaseAdmin) {
+        return res.status(500).json({ error: 'Missing config' });
+    }
 
     try {
         const { data, error } = await supabaseAdmin.rpc('reset_visitas_mes');
 
         if (error) {
             console.error('[cron/reset-visitas-mes] RPC error:', error);
+            await recordCronRunEnd(runId, 'error', { message: error.message }, supabaseAdmin);
             return res.status(500).json({ error: 'Internal error' });
         }
 
+        await recordCronRunEnd(runId, 'success', { rows_affected: data ?? 0 }, supabaseAdmin);
         return res.status(200).json({ ok: true, rows_affected: data ?? 0 });
     } catch (err: any) {
         console.error('[cron/reset-visitas-mes] failed:', err);
+        await recordCronRunEnd(runId, 'error', { message: String(err?.message || err) }, supabaseAdmin);
         return res.status(500).json({ error: 'Internal error' });
     }
 }

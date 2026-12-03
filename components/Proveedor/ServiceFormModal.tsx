@@ -28,6 +28,7 @@ import { categoriaAdmiteAgendaF1, esCategoriaMultiDia, sustantivoAgendaPorCatego
 import { nochesEntre } from '../../lib/formatFecha';
 import { useModalDialog } from '../../lib/useModalDialog';
 import { trackEvent } from '../../lib/gtag';
+import { revalidateServicio } from '../../lib/revalidate';
 
 // Fase 1 agenda con disponibilidad real — Incremento 2A.
 // Constantes del editor semanal. Duracion en minutos: opciones canonicas
@@ -1241,6 +1242,14 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                 }
             }
 
+            // Sprint PERF F5 (2026-11-27) — on-demand revalidation de la ficha
+            // pública del servicio recién creado/editado. Fire-and-forget: si
+            // falla, la caché auto-expira en 60s. revalidateServicio también
+            // revalida /proveedor/{id} (agregados visitas/favoritos).
+            if (savedServicioId) {
+                void revalidateServicio(savedServicioId, supabase);
+            }
+
             return true;
         })();
 
@@ -1697,7 +1706,7 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
     );
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto" style={{ paddingBottom: 'calc(1rem + var(--cookie-banner-h, 0px))' }}>
             <div
                 ref={dialogContainerRef}
                 role="dialog"

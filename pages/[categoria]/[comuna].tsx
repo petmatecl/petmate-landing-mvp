@@ -243,10 +243,13 @@ export default function CategoriaComuna({ categoria, comuna, services, errorLoad
 }
 
 export const getStaticPaths: import('next').GetStaticPaths = async () => {
-    // Legacy slugs (hospedaje, visita-domicilio) se redirigen a /cuidado/<comuna> via next.config.js
+    // Legacy slugs (hospedaje, visita-domicilio) se redirigen a /cuidado/<comuna> via next.config.js.
+    // Sprint SERVICIOS-FUNERARIOS (2026-12-01) PR 4 — agregado 'servicios-funerarios'
+    // post SQL prod.
     const categorias = [
         'cuidado', 'guarderia-diurna', 'paseo',
-        'peluqueria', 'adiestramiento', 'veterinaria', 'traslado'
+        'peluqueria', 'adiestramiento', 'veterinaria', 'traslado',
+        'servicios-funerarios',
     ];
     const paths = [];
     for (const cat of categorias) {
