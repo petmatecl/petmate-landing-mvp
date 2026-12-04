@@ -215,7 +215,7 @@ export default function CookieBanner() {
                         {/* Marketing */}
                         <ConsentRow
                             title="Marketing"
-                            description="Pixels de redes sociales (Meta, TikTok) para medir efectividad de campañas. Actualmente no estamos cargando ninguno."
+                            description="Incluye el Pixel de Meta (Facebook e Instagram) para medir el desempeño de nuestras campañas. Si lo rechazas, no se carga."
                             checked={draftPrefs.marketing}
                             onToggle={() => setDraftPrefs(p => ({ ...p, marketing: !p.marketing }))}
                         />

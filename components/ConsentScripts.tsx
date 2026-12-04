@@ -1,9 +1,9 @@
 import Script from 'next/script';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { useConsent } from '../lib/useConsent';
 import { GA_TRACKING_ID, pageview } from '../lib/gtag';
-import { META_PIXEL_ID, META_PIXEL_ENABLED, trackPageView as metaPageView } from '../lib/metaPixel';
+import { META_PIXEL_ID, META_PIXEL_ENABLED, trackPageView as metaPageView, revokeMetaConsent } from '../lib/metaPixel';
 
 /**
  * Sprint ga4-revert (2026-08-14) — REVERT del patrón atómico del sprint
@@ -63,6 +63,28 @@ export default function ConsentScripts() {
         };
     }, [hasMarketing, router.events]);
 
+    // Sprint META-PIXEL revisión PO (2026-12-04) — al retirar el consent
+    // de marketing, no basta con dejar de disparar PageView: el script
+    // `fbevents.js` sigue cargado en memoria. Hacemos `fbq('consent',
+    // 'revoke')` + `location.reload()` para que la próxima sesión
+    // arranque sin el script. Solo corre cuando `hasMarketing` pasa de
+    // `true` a `false` dentro del lifecycle del componente (no en el
+    // primer mount con hasMarketing=false — ese caso ya está cubierto
+    // por el gate del `<Script>` abajo que no se monta).
+    const prevMarketingRef = useRef<boolean | null>(null);
+    useEffect(() => {
+        if (!META_PIXEL_ENABLED) return;
+        const prev = prevMarketingRef.current;
+        prevMarketingRef.current = hasMarketing;
+        // Solo actuar cuando transición de true → false (revoke).
+        if (prev === true && hasMarketing === false) {
+            revokeMetaConsent();
+            if (typeof window !== 'undefined') {
+                window.location.reload();
+            }
+        }
+    }, [hasMarketing]);
+
     return (
         <>
             {hasAnalytics && GA_TRACKING_ID && (
@@ -87,13 +109,23 @@ export default function ConsentScripts() {
                     />
                 </>
             )}
-            {/* Sprint META-PIXEL (2026-12-03) — Pixel de Meta para
-                CompleteRegistration (proveedor/tutor). Carga solo cuando
-                hay consent marketing + está habilitado (prod + ID
-                presente). El script inline llama `fbq('init', ID)` y
-                `fbq('track', 'PageView')` del primer page load; los
-                PageView siguientes los dispara el useEffect de arriba
-                via router.events.routeChangeComplete. */}
+            {/* Sprint META-PIXEL (2026-12-03, revisión PO 2026-12-04) —
+                Pixel de Meta para CompleteRegistration (proveedor/tutor).
+                Carga solo cuando hay consent marketing + está habilitado
+                (prod + ID presente). Secuencia estricta del inline init:
+
+                  1. Bootstrap de `fbq` (stub oficial Meta).
+                  2. `fbq('consent', 'grant')` ANTES del init (el user
+                     aceptó marketing en el banner).
+                  3. `fbq('set', 'autoConfig', false, <ID>)` — desactiva
+                     la recolección automática del pixel. Solo salen los
+                     eventos que el código dispara explícitamente (sin
+                     clicks de botones ni metadatos de la página).
+                  4. `fbq('init', <ID>)`.
+                  5. `fbq('track', 'PageView')` del primer page load.
+
+                Los PageView siguientes los dispara el useEffect de arriba
+                via `router.events.routeChangeComplete`. */}
             {hasMarketing && META_PIXEL_ENABLED && META_PIXEL_ID && (
                 <>
                     <Script
@@ -102,6 +134,8 @@ export default function ConsentScripts() {
                         dangerouslySetInnerHTML={{
                             __html: `
                                 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+                                fbq('consent', 'grant');
+                                fbq('set', 'autoConfig', false, '${META_PIXEL_ID}');
                                 fbq('init', '${META_PIXEL_ID}');
                                 fbq('track', 'PageView');
                             `,

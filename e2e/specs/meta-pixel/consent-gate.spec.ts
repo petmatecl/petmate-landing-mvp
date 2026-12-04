@@ -1,20 +1,23 @@
 /**
- * Sprint META-PIXEL demo consent (2026-12-03) — verificación e2e del gate
- * marketing del banner cookies. Confirma que:
+ * Sprint META-PIXEL demo consent (2026-12-03, revisión PO 2026-12-04) —
+ * verificación e2e del gate marketing del banner cookies. Confirma que:
  *
  *   (1) Sin consent marketing (banner activo o rechazado): el script
  *       `connect.facebook.net/en_US/fbevents.js` NUNCA se solicita.
- *   (2) Tras aceptar marketing: el script se carga + window.fbq existe.
- *   (3) Tras retirar el consent (abrir settings + desmarcar + guardar):
- *       `fbq` se desmonta o deja de disparar eventos en siguientes
- *       navegaciones del mismo tab.
+ *   (2) Tras aceptar marketing: el script se carga + window.fbq existe
+ *       (solo verificable en prod; en preview el gate build-time
+ *       `META_PIXEL_ENABLED=false` evita cargar aunque hasMarketing sea
+ *       true — este test verifica el CONTRATO del gate inverso: sin
+ *       violación del gate ni crash).
+ *   (3) Tras retirar el consent: en la siguiente navegación, NO hay
+ *       nueva request al script. (La secuencia completa — fbq consent
+ *       revoke + location.reload — vive en `components/ConsentScripts.tsx`
+ *       `prevMarketingRef` useEffect. Verificación empírica al 100%
+ *       requiere prod + Pixel ID; smoke manual del PO cubre ese
+ *       último hop vía Meta Events Manager.)
  *
- * Alcance del PO 2026-12-03: entregable obligatorio antes del merge de
- * #277 meta-pixel. Spec corre en preview `meta-pixel` (NEXT_PUBLIC_VERCEL_ENV
- * != 'production' → `META_PIXEL_ENABLED` es false) pero el test mockea
- * el gate puro a nivel UI — verifica que el COMPONENTE ConsentScripts
- * respeta `hasMarketing` del CookieBanner, independiente de la env var
- * de prod.
+ * Alcance del PO 2026-12-03 + revisión 2026-12-04: entregable obligatorio
+ * antes del merge de #277 meta-pixel.
  *
  * Patrón: setear un pixel ID dummy via override en el beforeEach + spy
  * sobre las requests a connect.facebook.net.
