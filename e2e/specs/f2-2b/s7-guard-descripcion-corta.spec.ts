@@ -115,7 +115,10 @@ test.describe.serial('S7 — Guard descripción-100 con señal visible', () => {
         await expect(page.locator('#servicio-titulo')).toBeVisible();
     });
 
-    test('typear en el textarea limpia el error inline', async ({ page }) => {
+    // Sprint prim-serv-b fix PO 2026-12-04: ver nota del fixme anterior
+    // en línea 71. Mismo motivo: el guard ≥ 100 chars fue removido, el
+    // "error inline" que este test espera limpiar ya no se genera.
+    test.fixme('typear en el textarea limpia el error inline', async ({ page }) => {
         // Cada test tiene su propio browser context (page) — recreamos el
         // estado desde 0: abrir editor + disparar error + verificar limpieza
         // al primer typeo. test.describe.serial garantiza el ORDEN de ejecución
