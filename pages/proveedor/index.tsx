@@ -11,6 +11,7 @@ import { useProveedorStats } from '../../lib/useProveedorStats';
 import { runReadQuery } from '../../lib/supabaseReadQuery';
 import RoleGuard from '../../components/Shared/RoleGuard';
 import ServiceFormModal from '../../components/Proveedor/ServiceFormModal';
+import PrimerServicioWizard from '../../components/Proveedor/PrimerServicioWizard';
 import PrimerServicioCTA from '../../components/Proveedor/PrimerServicioCTA';
 import FotoRecordatorioBanner from '../../components/Proveedor/FotoRecordatorioBanner';
 import ShareButtons from '../../components/Share/ShareButtons';
@@ -53,6 +54,7 @@ import {
     Star, MessageSquare, BarChart, Edit, Trash2, Eye, Camera,
     Image as ImageIcon, Loader2, CheckCircle, XCircle, CheckCircle2, Circle, Upload, ExternalLink, X,
     Home, Sun, PawPrint, Scissors, Truck, Stethoscope, Dumbbell, MapPin, Calendar,
+    Palette, Flower2, BrainCircuit,
     ChevronDown,
     type LucideIcon
 } from 'lucide-react';
@@ -61,6 +63,10 @@ import {
 // ServiceDetailView. Reemplaza el render anterior `{servicio.categoria?.icono}`
 // que leakeaba el nombre del icono guardado en BD ("camera", "scissors")
 // como texto literal en la badge de la card.
+// Sprint fix-cat-reg (2026-12-04) — agregado etologia + retratos +
+// servicios-funerarios para que el icono en la badge de la card refleje
+// la categoría real cuando el proveedor tiene uno de los 3 slugs nuevos.
+// Fallback `Briefcase` en el call site cubre categorías no mapeadas.
 const SLUG_ICONS: Record<string, LucideIcon> = {
     cuidado: Home,
     guarderia: Sun,
@@ -69,7 +75,10 @@ const SLUG_ICONS: Record<string, LucideIcon> = {
     traslado: Truck,
     veterinario: Stethoscope,
     adiestramiento: Dumbbell,
+    etologia: BrainCircuit,
     fotografia: Camera,
+    retratos: Palette,
+    'servicios-funerarios': Flower2,
     // Aliases backwards-compat para servicios legacy con slug viejo.
     hospedaje: Home,
     domicilio: MapPin,
@@ -133,6 +142,9 @@ export default function ProveedorDashboard() {
 
     // Modals
     const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
+    // Sprint prim-serv-b (2026-12-04) — wizard corto para servicio NUEVO.
+    // ServiceFormModal queda para edición ("Agregar más detalles").
+    const [isPrimerServicioOpen, setIsPrimerServicioOpen] = useState(false);
     const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
 
     // Indicador de completitud del perfil: colapsado por default, descartable
@@ -272,8 +284,11 @@ export default function ProveedorDashboard() {
     // por sesión-nueva vía localStorage marker cuando 'sin_enviar'.
     // Ver CLAUDE.md > "Ejes independientes: estado vs verificacion_estado".
     const handlePublishClick = () => {
+        // Sprint prim-serv-b (2026-12-04) — click en "Publicar primer servicio"
+        // o "Publicar nuevo servicio" abre el wizard corto. ServiceFormModal
+        // queda reservado para edición ("Agregar más detalles").
         setEditingServiceId(null);
-        setIsServiceModalOpen(true);
+        setIsPrimerServicioOpen(true);
         trackEvent('publicar_modal_abierto');
     };
 
@@ -1707,9 +1722,10 @@ export default function ProveedorDashboard() {
                                                     </Link>
                                                     <button
                                                         onClick={() => { setEditingServiceId(servicio.id); setIsServiceModalOpen(true); }}
+                                                        aria-label="Agregar más detalles"
                                                         className="p-2 text-accent-600 hover:text-accent-700 hover:bg-accent-50 rounded-xl transition-colors tooltip flex items-center gap-1.5 text-sm font-semibold"
                                                     >
-                                                        <Edit size={16} /> <span className="hidden sm:inline">Editar</span>
+                                                        <Edit size={16} /> <span className="hidden sm:inline">Agregar más detalles</span>
                                                     </button>
                                                     <button
                                                         onClick={() => deleteService(servicio.id)}
@@ -1731,6 +1747,25 @@ export default function ProveedorDashboard() {
                                 proveedorId={proveedor.id}
                                 existingServiceId={editingServiceId}
                                 onSuccess={() => loadTabData('servicios', proveedor.id, proveedor.auth_user_id)}
+                            />
+
+                            {/* Sprint prim-serv-b (2026-12-04) — wizard corto
+                                para servicio NUEVO. ServiceFormModal queda
+                                para edición ("Agregar más detalles"). */}
+                            <PrimerServicioWizard
+                                isOpen={isPrimerServicioOpen}
+                                onClose={() => setIsPrimerServicioOpen(false)}
+                                proveedor={{
+                                    id: proveedor.id,
+                                    auth_user_id: proveedor.auth_user_id,
+                                    comuna: proveedor.comuna ?? null,
+                                    foto_perfil: proveedor.foto_perfil ?? null,
+                                    nombre_publico: proveedor.nombre_publico ?? null,
+                                }}
+                                onSuccess={() => {
+                                    setIsPrimerServicioOpen(false);
+                                    loadTabData('servicios', proveedor.id, proveedor.auth_user_id);
+                                }}
                             />
                         </div>
                     )}

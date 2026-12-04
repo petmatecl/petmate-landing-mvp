@@ -45,6 +45,7 @@ import { MODALIDAD_LABELS, esModalidadValida, type ModalidadCuidado } from '../.
 import {
     Star,
     Home, Sun, PawPrint, Scissors, Truck, Stethoscope, Dumbbell, MapPin, Grid2x2, Camera,
+    Palette, Flower2, BrainCircuit,
     Sparkles, X,
     Dog, Cat, FileText, Pencil, Calendar, ChevronDown, Clock, ClipboardList,
     LucideIcon
@@ -75,6 +76,9 @@ export interface ServiceDetailViewProps {
     globalRatingUnavailable?: boolean;
 }
 
+// Sprint fix-cat-reg (2026-12-04) — agregado etologia + retratos +
+// servicios-funerarios. Fallback `Grid2x2` cubre categorías nuevas sin
+// icono asignado.
 const SLUG_ICONS: Record<string, LucideIcon> = {
     cuidado: Home,
     guarderia: Sun,
@@ -83,7 +87,10 @@ const SLUG_ICONS: Record<string, LucideIcon> = {
     traslado: Truck,
     veterinario: Stethoscope,
     adiestramiento: Dumbbell,
+    etologia: BrainCircuit,
     fotografia: Camera,
+    retratos: Palette,
+    'servicios-funerarios': Flower2,
     // Aliases backwards-compat para servicios legacy con slug viejo.
     hospedaje: Home,
     domicilio: MapPin,
