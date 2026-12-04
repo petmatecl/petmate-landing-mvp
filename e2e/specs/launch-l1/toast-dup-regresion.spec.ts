@@ -70,17 +70,22 @@ test.describe.serial('L1-1 · Toast duplicado — regresión estructural', () =>
         await borrarServicioResiliente(supabase, servicio.id);
     });
 
-    test('acción desde modal dispara UN solo Toaster + UN solo toast (guard descripción)', async ({ page }) => {
+    test('acción desde modal dispara UN solo Toaster + UN solo toast (guard título)', async ({ page }) => {
         await abrirEditorServicio(page, servicio.titulo);
-        const textarea = page.locator('#servicio-descripcion');
-        await expect(textarea).toBeVisible();
-        const contenido = await textarea.inputValue();
-        expect(contenido.length).toBeLessThan(100);
+        // Clear título — el guard `!titulo.trim()` dispara toast.error
+        // ("El título es obligatorio."). Sprint prim-serv-b fix PO 2026-12-04
+        // removió el guard de descripción (ahora opcional en edit mode),
+        // antes este spec disparaba por "al menos 100 caracteres". Cambio al
+        // guard de título que sigue vigente — el fin del spec es validar
+        // "cero Toaster duplicado", no un guard específico.
+        const titleInput = page.locator('#servicio-titulo');
+        await expect(titleInput).toBeVisible();
+        await titleInput.fill('');
 
-        // Click Guardar — el guard 100 chars dispara EXACTAMENTE 1
-        // toast.error. Si hubiera un Toaster duplicado montado, sonner
-        // renderiza el toast en AMBOS viewports → 2 <li data-sonner-toast>
-        // simultáneos con el mismo texto. Este assert lo captura.
+        // Click Guardar — el guard título dispara EXACTAMENTE 1 toast.error.
+        // Si hubiera un Toaster duplicado montado, sonner renderiza el toast
+        // en AMBOS viewports → 2 <li data-sonner-toast> simultáneos con el
+        // mismo texto. Este assert lo captura.
         await clickGuardar(page);
 
         // (a) Filtro por texto único de este toast para no colisionar con
@@ -88,7 +93,7 @@ test.describe.serial('L1-1 · Toast duplicado — regresión estructural', () =>
         //     observable directo del bug: 2 Toasters montados ⇒ 2 toasts
         //     con este mismo texto simultáneamente.
         const toastsMatching = page.locator('li[data-sonner-toast]', {
-            hasText: /al menos 100 caracteres/i,
+            hasText: /título es obligatorio/i,
         });
         await expect(toastsMatching).toHaveCount(1, { timeout: 5_000 });
 
