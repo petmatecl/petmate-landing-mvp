@@ -2,10 +2,46 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { isPreOptimizedHost } from '../../lib/imageOptimizer';
-import { ShieldCheck, Star, Sparkles, CalendarCheck } from 'lucide-react';
+import {
+    ShieldCheck, Star, Sparkles, CalendarCheck,
+    Home, Sun, PawPrint, Scissors, Truck, Stethoscope, Dumbbell,
+    BrainCircuit, Camera, Palette, Flower2, LayoutGrid, type LucideIcon,
+} from 'lucide-react';
 import VisitCounter from '../Shared/VisitCounter';
 import FavoritoButton from '../Shared/FavoritoButton';
 import { getCampoMeta } from '../../lib/camposPorCategoria';
+
+// Sprint prim-serv-b bloqueante PO 2026-12-04 — reemplazo del fallback
+// Pexels (retrato de persona) por SVG con color categoría + ícono grande
+// cuando no hay fotos ni foto_perfil del proveedor. Eliminación del fallback
+// de archivo que exponía rostros de personas reales en fichas vacías.
+const SLUG_ICONS_FALLBACK: Record<string, LucideIcon> = {
+    cuidado: Home,
+    guarderia: Sun,
+    paseos: PawPrint,
+    peluqueria: Scissors,
+    traslado: Truck,
+    veterinario: Stethoscope,
+    adiestramiento: Dumbbell,
+    etologia: BrainCircuit,
+    fotografia: Camera,
+    retratos: Palette,
+    'servicios-funerarios': Flower2,
+};
+const SLUG_FALLBACK_COLORS: Record<string, string> = {
+    cuidado: 'bg-accent-100 text-accent-700',
+    paseos: 'bg-pink-100 text-pink-700',
+    peluqueria: 'bg-purple-100 text-purple-700',
+    adiestramiento: 'bg-amber-100 text-amber-700',
+    veterinario: 'bg-blue-100 text-blue-700',
+    guarderia: 'bg-orange-100 text-orange-700',
+    etologia: 'bg-indigo-100 text-indigo-700',
+    fotografia: 'bg-rose-100 text-rose-700',
+    retratos: 'bg-fuchsia-100 text-fuchsia-700',
+    traslado: 'bg-teal-100 text-teal-700',
+    'servicios-funerarios': 'bg-slate-200 text-slate-700',
+};
+const SLUG_FALLBACK_FALLBACK = 'bg-slate-100 text-slate-500';
 
 export interface ServiceResult {
     servicio_id: string;
@@ -72,9 +108,12 @@ interface Props {
 }
 
 export default function ServiceCard({ service, priority = false }: Props) {
-    // Use first photo of service, fallback to provider photo, fallback to generic
-    const defaultImage = "https://images.pexels.com/photos/733872/pexels-photo-733872.jpeg?auto=compress&cs=tinysrgb&w=600";
-    const coverImage = service.fotos?.[0] || service.proveedor_foto || defaultImage;
+    // Sprint prim-serv-b bloqueante PO 2026-12-04 — fallback NO es imagen de
+    // persona. Si no hay foto del servicio NI foto_perfil del proveedor,
+    // renderizamos un div con color de la categoría + ícono grande.
+    const coverImage = service.fotos?.[0] || service.proveedor_foto || null;
+    const FallbackIcon = SLUG_ICONS_FALLBACK[service.categoria_slug] ?? LayoutGrid;
+    const fallbackColors = SLUG_FALLBACK_COLORS[service.categoria_slug] ?? SLUG_FALLBACK_FALLBACK;
 
     return (
         <Link
@@ -100,28 +139,26 @@ export default function ServiceCard({ service, priority = false }: Props) {
                 />
             </div>
 
-            {/* Imagen Principal — Sprint perf-ficha (2026-11-12): migrado a
-                next/image para WebP auto + srcset responsivo. Grid de /explorar
-                tiene breakpoints 1/2/3 cols → sizes refleja ancho por viewport
-                para que mobile cargue ~100vw y desktop ~33vw en vez de la
-                imagen original 1200w. `loading="lazy"` nativo de Next cuando
-                priority=false (default). */}
-            <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
-                <Image
-                    src={coverImage}
-                    alt={service.titulo}
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    unoptimized={isPreOptimizedHost(coverImage)}
-                    priority={priority}
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                    onError={(e) => {
-                        const target = e.currentTarget as HTMLImageElement;
-                        if (target.src !== defaultImage) {
-                            target.src = defaultImage;
-                        }
-                    }}
-                />
+            {/* Imagen Principal — Sprint perf-ficha (2026-11-12): next/image
+                para WebP + srcset. Sprint prim-serv-b bloqueante PO 2026-12-04:
+                cuando no hay foto propia ni foto_perfil, fallback a div con
+                color categoría + ícono grande (NO imagen de archivo). */}
+            <div className={`relative aspect-[4/3] w-full overflow-hidden ${coverImage ? 'bg-slate-100' : fallbackColors}`}>
+                {coverImage ? (
+                    <Image
+                        src={coverImage}
+                        alt={service.titulo}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        unoptimized={isPreOptimizedHost(coverImage)}
+                        priority={priority}
+                        className="object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                ) : (
+                    <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                        <FallbackIcon size={80} strokeWidth={1.5} />
+                    </div>
+                )}
 
                 {/* Badge de Categoría Base */}
                 <div className="absolute top-3 left-3 z-10 bg-white/90 backdrop-blur-sm text-slate-700 text-xs font-medium px-3 py-1.5 rounded-full shadow-sm">
