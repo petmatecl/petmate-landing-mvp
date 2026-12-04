@@ -50,6 +50,26 @@ const SLUG_ICONS: Record<string, LucideIcon> = {
     'servicios-funerarios': Flower2,
 };
 
+// Mapa de colores por slug — mismos tonos que CategorySlider del slider-stl
+// (opción 1: círculos de color). Cuando la rama `slider-stl` mergee a main,
+// este mapa se reemplaza por `import { SLUG_COLORS } from '../Explore/CategorySlider'`.
+// Shape mínimo necesario acá: color del círculo del ícono + ring para el
+// tile seleccionado.
+const SLUG_CIRCLE_COLORS: Record<string, { circle: string; ring: string }> = {
+    cuidado: { circle: 'bg-accent-600', ring: 'ring-accent-600' },
+    paseos: { circle: 'bg-pink-600', ring: 'ring-pink-600' },
+    peluqueria: { circle: 'bg-purple-600', ring: 'ring-purple-600' },
+    adiestramiento: { circle: 'bg-amber-600', ring: 'ring-amber-600' },
+    veterinario: { circle: 'bg-blue-600', ring: 'ring-blue-600' },
+    guarderia: { circle: 'bg-orange-600', ring: 'ring-orange-600' },
+    etologia: { circle: 'bg-indigo-600', ring: 'ring-indigo-600' },
+    fotografia: { circle: 'bg-rose-600', ring: 'ring-rose-600' },
+    retratos: { circle: 'bg-fuchsia-600', ring: 'ring-fuchsia-600' },
+    traslado: { circle: 'bg-teal-600', ring: 'ring-teal-600' },
+    'servicios-funerarios': { circle: 'bg-slate-700', ring: 'ring-slate-700' },
+};
+const SLUG_CIRCLE_FALLBACK = { circle: 'bg-slate-500', ring: 'ring-slate-500' };
+
 // Mapa de mascotas default por categoría (plan punto 4).
 // Resto (cuidado, guarderia, veterinario, etologia, fotografia, retratos,
 // traslado, servicios-funerarios) → perros, gatos, aves.
@@ -65,7 +85,11 @@ function mascotasDefaultPorCategoria(slug: string): { perros: boolean; gatos: bo
 }
 
 // Unidades de precio sugeridas según categoría (preselección; el user la
-// puede cambiar). Mismo set que ServiceFormModal.
+// puede cambiar). La BD `servicios_publicados_unidad_precio_check` acepta
+// solo 10 valores literales — ver UNIDADES_PRECIO abajo. `'por servicio'`
+// NO está en la lista BD → el wizard debe elegir default que SÍ esté
+// (sprint prim-serv-b bloqueante PO 2026-12-04: funerarios reventaba
+// con CHECK violation 23514 porque `por servicio` no es aceptada).
 function unidadDefaultPorCategoria(slug: string): string {
     switch (slug) {
         case 'cuidado':
@@ -79,29 +103,33 @@ function unidadDefaultPorCategoria(slug: string): string {
         case 'guarderia':
             return 'por día';
         case 'veterinario':
+            return 'por consulta';
         case 'etologia':
-            return 'por sesión';
+            return 'por consulta';
         case 'adiestramiento':
             return 'por sesión';
         case 'traslado':
             return 'por viaje';
         case 'servicios-funerarios':
-            return 'por servicio';
+            return 'por obra';
         default:
-            return 'por servicio';
+            return 'por obra';
     }
 }
 
+// Valores aceptados por `servicios_publicados_unidad_precio_check` en BD.
+// Verificado prod + staging 2026-12-04. Si el PO quiere agregar `'por
+// servicio'`, requiere migration (relajación del CHECK).
 const UNIDADES_PRECIO = [
     'por hora',
     'por sesión',
+    'por consulta',
     'por paseo',
     'por día',
     'por noche',
     'por mes',
     'por visita',
     'por viaje',
-    'por servicio',
     'por obra',
 ];
 
@@ -146,6 +174,7 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
     const [otras, setOtras] = useState(true);
     const [mascotasTouched, setMascotasTouched] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState<string | null>(null);
 
     // Reset estado al abrir el wizard (si se cierra y reabre).
     useEffect(() => {
@@ -161,6 +190,7 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
         setOtras(true);
         setMascotasTouched(false);
         setSubmitting(false);
+        setSubmitError(null);
         setEditandoComuna(false);
         setEditandoMascotas(false);
     }, [isOpen, proveedor.comuna]);
@@ -227,6 +257,7 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
     async function handlePublicar() {
         if (!catSeleccionada || !puedeAvanzarPaso2 || !puedePublicar) return;
         setSubmitting(true);
+        setSubmitError(null);
         try {
             const payload = {
                 proveedor_id: proveedor.id,
@@ -252,9 +283,20 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
             if (error) {
                 Sentry.captureException(error, {
                     tags: { subsystem: 'primer-servicio-wizard', action: 'insert' },
-                    extra: { errorCode: error.code },
+                    extra: { errorCode: error.code, errorMessage: error.message },
                 });
-                toast.error('No pudimos publicar el servicio. Reintenta en unos segundos.');
+                // Mensaje accionable según el tipo de error:
+                // 23514 check_violation / 23502 not_null_violation / 23503 fkey violation
+                // → probable config BD; otros → genérico reintentar.
+                let msg = 'No pudimos publicar el servicio. Reintenta en unos segundos.';
+                if (error.code === '23514') {
+                    msg = 'Alguno de los datos no cumple con los valores aceptados. Revisa precio o unidad y vuelve a intentar.';
+                } else if (error.code === '23502') {
+                    msg = 'Falta un dato obligatorio. Revisa que título y precio estén completos.';
+                } else if (error.message?.toLowerCase().includes('rls') || error.code === '42501') {
+                    msg = 'No tienes permiso para publicar en este momento. Cierra sesión e inicia de nuevo.';
+                }
+                setSubmitError(msg);
                 setSubmitting(false);
                 return;
             }
@@ -264,7 +306,7 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
             Sentry.captureException(err, {
                 tags: { subsystem: 'primer-servicio-wizard', action: 'insert-catch' },
             });
-            toast.error('No pudimos publicar el servicio. Reintenta en unos segundos.');
+            setSubmitError('No pudimos conectar con el servidor. Verifica tu conexión e intenta de nuevo.');
             setSubmitting(false);
         }
     }
@@ -309,23 +351,30 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
                                     <Loader2 size={16} className="animate-spin" /> Cargando categorías…
                                 </div>
                             )}
-                            <div className="grid grid-cols-2 gap-3">
+                            {/* 2 cols mobile (scroll natural de página), 3 cols desktop
+                                para que las 11 categorías entren sin scroll interno. */}
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
                                 {categorias.map(cat => {
                                     const Icon = SLUG_ICONS[cat.slug] ?? LayoutGrid;
+                                    const colors = SLUG_CIRCLE_COLORS[cat.slug] ?? SLUG_CIRCLE_FALLBACK;
                                     const active = cat.id === categoriaId;
                                     return (
                                         <button
                                             key={cat.id}
                                             type="button"
                                             onClick={() => elegirCategoria(cat)}
-                                            className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-colors ${
+                                            className={`flex flex-col items-center gap-2 py-3 px-2 rounded-xl border bg-white transition-all ${
                                                 active
-                                                    ? 'border-accent-600 bg-accent-50 text-accent-900'
-                                                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                                                    ? `${colors.ring} ring-2 border-transparent shadow-sm`
+                                                    : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                                             }`}
                                         >
-                                            <Icon size={28} className={active ? 'text-accent-600' : 'text-slate-500'} />
-                                            <span className="text-sm font-medium text-center leading-tight">{cat.nombre}</span>
+                                            <span className={`inline-flex items-center justify-center w-11 h-11 rounded-full ${colors.circle}`}>
+                                                <Icon size={22} className="text-white" />
+                                            </span>
+                                            <span className="text-xs font-medium text-center leading-tight text-slate-800 line-clamp-2">
+                                                {cat.nombre}
+                                            </span>
                                         </button>
                                     );
                                 })}
@@ -390,7 +439,7 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
                     {step === 3 && catSeleccionada && (
                         <div>
                             <h3 className="text-base font-semibold text-slate-900 mb-1">Revisa y publica</h3>
-                            <p className="text-sm text-slate-600 mb-4">Revisa los datos antes de publicar. Comuna y mascotas tienen valores por defecto — puedes cambiarlos.</p>
+                            <p className="text-sm text-slate-600 mb-4">Completamos la comuna y las mascotas por ti. Cámbialas si no corresponde.</p>
 
                             <div className="space-y-3 bg-slate-50 rounded-xl p-4 border border-slate-200">
                                 <SummaryRow label="Categoría" value={catSeleccionada.nombre} icon={SLUG_ICONS[catSeleccionada.slug] ?? LayoutGrid} />
@@ -481,6 +530,16 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
                             <p className="mt-4 text-xs text-slate-500">
                                 Después puedes agregar fotos, descripción, horarios y más detalles desde &ldquo;Agregar más detalles&rdquo; en tu servicio publicado.
                             </p>
+
+                            {submitError && (
+                                <div
+                                    role="alert"
+                                    aria-live="polite"
+                                    className="mt-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800"
+                                >
+                                    {submitError}
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
