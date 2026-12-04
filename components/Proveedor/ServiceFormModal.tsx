@@ -657,44 +657,15 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
             return toast.error("El título es obligatorio.");
         }
         if (titulo.length > 80) return toast.error("El título es muy largo (máx. 80 caracteres).");
-        if (!descripcion.trim()) return toast.error("La descripción es obligatoria.");
-        // Sprint panel-prov-fixes (2026-08-27) — mínimo 100 caracteres.
-        // Fundamento decisión PO 2026-08-27: descripción del servicio es
-        // sobre QUÉ ofrece + CÓMO, distinto de la bio del proveedor
-        // (50 chars en register.tsx) que es sobre QUIÉN. 50 chars no
-        // alcanza para cubrir (i) qué incluye, (ii) cómo se hace,
-        // (iii) qué la diferencia. 100 es "una oración descriptiva con
-        // detalle mínimo" — piso razonable. Copy accionable, dice QUÉ
-        // escribir (no solo que falta), respetando requisito PO.
-        //
-        // Sprint f2-ci-fix (2026-09-09) — extender al patrón F2-2B-B (inline
-        // + scroll + focus + toast). Antes solo emitía toast → señal frágil
-        // (sonner dura ~4s; si el user no mira arriba se pierde). Ahora
-        // deja mensaje persistente bajo el textarea + scroll y focus para
-        // que el cursor caiga en el campo listo para editar.
-        if (descripcion.trim().length < 100) {
-            const msg = 'La descripción debe tener al menos 100 caracteres. Cuenta con qué incluye y cómo lo haces.';
-            setDescripcionError(msg);
-            // Foco PRIMERO con preventScroll:true (no dispara scroll propio
-            // del focus, evita competir con el scrollIntoView de abajo).
-            // Luego scrollIntoView smooth para centrar visualmente el
-            // textarea + su mensaje de error. Ambos con requestAnimation
-            // Frame para que el DOM ya haya pintado el inline error antes
-            // de mover cámara/cursor. Orden importa: si el scroll suave
-            // llega ANTES del focus, el scroll animation puede robar el
-            // foco al body en algunos browsers.
-            requestAnimationFrame(() => {
-                const el = document.getElementById('servicio-descripcion') as HTMLTextAreaElement | null;
-                el?.focus({ preventScroll: true });
-                el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            });
-            return toast.error(msg);
-        }
-        // Sprint share-prov anexo DESC-SEED-LEGACY (2026-11-12) — límite
-        // subido de 500 → 1000 chars (decisión PO 2026-11-11). El textarea
-        // tiene maxLength={1000} HTML native que impide escribir más allá,
-        // este guard es cinturón server-side simbólico (nunca debería
-        // dispararse en flujo normal).
+        // Sprint prim-serv-b fix PO 2026-12-04 — descripción y fotos pasan a
+        // ser OPCIONALES también en el modal completo (edit mode). El wizard
+        // corto ya los había hecho opcionales al crear; el modal completo se
+        // abre con "Agregar más detalles" sobre un servicio existente — exigir
+        // descripción ≥ 100 chars + ≥ 1 foto al guardar cambios parciales
+        // (ej. solo horario, solo agregar una foto) contradice el alcance
+        // del sprint. Guards previos (ver git blame): descripción obligatoria
+        // + mínimo 100 chars + al menos 1 foto. Removidos. Max 1000 chars
+        // se mantiene como sanity.
         if (descripcion.length > 1000) return toast.error("La descripción es muy larga (máx. 1000 caracteres).");
         if (!precioDesde) {
             trackEvent('publicar_error_validacion', { campo: 'precioDesde', seccion: 'precio' });
@@ -702,7 +673,6 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
         }
         if (!perros && !gatos && !otras) return toast.error("Selecciona al menos un tipo de mascota aceptada.");
         if (comunasCobertura.length === 0) return toast.error("Selecciona al menos una comuna de cobertura.");
-        if (fotos.length === 0) return toast.error("Agrega al menos una foto — los servicios con fotos reciben muchas más consultas.");
 
         // F1 agenda — validaciones (solo si opt-in Y la categoria admite F1).
         // El gate por categoria es defensivo: si el toggle F1 quedo en true
@@ -1871,7 +1841,7 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                                             Decisión PO 2026-08-27: NO agregar borde ámbar en blur —
                                             3 señales alcanzan, la 4ta molesta. */}
                                         <label htmlFor="servicio-descripcion" className="block text-sm font-medium text-slate-700 mb-1.5">
-                                            Descripción <span className="text-red-500">*</span> <span className="text-slate-500 font-normal">· mínimo 100 caracteres</span>
+                                            Descripción <span className="text-slate-500 font-normal">· opcional</span>
                                         </label>
                                         <textarea
                                             id="servicio-descripcion"
@@ -1908,25 +1878,20 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                                                 {descripcionError}
                                             </p>
                                         )}
-                                        {/* Sprint share-prov anexo DESC-SEED-LEGACY (2026-11-12) —
-                                            contador con 3 umbrales: amarillo si < 100 chars (falta
-                                            para el mínimo), amarillo si ≥ 900 (acerca al tope 1000),
-                                            rojo si ≥ 980 (muy cerca del tope), gris default. */}
+                                        {/* Sprint prim-serv-b fix PO 2026-12-04 — descripción opcional:
+                                            contador solo marca cercanía al tope (max 1000). Removido
+                                            el "faltan X para el mínimo" + umbral amarillo por < 100
+                                            del sprint DESC-SEED-LEGACY. */}
                                         <div
                                             className={`text-right text-xs mt-1 font-medium ${
                                                 descripcion.length >= 980
                                                     ? 'text-danger-600'
                                                     : descripcion.length >= 900
                                                         ? 'text-warning-700'
-                                                        : descripcion.trim().length < 100
-                                                            ? 'text-warning-700'
-                                                            : 'text-slate-500 font-normal'
+                                                        : 'text-slate-500 font-normal'
                                             }`}
                                         >
                                             {descripcion.length}/1000
-                                            {descripcion.trim().length < 100 && (
-                                                <span> · faltan {100 - descripcion.trim().length} para el mínimo</span>
-                                            )}
                                         </div>
                                     </div>
                                 </div>

@@ -59,7 +59,16 @@ test.describe.serial('S7 — Guard descripción-100 con señal visible', () => {
         await borrarServicioResiliente(supabase, servicio.id);
     });
 
-    test('descripción corta + Guardar → inline error visible, foco en textarea, cero PATCH', async ({ page }) => {
+    // Sprint prim-serv-b fix PO 2026-12-04: el guard "descripción ≥ 100
+    // chars" fue removido del ServiceFormModal (descripción + fotos pasaron
+    // a ser opcionales también en edit mode — el modal se abre con
+    // "Agregar más detalles" y exigir 100 chars al guardar cambios parciales
+    // contradecía el alcance). Este spec validaba inline error + cero PATCH
+    // tras click Guardar con descripción corta; con el guard removido, el
+    // save procede → spec obsoleto. Marcado fixme hasta decidir si se
+    // adapta a otro guard (ej. título obligatorio, el único guard de campo
+    // que sigue vigente) o se elimina.
+    test.fixme('descripción corta + Guardar → inline error visible, foco en textarea, cero PATCH', async ({ page }) => {
         // Interceptar PATCH/POST a servicios_publicados para el assert
         // "cero request de escritura". Un guard bien puesto NO debe dejar
         // pasar el save. Uso una lista de URLs matcheadas por el request
@@ -106,7 +115,10 @@ test.describe.serial('S7 — Guard descripción-100 con señal visible', () => {
         await expect(page.locator('#servicio-titulo')).toBeVisible();
     });
 
-    test('typear en el textarea limpia el error inline', async ({ page }) => {
+    // Sprint prim-serv-b fix PO 2026-12-04: ver nota del fixme anterior
+    // en línea 71. Mismo motivo: el guard ≥ 100 chars fue removido, el
+    // "error inline" que este test espera limpiar ya no se genera.
+    test.fixme('typear en el textarea limpia el error inline', async ({ page }) => {
         // Cada test tiene su propio browser context (page) — recreamos el
         // estado desde 0: abrir editor + disparar error + verificar limpieza
         // al primer typeo. test.describe.serial garantiza el ORDEN de ejecución
