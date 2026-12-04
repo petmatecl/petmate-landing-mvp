@@ -161,7 +161,40 @@ test.describe('pii-rest — RPC buscar_servicios (anon)', () => {
         }
     });
 
-    test('[PII-RPC-01] anon llama RPC: ningún proveedor_nombre tiene apellido crudo', async ({ request }) => {
+    test('[PII-RPC-01] anon llama RPC: ningún proveedor sin nombre_publico recibe apellido crudo', async ({ request }) => {
+        // Primero resolvemos qué proveedores tienen nombre_publico definido.
+        // Los que lo tienen reciben literalmente su alias público — si el
+        // proveedor eligió mostrarse como "Diego Fuentes", no es fuga, es
+        // su decisión. El leak real es: proveedor SIN nombre_publico y la
+        // RPC devuelve `proveedor_nombre = "Nombre Apellido"` del COALESCE.
+        const vistaUrl = `${SUPABASE_URL}/rest/v1/proveedores_publicos`
+            + `?select=id,nombre_publico`;
+        const vistaResp = await request.get(vistaUrl, {
+            headers: {
+                apikey: SUPABASE_ANON!,
+                Authorization: `Bearer ${SUPABASE_ANON}`,
+            },
+        });
+        expect(vistaResp.ok(), `GET vista devolvió ${vistaResp.status()}`).toBe(true);
+        const vista = (await vistaResp.json()) as Array<{
+            id: string; nombre_publico: string | null;
+        }>;
+        const sinPublico = new Set(
+            vista
+                .filter((v) => !v.nombre_publico?.trim())
+                .map((v) => v.id),
+        );
+        // Positivo del método: tiene que haber AL MENOS 1 proveedor sin
+        // nombre_publico para ejercer el predicado. Si todos tienen alias,
+        // el test pasa por vacío — detectarlo explícito.
+        expect(
+            sinPublico.size,
+            'Vista no tiene proveedores sin nombre_publico. El positivo-conocido '
+            + 'no se ejerce sin filas donde el RPC usa el fallback nombre+apellido. '
+            + 'Si todos los proveedores definen alias, la clase de fuga no aplica '
+            + '— confirmar y considerar fixme.',
+        ).toBeGreaterThan(0);
+
         const rpcUrl = `${SUPABASE_URL}/rest/v1/rpc/buscar_servicios`;
         const resp = await request.post(rpcUrl, {
             headers: {
@@ -181,11 +214,15 @@ test.describe('pii-rest — RPC buscar_servicios (anon)', () => {
             'RPC devolvió 0 servicios — positivo-conocido no se puede ejercer sin filas.',
         ).toBeGreaterThan(0);
 
-        // Negativo: ningún proveedor_nombre matchea el patrón de fuga.
-        const leaks = servicios.filter((s) => esLeakNombreRPC(s.proveedor_nombre));
+        // Negativo: predicado aplicado SOLO a servicios cuyo proveedor
+        // NO tiene nombre_publico definido. Los otros usan su alias
+        // literal — el proveedor eligió mostrar ese nombre.
+        const serviciosSinPublico = servicios.filter((s) => sinPublico.has(s.proveedor_id));
+        const leaks = serviciosSinPublico.filter((s) => esLeakNombreRPC(s.proveedor_nombre));
         expect(
             leaks,
-            `Fuga PII RPC: ${leaks.length} servicios devolvieron apellido crudo en proveedor_nombre. `
+            `Fuga PII RPC: ${leaks.length} servicios de proveedores SIN nombre_publico `
+            + `devolvieron apellido crudo en proveedor_nombre (deberían ser "Nombre I."). `
             + `Ejemplos: ${leaks.slice(0, 3).map((s) => `${s.proveedor_id}="${s.proveedor_nombre}"`).join(', ')}.`,
         ).toHaveLength(0);
     });
