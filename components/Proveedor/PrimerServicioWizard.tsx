@@ -269,8 +269,20 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-start justify-center sm:items-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Publicar primer servicio">
-            <div className="w-full max-w-lg bg-white sm:rounded-2xl shadow-xl flex flex-col max-h-screen sm:max-h-[90vh] min-h-screen sm:min-h-0">
+        <div
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-start justify-center sm:items-center p-0 sm:p-4"
+            style={{ paddingBottom: 'calc(0px + var(--cookie-banner-h, 0px))' }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Publicar primer servicio"
+        >
+            <div
+                className="w-full max-w-lg bg-white sm:rounded-2xl shadow-xl flex flex-col sm:max-h-[90vh] sm:min-h-0"
+                style={{
+                    maxHeight: 'calc(100vh - var(--cookie-banner-h, 0px))',
+                    minHeight: 'calc(100vh - var(--cookie-banner-h, 0px))',
+                }}
+            >
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 shrink-0">
                     <div>

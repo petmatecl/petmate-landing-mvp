@@ -7,6 +7,18 @@ el PO con bloques SQL de mínimo cambio. Código del PR #290 funciona con la
 vista + RPC vieja y con la nueva — cero regresión funcional observada en
 staging smoke (sin modificar consumers, solo migrations).
 
+**Lección del incidente**: la vista `proveedores_publicos` se reescribió el
+2026-12-01 para la feature Tiendas (sprint `tiendas-admin`, PR #287) añadiendo
+las 7 columnas `tienda_*` al retorno. Nadie, al tocarla, reparó en la columna
+`apellido_p` que estaba expuesta cruda a `anon`+`authenticated` desde la
+creación de la vista (junio 2026, sprint RLS-fix) — la pasada de ese PR fue
+"añadir columnas", no "auditar columnas existentes". **Todo cambio a una
+vista o RPC accesible por `anon`/`authenticated` incluye, obligatorio,
+revisar el conjunto completo de columnas con criterio de mínimo dato**: si
+una columna no tiene un uso público claramente justificado y el proveedor no
+eligió explícitamente mostrarla, se enmascara (inicial, redondeo, gate por
+flag `mostrar_*`) o se quita. La auditoría es del conjunto, no del delta.
+
 ### Fuga 1 — RPC `public.buscar_servicios`
 
 **Dato expuesto**: apellido legal completo (`proveedores.apellido_p`) del
@@ -16,10 +28,10 @@ Vector secundario: el WHERE del search por texto hacía ILIKE sobre
 `p.apellido_p` — un atacante podía encontrar al proveedor buscando por su
 apellido legal.
 
-**A quiénes afectaba**: a los proveedores aprobados **sin `nombre_publico`
-seteado** (22 de 30 en prod en el momento del fix). Los que tenían
-`nombre_publico` quedaban blindados por el COALESCE. La búsqueda por texto
-apellido sí afectaba a todos.
+**A quiénes afectaba**: los **22 proveedores aprobados sin `nombre_publico`
+seteado** en prod al momento del fix (de 30 aprobados totales). Los 8 que
+tenían `nombre_publico` quedaban blindados por el COALESCE. La búsqueda por
+texto apellido sí afectaba a todos.
 
 **Desde cuándo**: el `COALESCE(... || ' ' || apellido_p)` existe desde la
 creación del RPC `buscar_servicios` (sprint PAWNECTA explorer, post-F1).
@@ -68,14 +80,17 @@ ISR / redeploy para expulsar HTML cacheado con apellidos.
 inicial), accesible por `anon` y `authenticated` vía
 `GET /rest/v1/proveedores_publicos?select=id,nombre,apellido_p`.
 
-**A quiénes afectaba**: **todos los proveedores aprobados** — a diferencia
-de la fuga 1 que filtraba solo los sin `nombre_publico`, esta vista
-entregaba el apellido legal de todos los proveedores (34 de 35 aprobados en
-staging al momento del fix tenían apellido no vacío; en prod ~30 de 30).
+**A quiénes afectaba**: los **30 proveedores aprobados en prod** al momento
+del fix (todos). A diferencia de la fuga 1 que filtraba solo los sin
+`nombre_publico`, esta vista entregaba el apellido legal de TODOS los
+proveedores aprobados, incluso los que habían configurado un alias público.
 
 **Desde cuándo**: la vista nace en el RLS-fix de junio 2026 (ver comentario
 en `pages/index.tsx:946`). La columna `apellido_p` quedó como campo literal
-desde entonces — ~6 meses de exposición.
+desde entonces — ~6 meses de exposición. El 2026-12-01 la vista se reescribió
+en el sprint `tiendas-admin` (PR #287) para añadir las 7 columnas `tienda_*`,
+pero la pasada de ese PR no auditó las columnas existentes — oportunidad
+perdida de detectar la fuga (ver "Lección" al inicio del acta).
 
 **Cómo se detectó**: durante el audit post-fuga 1, revisión de todas las
 RPC/vistas con SELECT para anon+authenticated encontró `proveedores_publicos`

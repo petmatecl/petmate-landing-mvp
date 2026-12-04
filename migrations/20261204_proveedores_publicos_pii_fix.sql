@@ -68,6 +68,11 @@
 -- la definición original de prod capturada vía `pg_get_viewdef()` el
 -- 2026-12-04 antes del cambio.
 
+-- Bloque exacto aplicado en producción por el PO el 2026-12-04 ~20:18 UTC.
+-- Verificado via supabase-prod-ro: visibles=30, apellidos_completos=0,
+-- columnas=53, opciones={security_invoker=false}.
+BEGIN;
+
 CREATE OR REPLACE VIEW public.proveedores_publicos
 WITH (security_invoker = false) AS
 SELECT id,
@@ -129,3 +134,15 @@ SELECT id,
     tienda_lng
 FROM public.proveedores
 WHERE estado = 'aprobado'::text;
+
+COMMIT;
+
+SELECT
+  (SELECT COUNT(*) FROM public.proveedores_publicos) AS visibles_en_vista,
+  (SELECT COUNT(*) FROM public.proveedores_publicos
+    WHERE length(apellido_p) > 2) AS apellidos_completos,
+  (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'proveedores_publicos') AS columnas,
+  (SELECT COALESCE(reloptions::text, 'sin opciones') FROM pg_class
+    WHERE oid = 'public.proveedores_publicos'::regclass) AS opciones;
