@@ -1,84 +1,18 @@
--- Sprint fix-pii-rpc (2026-12-04) — bug de privacidad en RPC `buscar_servicios`.
+-- Rollback 2026-12-04 — restaura la versión ORIGINAL de prod capturada vía
+-- pg_get_functiondef(p.oid) el 2026-12-04 antes del fix PII de la RPC
+-- `buscar_servicios` (sprint fix-pii-rpc, PR #290).
 --
--- CAUSA: el RPC emitía
---   COALESCE(p.nombre_publico, p.nombre || ' ' || p.apellido_p) AS proveedor_nombre
--- → para los 22 proveedores prod con `nombre_publico IS NULL`, la respuesta
--- Supabase REST aterriza en el navegador del visitor con "Nombre Apellido_P"
--- literal. El enrich cliente (lib/enrichProveedorNombre.ts) override el string
--- en memoria con `displayName()` → DOM final correcto ("Nombre I."), PERO la
--- respuesta cruda ya está en DevTools Network tab. Visitor puede capturar
--- el apellido legal de cualquier proveedor via fetch a la RPC.
+-- Cuándo usarlo: solo si el fix introduce una regresión funcional inesperada
+-- en prod (counts/orden diferentes para alguna búsqueda que staging no cubrió).
+-- Si se ejecuta este rollback, la fuga PII vuelve a estar activa — notificar
+-- al PO en el mismo turno y re-planificar el fix.
 --
--- Afecta: /explorar, home slider recientes, landings categoría/comuna via ISR,
--- cualquier superficie que consuma buscar_servicios.
---
--- FIX: función SQL `display_name_sql()` que replica la lógica de
--- `lib/displayName.ts` ("Nombre I." cuando no hay nombre_publico). RPC
--- `buscar_servicios` retorna ese output directo. Cero PII en el envelope
--- REST desde el fondo. El enrich cliente sigue como defensa en profundidad.
---
--- APLICACIÓN:
---   - Staging: aplicado 2026-12-04 ~18:52 UTC (migration
---     display_name_sql_fn_and_buscar_servicios_pii_fix_20261204 via MCP rw).
---     Smoke: RPC retorna "QA P." para cuenta QA con nombre_publico NULL +
---     apellido_p 'PrimServ' (antes: "QA PrimServ").
---   - Producción: PENDIENTE del PO. Prioridad ALTA (bug de privacidad vivo).
---     Rollback: re-crear la RPC con el COALESCE antiguo (ver repo
---     migrations/* previas). Función `display_name_sql` puede quedar
---     instalada — es idempotente + sin side effects.
+-- CREATE OR REPLACE preserva los permisos existentes.
 
-CREATE OR REPLACE FUNCTION public.display_name_sql(
-  p_nombre_publico text,
-  p_nombre text,
-  p_apellido_p text
-) RETURNS text
-LANGUAGE sql
-IMMUTABLE
-AS $function$
-  SELECT
-    CASE
-      WHEN COALESCE(TRIM(p_nombre_publico), '') <> '' THEN TRIM(p_nombre_publico)
-      WHEN COALESCE(TRIM(p_nombre), '') = '' THEN 'Proveedor'
-      WHEN COALESCE(TRIM(p_apellido_p), '') <> '' THEN
-        split_part(TRIM(p_nombre), ' ', 1) || ' ' || UPPER(LEFT(TRIM(p_apellido_p), 1)) || '.'
-      WHEN array_length(string_to_array(TRIM(p_nombre), ' '), 1) >= 2 THEN
-        split_part(TRIM(p_nombre), ' ', 1) || ' ' || UPPER(LEFT(split_part(TRIM(p_nombre), ' ', 2), 1)) || '.'
-      ELSE
-        split_part(TRIM(p_nombre), ' ', 1)
-    END;
-$function$;
-
-GRANT EXECUTE ON FUNCTION public.display_name_sql(text, text, text) TO anon, authenticated, service_role;
-
-DROP FUNCTION IF EXISTS public.buscar_servicios(text, text[], text, integer, integer, text, numeric, numeric, text, text, text[], text[]);
-
-CREATE OR REPLACE FUNCTION public.buscar_servicios(
-  p_categoria_slug text DEFAULT NULL::text,
-  p_categorias text[] DEFAULT NULL::text[],
-  p_comuna text DEFAULT NULL::text,
-  p_limit integer DEFAULT 12,
-  p_offset integer DEFAULT 0,
-  p_mascota text DEFAULT 'any'::text,
-  p_precio_min numeric DEFAULT NULL::numeric,
-  p_precio_max numeric DEFAULT NULL::numeric,
-  p_orden text DEFAULT 'relevancia'::text,
-  p_texto text DEFAULT NULL::text,
-  p_inclusiones text[] DEFAULT NULL::text[],
-  p_modalidad text[] DEFAULT NULL::text[]
-)
-RETURNS TABLE(
-  servicio_id uuid, titulo text, descripcion text, precio_desde integer, precio_hasta integer,
-  unidad_precio text, fotos text[], categoria_nombre text, categoria_slug text, categoria_icono text,
-  proveedor_id uuid, proveedor_nombre text, proveedor_foto text, proveedor_comuna text,
-  destacado boolean, rating_promedio numeric, total_evaluaciones bigint,
-  acepta_perros boolean, acepta_gatos boolean, acepta_otras boolean,
-  proveedor_updated_at timestamp with time zone, comunas_cobertura text[], detalles jsonb,
-  total_count bigint, proveedor_verificado boolean, proveedor_primera_ayuda boolean,
-  proveedor_perfil_completo boolean, proveedor_es_ejemplo boolean,
-  visitas_total integer, visitas_mes integer, favoritos_total integer, tiene_agenda_activa boolean
-)
-LANGUAGE plpgsql
-SECURITY DEFINER
+CREATE OR REPLACE FUNCTION public.buscar_servicios(p_categoria_slug text DEFAULT NULL::text, p_categorias text[] DEFAULT NULL::text[], p_comuna text DEFAULT NULL::text, p_limit integer DEFAULT 12, p_offset integer DEFAULT 0, p_mascota text DEFAULT 'any'::text, p_precio_min numeric DEFAULT NULL::numeric, p_precio_max numeric DEFAULT NULL::numeric, p_orden text DEFAULT 'relevancia'::text, p_texto text DEFAULT NULL::text, p_inclusiones text[] DEFAULT NULL::text[], p_modalidad text[] DEFAULT NULL::text[])
+ RETURNS TABLE(servicio_id uuid, titulo text, descripcion text, precio_desde integer, precio_hasta integer, unidad_precio text, fotos text[], categoria_nombre text, categoria_slug text, categoria_icono text, proveedor_id uuid, proveedor_nombre text, proveedor_foto text, proveedor_comuna text, destacado boolean, rating_promedio numeric, total_evaluaciones bigint, acepta_perros boolean, acepta_gatos boolean, acepta_otras boolean, proveedor_updated_at timestamp with time zone, comunas_cobertura text[], detalles jsonb, total_count bigint, proveedor_verificado boolean, proveedor_primera_ayuda boolean, proveedor_perfil_completo boolean, proveedor_es_ejemplo boolean, visitas_total integer, visitas_mes integer, favoritos_total integer, tiene_agenda_activa boolean)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
 AS $function$
 BEGIN
     RETURN QUERY
@@ -95,7 +29,7 @@ BEGIN
             c.slug            AS categoria_slug,
             c.icono           AS categoria_icono,
             p.id              AS proveedor_id,
-            public.display_name_sql(p.nombre_publico, p.nombre, p.apellido_p) AS proveedor_nombre,
+            COALESCE(p.nombre_publico, p.nombre || ' ' || p.apellido_p) AS proveedor_nombre,
             p.foto_perfil     AS proveedor_foto,
             p.comuna          AS proveedor_comuna,
             s.destacado,
@@ -188,5 +122,3 @@ BEGIN
     OFFSET p_offset;
 END;
 $function$;
-
-GRANT EXECUTE ON FUNCTION public.buscar_servicios(text, text[], text, integer, integer, text, numeric, numeric, text, text, text[], text[]) TO anon, authenticated, service_role;
