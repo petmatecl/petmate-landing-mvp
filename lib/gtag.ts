@@ -101,7 +101,11 @@ export type EventoDemanda =
     | 'registro_paso_visto'              // {step: 1|2|3|4, role: tutor|proveedor} — wizard progression
     | 'registro_tutor_completado'        // ⭐ KEY — POST /api/auth/signup rol=tutor success (gemelo de registro_proveedor_completado)
     | 'email_confirmado'                 // {role?, time_since_register_h?, has_return_url: bool} — landing /email-confirmado
-    | 'primera_accion_post_login';       // {action_type: contacto|reserva|favorito|exploracion, time_since_confirm_min?}
+    | 'primera_accion_post_login'        // {action_type: contacto|reserva|favorito|exploracion, time_since_confirm_min?}
+    // Sprint TIENDAS opción A PR B (2026-12-01) — CTA externo de ficha
+    // tienda (tienda_sitio_web). Dispara al click + mide conversión
+    // desde la ficha hacia el sitio del tienda (virtual/ambas).
+    | 'tienda_cta_external_click';       // {tienda_id, tienda_tipo: fisica|virtual|ambas, destino: hostname|invalid_url}
 
 // Union completo — usar como `EventoTracking` para expresar "cualquiera de los 11".
 export type EventoTracking = EventoOferta | EventoDemanda;
