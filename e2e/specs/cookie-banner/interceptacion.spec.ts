@@ -160,13 +160,34 @@ test.describe.serial('cookie-banner-fix — modal publicar servicio', () => {
             await expect(nuevoBtn).toBeVisible({ timeout: 10_000 });
             await nuevoBtn.click();
 
-            // Modal abierto — buscar el botón footer "Publicar servicio" /
-            // "Guardar cambios" (depende si crea o edita; create path acá).
+            // Modal abierto — puede ser:
+            //  * ServiceFormModal (edit flow legacy): footer con "Publicar
+            //    servicio" / "Guardar cambios" visible desde el open.
+            //  * PrimerServicioWizard (create flow nuevo, sprint prim-serv-b):
+            //    arranca en step 1 "elegir categoría" (sin botón footer);
+            //    tras elegir categoría, step 2 tiene footer con botón
+            //    "Continuar" y step 3 con "Publicar servicio".
             const modal = page.getByRole('dialog');
             await expect(modal).toBeVisible({ timeout: 10_000 });
 
+            // Avanzar el wizard si aplica: el header del wizard dice "Paso N de 3";
+            // si está visible, cliqueamos la primera categoría para llegar a step 2.
+            const wizardHeader = modal.getByText(/Paso \d de \d/i).first();
+            if (await wizardHeader.isVisible().catch(() => false)) {
+                // Elegir la primera categoría visible (grid del step 1) para
+                // avanzar al step 2 donde hay botón "Continuar" en el footer.
+                const primerCategoria = modal
+                    .getByRole('button', { name: /Cuidado|Paseo|Peluquer|Veterinar|Adiestramiento|Guarder|Fotograf|Traslado|Retratos|Etolog|funerarios/i })
+                    .first();
+                await expect(primerCategoria).toBeVisible({ timeout: 10_000 });
+                await primerCategoria.click();
+            }
+
+            // Buscar botón footer del modal — cualquiera de las 4 posibilidades:
+            // ServiceFormModal ("Publicar servicio" / "Guardar cambios") o
+            // PrimerServicioWizard ("Continuar" step 2 / "Publicar servicio" step 3).
             const publicarBtn = page
-                .getByRole('button', { name: /Publicar.*servicio|Guardar.*cambios/i })
+                .getByRole('button', { name: /Publicar.*servicio|Guardar.*cambios|^Continuar$/i })
                 .last();
             await expect(publicarBtn).toBeVisible({ timeout: 10_000 });
 
