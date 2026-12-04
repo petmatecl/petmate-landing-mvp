@@ -265,6 +265,16 @@ export const getStaticPaths: import('next').GetStaticPaths = async () => {
 
 export const getStaticProps: import('next').GetStaticProps = async ({ params }) => {
     const { categoria: categoriaSlug, comuna: comunaSlug } = params as { categoria: string; comuna: string };
+
+    // Sprint hf-tiendas-gate (2026-12-04) — validación estricta de slugs
+    // ANTES de query a BD. Catch-all respondía 200 para cualquier combinación
+    // (/xyz/providencia → 200 con categoria=null; /cuidado/xyz → 200 con
+    // services=[]). Debe 404 cuando la comuna no está en la lista blanca
+    // SEO o la categoría no existe en BD.
+    if (!COMUNAS_SEO.find(c => c.slug === comunaSlug)) {
+        return { notFound: true, revalidate: 60 };
+    }
+
     const comunaNombre = slugToComuna(comunaSlug);
 
     try {
@@ -284,7 +294,13 @@ export const getStaticProps: import('next').GetStaticProps = async ({ params }) 
         logSupabaseError('ssr:categoria-comuna:categoria_lookup', catErr, { categoriaSlug });
         if (catErr) throw catErr;
 
-        const categoria = catData || null;
+        // Sprint hf-tiendas-gate (2026-12-04) — categoría inexistente =
+        // 404, no página SEO con "Categoría no encontrada" en HTTP 200.
+        if (!catData) {
+            return { notFound: true, revalidate: 60 };
+        }
+
+        const categoria = catData;
 
         // Get services via RPC
         let services: ServiceResult[] = [];
