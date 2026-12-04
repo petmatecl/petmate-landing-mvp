@@ -23,10 +23,33 @@
  * sobre las requests a connect.facebook.net.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 const FBEVENTS_URL_RE = /connect\.facebook\.net\/en_US\/fbevents\.js/;
 const CONSENT_KEY = 'pawnecta-cookie-consent';
+
+// Sprint meta-pixel fix (2026-12-04) — bypass del Vercel Deployment
+// Protection. El beforeEach limpia TODAS las cookies para aislar el consent
+// test, lo que también borra `_vercel_jwt` (la cookie de bypass emitida por
+// Vercel tras la primera visita con query param). Sin eso, el goto cae en
+// la página de auth de Vercel ("Skip to content → Vercel logo") y el banner
+// "Usamos cookies" nunca aparece (no es la app).
+//
+// Patrón: cada `page.goto(path)` pasa el query `x-vercel-protection-bypass`
+// + `x-vercel-set-bypass-cookie=samesitenone` para re-emitir `_vercel_jwt`.
+// Mismo patrón que `e2e/specs/fix-forgot-pw/runtime.spec.ts:urlWithBypass`.
+function withBypass(path: string): string {
+    const bypass = process.env.PLAYWRIGHT_BYPASS;
+    if (!bypass) return path;
+    const url = new URL(path, 'http://localhost'); // base dummy; Playwright reemplaza por baseURL.
+    url.searchParams.set('x-vercel-protection-bypass', bypass);
+    url.searchParams.set('x-vercel-set-bypass-cookie', 'samesitenone');
+    return url.pathname + url.search;
+}
+
+async function gotoWithBypass(page: Page, path: string): Promise<void> {
+    await page.goto(withBypass(path), { waitUntil: 'domcontentloaded' });
+}
 
 test.describe('META-PIXEL consent gate', () => {
 
@@ -57,7 +80,7 @@ test.describe('META-PIXEL consent gate', () => {
         // scripts de terceros persistentes (GA, Sentry, Supabase Realtime).
         // Sustituido por `domcontentloaded` + espera CONCRETA del banner
         // cookies como señal de que ConsentScripts montó + consent se leyó.
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        await gotoWithBypass(page, '/');
 
         // Banner cookies visible por default (consent no seteado) — señal
         // concreta de que el componente ConsentScripts montó + leyó
@@ -98,7 +121,7 @@ test.describe('META-PIXEL consent gate', () => {
 
         // Ver test 1 arriba para el racional del `domcontentloaded` + espera
         // concreta en vez de `networkidle`.
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        await gotoWithBypass(page, '/');
         // Signal concreto: body hidratado (Next.js lo poblará con el chunk
         // de la home). Si el script del Pixel se solicita, ocurre durante
         // los 2s de espera siguientes. Si no, significa que el gate lo
@@ -137,7 +160,7 @@ test.describe('META-PIXEL consent gate', () => {
         });
 
         // Ver test 1 arriba para el racional del `domcontentloaded`.
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        await gotoWithBypass(page, '/');
         await page.waitForSelector('body', { state: 'attached', timeout: 10_000 });
 
         // Retira marketing via localStorage + dispara el event que useConsent escucha.
@@ -157,7 +180,7 @@ test.describe('META-PIXEL consent gate', () => {
             if (FBEVENTS_URL_RE.test(req.url())) fbRequestedAfterRevoke = true;
         });
 
-        await page.goto('/explorar', { waitUntil: 'domcontentloaded' });
+        await gotoWithBypass(page, '/explorar');
         await page.waitForSelector('body', { state: 'attached', timeout: 10_000 });
         await page.waitForTimeout(2000);
 
