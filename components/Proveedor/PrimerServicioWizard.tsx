@@ -27,7 +27,8 @@ import { useState, useMemo, useEffect } from 'react';
 import { X, ChevronLeft, ChevronRight, Check, Loader2 } from 'lucide-react';
 import {
     LayoutGrid, Home, Sun, PawPrint, Scissors, Truck, Stethoscope,
-    Dumbbell, Camera, Palette, Flower2, BrainCircuit, type LucideIcon,
+    Dumbbell, Camera, Palette, Flower2, BrainCircuit, MapPin,
+    type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabaseClient';
@@ -128,7 +129,13 @@ interface Props {
 export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuccess }: Props) {
     const [categorias, setCategorias] = useState<Categoria[]>([]);
     const [loadingCategorias, setLoadingCategorias] = useState(false);
-    const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+    // Sprint prim-serv-b iter 1 ajuste PO (2026-12-04) — 3 pasos en vez de 4:
+    // categoría → título/precio → revisar/publicar. Comuna y mascotas viven
+    // como filas editables en el resumen (defaults visibles, click "cambiar"
+    // expande el editor inline).
+    const [step, setStep] = useState<1 | 2 | 3>(1);
+    const [editandoComuna, setEditandoComuna] = useState(false);
+    const [editandoMascotas, setEditandoMascotas] = useState(false);
     const [categoriaId, setCategoriaId] = useState<string | null>(null);
     const [titulo, setTitulo] = useState('');
     const [precio, setPrecio] = useState<string>('');
@@ -154,6 +161,8 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
         setOtras(true);
         setMascotasTouched(false);
         setSubmitting(false);
+        setEditandoComuna(false);
+        setEditandoMascotas(false);
     }, [isOpen, proveedor.comuna]);
 
     // Cargar categorías activas al abrir.
@@ -213,10 +222,10 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
     }, [precio]);
 
     const puedeAvanzarPaso2 = titulo.trim().length >= 3 && precioNumero > 0;
-    const puedeAvanzarPaso3 = comuna.trim().length > 0 && (perros || gatos || otras);
+    const puedePublicar = comuna.trim().length > 0 && (perros || gatos || otras);
 
     async function handlePublicar() {
-        if (!catSeleccionada || !puedeAvanzarPaso2 || !puedeAvanzarPaso3) return;
+        if (!catSeleccionada || !puedeAvanzarPaso2 || !puedePublicar) return;
         setSubmitting(true);
         try {
             const payload = {
@@ -269,7 +278,7 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 shrink-0">
                     <div>
                         <h2 className="text-lg font-semibold text-slate-900">Publicar primer servicio</h2>
-                        <p className="text-xs text-slate-500 mt-0.5">Paso {step} de 4</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Paso {step} de 3</p>
                     </div>
                     <button
                         type="button"
@@ -285,7 +294,7 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
                 <div className="h-1 bg-slate-100 shrink-0">
                     <div
                         className="h-full bg-accent-600 transition-all"
-                        style={{ width: `${(step / 4) * 100}%` }}
+                        style={{ width: `${(step / 3) * 100}%` }}
                     />
                 </div>
 
@@ -380,73 +389,93 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
 
                     {step === 3 && catSeleccionada && (
                         <div>
-                            <h3 className="text-base font-semibold text-slate-900 mb-1">Comuna y mascotas</h3>
-                            <p className="text-sm text-slate-600 mb-4">Elige dónde ofreces el servicio y qué mascotas aceptas.</p>
-
-                            <div className="space-y-4">
-                                <div>
-                                    <label htmlFor="prim-comuna" className="block text-sm font-medium text-slate-700 mb-1.5">Comuna</label>
-                                    <select
-                                        id="prim-comuna"
-                                        value={comuna}
-                                        onChange={e => setComuna(e.target.value)}
-                                        className="w-full h-11 px-3 border border-slate-200 rounded-xl bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 focus:border-accent-600 focus:bg-white transition-colors"
-                                    >
-                                        <option value="">Selecciona una comuna</option>
-                                        {COMUNAS_CHILE.map(c => (
-                                            <option key={c} value={c}>{c}</option>
-                                        ))}
-                                    </select>
-                                    {proveedor.comuna && comuna === proveedor.comuna && (
-                                        <p className="mt-1 text-xs text-slate-500">Precargada desde tu perfil. Puedes cambiarla.</p>
-                                    )}
-                                </div>
-
-                                <div>
-                                    <p className="block text-sm font-medium text-slate-700 mb-1.5">Mascotas que aceptas</p>
-                                    <div className="flex flex-wrap gap-2">
-                                        {[
-                                            { key: 'perros' as const, label: 'Perros', checked: perros },
-                                            { key: 'gatos' as const, label: 'Gatos', checked: gatos },
-                                            { key: 'otras' as const, label: 'Otras (aves, roedores, reptiles)', checked: otras },
-                                        ].map(m => (
-                                            <button
-                                                key={m.key}
-                                                type="button"
-                                                onClick={() => toggleMascota(m.key)}
-                                                className={`px-4 py-2 rounded-full border-2 text-sm font-medium transition-colors ${
-                                                    m.checked
-                                                        ? 'border-accent-600 bg-accent-50 text-accent-900'
-                                                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                                                }`}
-                                            >
-                                                {m.checked && <Check size={14} className="inline mr-1 -mt-0.5" />}
-                                                {m.label}
-                                            </button>
-                                        ))}
-                                    </div>
-                                    {!perros && !gatos && !otras && (
-                                        <p className="mt-1 text-xs text-red-600">Selecciona al menos una mascota.</p>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {step === 4 && catSeleccionada && (
-                        <div>
-                            <h3 className="text-base font-semibold text-slate-900 mb-1">Confirma tu primer servicio</h3>
-                            <p className="text-sm text-slate-600 mb-4">Revisa los datos antes de publicar.</p>
+                            <h3 className="text-base font-semibold text-slate-900 mb-1">Revisa y publica</h3>
+                            <p className="text-sm text-slate-600 mb-4">Revisa los datos antes de publicar. Comuna y mascotas tienen valores por defecto — puedes cambiarlos.</p>
 
                             <div className="space-y-3 bg-slate-50 rounded-xl p-4 border border-slate-200">
                                 <SummaryRow label="Categoría" value={catSeleccionada.nombre} icon={SLUG_ICONS[catSeleccionada.slug] ?? LayoutGrid} />
                                 <SummaryRow label="Título" value={titulo} />
                                 <SummaryRow label="Precio" value={`$${precioNumero.toLocaleString('es-CL')} ${unidad}`} />
-                                <SummaryRow label="Comuna" value={comuna} />
-                                <SummaryRow
-                                    label="Mascotas"
-                                    value={[perros && 'Perros', gatos && 'Gatos', otras && 'Otras'].filter(Boolean).join(', ') || '—'}
-                                />
+
+                                {/* Fila Comuna editable inline */}
+                                <div className="flex items-start gap-3">
+                                    <MapPin size={16} className="text-slate-500 shrink-0 mt-0.5" />
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-baseline justify-between gap-2">
+                                            <p className="text-xs text-slate-500 uppercase tracking-wide">Comuna</p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditandoComuna(v => !v)}
+                                                className="text-xs font-medium text-accent-700 hover:text-accent-800 underline-offset-2 hover:underline"
+                                                aria-label={editandoComuna ? 'Listo con la comuna' : 'Cambiar comuna'}
+                                            >
+                                                {editandoComuna ? 'Listo' : 'Cambiar'}
+                                            </button>
+                                        </div>
+                                        {!editandoComuna ? (
+                                            <p className="text-sm text-slate-900 font-medium break-words">
+                                                {comuna || <span className="text-red-600">Selecciona una comuna</span>}
+                                            </p>
+                                        ) : (
+                                            <select
+                                                id="prim-comuna"
+                                                value={comuna}
+                                                onChange={e => setComuna(e.target.value)}
+                                                className="mt-1 w-full h-11 px-3 border border-slate-200 rounded-xl bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 focus:border-accent-600 transition-colors"
+                                            >
+                                                <option value="">Selecciona una comuna</option>
+                                                {COMUNAS_CHILE.map(c => (
+                                                    <option key={c} value={c}>{c}</option>
+                                                ))}
+                                            </select>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Fila Mascotas editable inline */}
+                                <div className="flex items-start gap-3">
+                                    <PawPrint size={16} className="text-slate-500 shrink-0 mt-0.5" />
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-baseline justify-between gap-2">
+                                            <p className="text-xs text-slate-500 uppercase tracking-wide">Mascotas</p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditandoMascotas(v => !v)}
+                                                className="text-xs font-medium text-accent-700 hover:text-accent-800 underline-offset-2 hover:underline"
+                                                aria-label={editandoMascotas ? 'Listo con las mascotas' : 'Cambiar mascotas'}
+                                            >
+                                                {editandoMascotas ? 'Listo' : 'Cambiar'}
+                                            </button>
+                                        </div>
+                                        {!editandoMascotas ? (
+                                            <p className="text-sm text-slate-900 font-medium break-words">
+                                                {[perros && 'Perros', gatos && 'Gatos', otras && 'Otras'].filter(Boolean).join(', ') || <span className="text-red-600">Selecciona al menos una</span>}
+                                            </p>
+                                        ) : (
+                                            <div className="mt-1 flex flex-wrap gap-2">
+                                                {[
+                                                    { key: 'perros' as const, label: 'Perros', checked: perros },
+                                                    { key: 'gatos' as const, label: 'Gatos', checked: gatos },
+                                                    { key: 'otras' as const, label: 'Otras (aves, roedores, reptiles)', checked: otras },
+                                                ].map(m => (
+                                                    <button
+                                                        key={m.key}
+                                                        type="button"
+                                                        onClick={() => toggleMascota(m.key)}
+                                                        className={`px-3 py-1.5 rounded-full border-2 text-xs font-medium transition-colors ${
+                                                            m.checked
+                                                                ? 'border-accent-600 bg-accent-50 text-accent-900'
+                                                                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                                                        }`}
+                                                    >
+                                                        {m.checked && <Check size={12} className="inline mr-1 -mt-0.5" />}
+                                                        {m.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
 
                             <p className="mt-4 text-xs text-slate-500">
@@ -461,7 +490,7 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
                     {step > 1 && (
                         <button
                             type="button"
-                            onClick={() => setStep(s => (Math.max(1, s - 1) as 1 | 2 | 3 | 4))}
+                            onClick={() => setStep(s => (Math.max(1, s - 1) as 1 | 2 | 3))}
                             disabled={submitting}
                             className="flex items-center gap-1 px-3 py-2 text-slate-700 hover:bg-slate-100 rounded-lg transition-colors text-sm font-medium disabled:opacity-50"
                         >
@@ -469,24 +498,21 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
                         </button>
                     )}
                     <div className="flex-1" />
-                    {step < 4 && step > 1 && (
+                    {step === 2 && (
                         <button
                             type="button"
-                            onClick={() => setStep(s => (Math.min(4, s + 1) as 1 | 2 | 3 | 4))}
-                            disabled={
-                                (step === 2 && !puedeAvanzarPaso2) ||
-                                (step === 3 && !puedeAvanzarPaso3)
-                            }
+                            onClick={() => setStep(3)}
+                            disabled={!puedeAvanzarPaso2}
                             className="flex items-center gap-1 px-5 py-2.5 bg-accent-600 hover:bg-accent-700 text-white rounded-xl transition-colors text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             Continuar <ChevronRight size={16} />
                         </button>
                     )}
-                    {step === 4 && (
+                    {step === 3 && (
                         <button
                             type="button"
                             onClick={handlePublicar}
-                            disabled={submitting}
+                            disabled={submitting || !puedePublicar}
                             className="flex items-center gap-2 px-5 py-2.5 bg-accent-600 hover:bg-accent-700 text-white rounded-xl transition-colors text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {submitting ? (

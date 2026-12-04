@@ -3,6 +3,21 @@
 **Rama**: `prim-serv-b`.
 **Scope**: implementación del formulario corto para primer servicio. Preview + no merge autónomo (regla punto 10 del plan).
 
+## Tabla contra los 10 puntos del plan
+
+| # | Punto | iter 1 | Notas |
+|---|---|---|---|
+| 1 | Categoría sin preselección en TODO servicio nuevo | ✅ | Wizard step 1; `handlePublishClick` abre wizard en vez de ServiceFormModal para cualquier servicio nuevo. |
+| 2 | Descripción opcional, oculta al visitante si vacía | **parcial** | Wizard no pide descripción → insert con `descripcion = NULL` (nullable en BD). **Pendiente iter 2**: ocultar bloque "Descripción" en ficha pública cuando vacía; mostrar "Aún no agregaste descripción" + CTA al dueño. |
+| 3 | Fotos opcionales + respaldo (perfil → placeholder) + SQL sort | **parcial** | Wizard no pide fotos → insert con `fotos = []`. **Pendiente iter 2**: fallback render en `ServiceCard` + ficha + SQL `buscar_servicios` ORDER BY servicios_con_fotos FIRST (bloque P6.3 al PO). |
+| 4 | Mascotas por categoría con validación | ✅ | Defaults inline (paseos/adiestramiento solo perros; peluquería perros+gatos; resto 3). Flag `mascotasTouched` preserva selección manual. Validación "al menos 1 mascota" en step 3 inline. |
+| 5 | Comuna por defecto | ✅ | Precarga `proveedores.comuna`, editable inline en step 3 resumen. |
+| 6 | Checklist "Mejora tu ficha" | ❌ | **Pendiente iter 2** — componente + integración `/proveedor` dashboard + dentro del modal. |
+| 7 | Resumen antes de publicar | ✅ | Step 3 unificado "Revisar y publicar" con filas editables (comuna + mascotas) y valores por defecto visibles. Ajuste PO 2026-12-04. |
+| 8 | Modal completo como "Agregar más detalles" | ✅ | Rebrand aplicado en [pages/proveedor/index.tsx:1720](../../pages/proveedor/index.tsx#L1720) + `aria-label`. |
+| 9 | E2E 360×640 con tiempo medido + capturas + GA4 | ❌ | **Pendiente iter 2** — e2e spec `golden-path.spec.ts` + Playwright MCP captures + extender `EventoTracking` enum con 4 eventos nuevos (`servicio_wizard_iniciado/_categoria/_resumen/_publicado`). |
+| 10 | NO merge autónomo | ✅ | PR #288 abierto, preview disponible, requiere GO visual del PO. |
+
 ## Qué entrega iter 1
 
 Puntos cubiertos del plan [`docs/sprints/prim-serv-b.md`](./prim-serv-b.md):
@@ -15,7 +30,7 @@ Puntos cubiertos del plan [`docs/sprints/prim-serv-b.md`](./prim-serv-b.md):
   - Resto → perros + gatos + otras.
   - Flag `mascotasTouched` preserva selección manual si el user toca los chips antes de cambiar categoría.
 - **(5) Comuna por defecto** ✅ — precarga desde `proveedores.comuna`, editable con select (lista COMUNAS_CHILE). Chip "Precargada desde tu perfil. Puedes cambiarla" cuando coincide con el default.
-- **(7) Resumen antes de publicar** ✅ — step 4 con card de resumen (categoría + título + precio/unidad + comuna + mascotas). Botón "Volver" + botón primario "Publicar servicio".
+- **(7) Resumen antes de publicar** ✅ — step 3 **unificado "Revisar y publicar"** tras ajuste PO 2026-12-04: card de resumen con categoría + título + precio + comuna + mascotas. Comuna y mascotas muestran valor por defecto con botón "Cambiar" inline (expande select/chips sin cambiar de paso). Botón primario "Publicar servicio".
 - **(8) Servicios existentes no cambian** ✅ — `ServiceFormModal` queda para edición. Botón de la card del dashboard rebrandeado: "Editar" → **"Agregar más detalles"** ([pages/proveedor/index.tsx:1720](../../pages/proveedor/index.tsx#L1720)). `aria-label` consistente.
 
 ## Diferido a iter 2 (pendiente post-preview)
