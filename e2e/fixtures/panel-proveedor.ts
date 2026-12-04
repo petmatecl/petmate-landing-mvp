@@ -21,11 +21,13 @@ export async function abrirEditorServicio(page: Page, titulo: string): Promise<v
     const tituloLoc = page.getByText(titulo, { exact: true }).first();
     await expect(tituloLoc).toBeVisible({ timeout: 20_000 });
 
-    // Ubicar el botón "Editar" en la misma card (ancestor común que contiene
-    // ambos elementos). Usamos xpath porque el layout tiene varios divs
-    // anidados y el filter de Playwright es menos preciso.
-    const card = tituloLoc.locator('xpath=ancestor::*[.//button[normalize-space()="Editar" or contains(., "Editar")]][1]');
-    await card.locator('button', { hasText: 'Editar' }).first().click();
+    // Ubicar el botón de edición en la misma card. Sprint prim-serv-b
+    // (2026-12-04) renombró el botón de "Editar" a "Agregar más detalles"
+    // — en mobile queda como solo-icono con aria-label; en desktop muestra
+    // el texto inline. El `aria-label="Agregar más detalles"` está en
+    // ambos viewports (pages/proveedor/index.tsx:1730).
+    const card = tituloLoc.locator('xpath=ancestor::*[.//button[@aria-label="Agregar más detalles"]][1]');
+    await card.locator('button[aria-label="Agregar más detalles"]').first().click();
 
     // Modal abierto: el input #servicio-titulo es único del modal.
     await expect(page.locator('#servicio-titulo')).toBeVisible({ timeout: 10_000 });
