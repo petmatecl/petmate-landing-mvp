@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import Image from "next/image";
-import { supabase } from "../lib/supabaseClient";
+import * as Sentry from "@sentry/nextjs";
 import { Mail, Loader2 } from "lucide-react";
 
 export default function ForgotPasswordPage() {
@@ -24,26 +24,51 @@ export default function ForgotPasswordPage() {
     try {
       setLoading(true);
 
-      const redirectTo = typeof window !== "undefined"
-        ? `${window.location.origin}/reset-password`
-        : undefined;
-
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo,
+      // Sprint fix-forgot-pw (2026-12-04) — antes se usaba
+      // `supabase.auth.resetPasswordForEmail()` que delegaba el envío al
+      // SMTP interno de Supabase (sin AUDIT_INBOX redirect en staging,
+      // sin Sentry capture ante fail, sin dominio verificado). Ahora el
+      // endpoint server genera el link via admin + envía por lib/resend.
+      const response = await fetch("/api/auth/send-recovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
       });
 
-      if (error) {
-        console.error(error);
-        setMessage({ type: "error", text: "No se pudo enviar el correo. Intenta nuevamente." });
-      } else {
+      if (response.ok) {
+        // 200: éxito o email no registrado. Copy anti-enumeration
+        // idéntico en ambos casos — el usuario no sabe si su email
+        // existe (previene enumeration attacks).
         setMessage({
           type: "success",
           text: "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.",
         });
+      } else if (response.status === 400) {
+        // Entrada inválida (email malformado al parsing Zod del server).
+        setMessage({ type: "error", text: "El correo no tiene un formato válido." });
+      } else {
+        // 502/5xx/otros: fallo global del servicio. NO revela existencia
+        // del email porque este estado afecta a cualquier solicitud por
+        // igual. El operador verá el Sentry capture del server-side.
+        const err = new Error(`send-recovery non-2xx: ${response.status}`);
+        Sentry.captureException(err, {
+          tags: { subsystem: 'forgot-password', http_status: String(response.status) },
+        });
+        setMessage({
+          type: "error",
+          text: "Tuvimos un problema procesando tu solicitud. Intenta de nuevo en unos minutos o escríbenos a contacto@pawnecta.com.",
+        });
       }
     } catch (err) {
-      console.error(err);
-      setMessage({ type: "error", text: "Ocurrió un error inesperado." });
+      // Fallo de red (sin conexión, timeout, DNS, etc.) — también afecta
+      // a cualquier solicitud por igual; no revela existencia.
+      Sentry.captureException(err, {
+        tags: { subsystem: 'forgot-password', stage: 'fetch-catch' },
+      });
+      setMessage({
+        type: "error",
+        text: "No pudimos conectar con el servidor. Verifica tu conexión e intenta de nuevo.",
+      });
     } finally {
       setLoading(false);
     }
