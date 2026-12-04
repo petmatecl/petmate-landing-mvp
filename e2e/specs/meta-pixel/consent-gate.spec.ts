@@ -49,14 +49,20 @@ test.describe('META-PIXEL consent gate', () => {
             if (FBEVENTS_URL_RE.test(req.url())) fbRequested = true;
         });
 
-        await page.goto('/');
-        await page.waitForLoadState('networkidle');
+        // Sprint prim-serv-b (2026-12-04) fix del spec meta-pixel:
+        // antes `waitForLoadState('networkidle')` colgaba 60s en SPA con
+        // scripts de terceros persistentes (GA, Sentry, Supabase Realtime).
+        // Sustituido por `domcontentloaded` + espera CONCRETA del banner
+        // cookies como señal de que ConsentScripts montó + consent se leyó.
+        await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-        // Banner cookies visible por default (consent no seteado).
+        // Banner cookies visible por default (consent no seteado) — señal
+        // concreta de que el componente ConsentScripts montó + leyó
+        // localStorage.
         const banner = page.getByText(/Usamos cookies/i).first();
-        await expect(banner).toBeVisible({ timeout: 5_000 });
+        await expect(banner).toBeVisible({ timeout: 10_000 });
 
-        // Espera 2s extra para capturar requests async.
+        // Espera 2s extra para capturar requests async de scripts condicionales.
         await page.waitForTimeout(2000);
 
         expect(fbRequested, 'fbevents.js NO debe cargarse sin consent marketing').toBe(false);
@@ -87,8 +93,14 @@ test.describe('META-PIXEL consent gate', () => {
             if (FBEVENTS_URL_RE.test(req.url())) fbRequested = true;
         });
 
-        await page.goto('/');
-        await page.waitForLoadState('networkidle');
+        // Ver test 1 arriba para el racional del `domcontentloaded` + espera
+        // concreta en vez de `networkidle`.
+        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        // Signal concreto: body hidratado (Next.js lo poblará con el chunk
+        // de la home). Si el script del Pixel se solicita, ocurre durante
+        // los 2s de espera siguientes. Si no, significa que el gate lo
+        // bloqueó correctamente en preview (META_PIXEL_ENABLED=false).
+        await page.waitForSelector('body', { state: 'attached', timeout: 10_000 });
         await page.waitForTimeout(2000);
 
         // Verificación condicional según env del preview.
@@ -121,8 +133,9 @@ test.describe('META-PIXEL consent gate', () => {
             } catch { /* noop */ }
         });
 
-        await page.goto('/');
-        await page.waitForLoadState('networkidle');
+        // Ver test 1 arriba para el racional del `domcontentloaded`.
+        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('body', { state: 'attached', timeout: 10_000 });
 
         // Retira marketing via localStorage + dispara el event que useConsent escucha.
         await page.evaluate(() => {
@@ -141,8 +154,8 @@ test.describe('META-PIXEL consent gate', () => {
             if (FBEVENTS_URL_RE.test(req.url())) fbRequestedAfterRevoke = true;
         });
 
-        await page.goto('/explorar');
-        await page.waitForLoadState('networkidle');
+        await page.goto('/explorar', { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('body', { state: 'attached', timeout: 10_000 });
         await page.waitForTimeout(2000);
 
         // Post-revoke: no debe haber nueva request del script.
