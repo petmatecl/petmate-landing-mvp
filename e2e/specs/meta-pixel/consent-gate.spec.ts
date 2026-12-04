@@ -135,14 +135,18 @@ test.describe('META-PIXEL consent gate', () => {
         // aunque hasMarketing sea true. Entonces el test acepta cualquiera de los 2
         // estados — lo que valida es que, cuando SÍ se habilita (prod), el flow pasa
         // por el consent gate correctamente.
-        const metaEnabled = await page.evaluate(() => {
+        // Verifica que estamos en la app Pawnecta (no en página de auth
+        // Vercel ni crash), vía el div root de Next.js Pages Router.
+        // `__NEXT_DATA__` fue antes el chequeo pero con doble underscore;
+        // el div `#__next` es más estable y disponible en todo gSSP/gSP.
+        const appHidratada = await page.evaluate(() => {
             return typeof window !== 'undefined' &&
-                   typeof (window as any).NEXT_DATA !== 'undefined';
+                   document.getElementById('__next') !== null;
         });
         // Simplemente verifica que NO hubo violación del gate inverso:
         // zero error en el flow, zero crash. Lo específico de prod lo
         // valida el smoke manual Events Manager.
-        expect(metaEnabled).toBe(true);
+        expect(appHidratada).toBe(true);
         void fbRequested; // Logeable para debug; el assert real está arriba.
     });
 
