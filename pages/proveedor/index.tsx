@@ -1672,12 +1672,17 @@ export default function ProveedorDashboard() {
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center text-slate-300"><ImageIcon size={32} /></div>
                                                 )}
-                                                <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm text-xs font-medium px-2 py-1 rounded-lg flex items-center gap-1.5 text-slate-700">
+                                                {/* Sprint prim-serv-b fix PO 2026-12-04 — etiqueta categoría
+                                                    sin truncar: removido `max-w-[80px]` + `truncate` para que
+                                                    "Paseo de Perros", "Cuidado y Hospedaje", "Servicios
+                                                    funerarios", etc. entren completos. `whitespace-nowrap`
+                                                    por si el contenedor padre fuerza wrap. */}
+                                                <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm text-xs font-medium px-2 py-1 rounded-lg flex items-center gap-1.5 text-slate-700 whitespace-nowrap">
                                                     {(() => {
                                                         const CatIcon = SLUG_ICONS[servicio.categoria?.slug] ?? Briefcase;
                                                         return <CatIcon size={12} className="text-slate-500 shrink-0" />;
                                                     })()}
-                                                    <span className="truncate max-w-[80px]">{servicio.categoria?.nombre}</span>
+                                                    <span>{servicio.categoria?.nombre}</span>
                                                 </div>
                                             </div>
 

@@ -181,6 +181,20 @@ test.describe.serial('cookie-banner-fix — modal publicar servicio', () => {
                     .first();
                 await expect(primerCategoria).toBeVisible({ timeout: 10_000 });
                 await primerCategoria.click();
+
+                // Step 2 ahora visible: llenar titulo + precio para habilitar
+                // el botón "Continuar". `puedeAvanzarPaso2 = titulo >= 3 chars
+                // && precio > 0` — ver PrimerServicioWizard.tsx:209. Sin estos
+                // valores el botón queda disabled y el trial-click falla por
+                // "element is not enabled" en vez del intercept del banner.
+                const tituloInput = modal.getByLabel(/título|titulo/i).first();
+                if (await tituloInput.isVisible().catch(() => false)) {
+                    await tituloInput.fill('Servicio de prueba cookie-banner');
+                }
+                const precioInput = modal.getByLabel(/precio/i).first();
+                if (await precioInput.isVisible().catch(() => false)) {
+                    await precioInput.fill('10000');
+                }
             }
 
             // Buscar botón footer del modal — cualquiera de las 4 posibilidades:
