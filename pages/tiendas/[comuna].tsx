@@ -188,7 +188,13 @@ export const getStaticPaths: GetStaticPaths = async () => {
     // getStaticProps que también lo bloquea. Staging + previews encendido.
     const { TIENDAS_ENABLED } = await import('../../lib/featureFlags');
     if (!TIENDAS_ENABLED) {
-        return { paths: [], fallback: false };
+        // Sprint hf-tiendas-gate (2026-12-04) — era `fallback: false`, lo
+        // que hacía que Next desregistrara la ruta del routing table y el
+        // request cayera al catch-all `pages/[categoria]/[comuna].tsx`
+        // (observado en prod: /tiendas/providencia → 200 vacío vía esa
+        // ruta). Con 'blocking' la ruta queda registrada y getStaticProps
+        // (que también gatea con notFound) responde 404 directo.
+        return { paths: [], fallback: 'blocking' };
     }
     try {
         const { data, error } = await supabase
