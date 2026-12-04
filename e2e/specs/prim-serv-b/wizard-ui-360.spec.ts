@@ -80,9 +80,17 @@ test.describe('[prim-serv-b] wizard UI 360x640 — flow completo con 2 categorí
         });
         if (regErr) throw new Error(`registrar_proveedor fail: ${regErr.message}`);
 
+        // nombre_publico seteado para evitar que el spec pii-nombre-publico
+        // (que corre paralelo en la suite rápida) detecte el apellido legal
+        // en /explorar cards cuando el servicio del user efímero quede activo.
         const { data: prov } = await admin
             .from('proveedores')
-            .update({ estado: 'aprobado', aprobado_at: new Date().toISOString(), es_ejemplo: false })
+            .update({
+                estado: 'aprobado',
+                aprobado_at: new Date().toISOString(),
+                es_ejemplo: false,
+                nombre_publico: 'E2E Primserv',
+            })
             .eq('auth_user_id', authUserId)
             .select('id')
             .single();
@@ -201,6 +209,15 @@ test.describe('[prim-serv-b] wizard UI 360x640 — flow completo con 2 categorí
                 { maxRedirects: 10 },
             );
             expect(ficha.status(), `GET /servicio/${svc!.id} → 200`).toBe(200);
+
+            // Desactivar el servicio INMEDIATAMENTE post-assert para reducir
+            // la ventana en que aparece en /explorar y colisiona con specs
+            // paralelos que escanean cards (ej. pii-nombre-publico PII-03
+            // que falla si detecta apellido_p legal en el DOM de /explorar).
+            await admin
+                .from('servicios_publicados')
+                .update({ activo: false })
+                .eq('id', svc!.id);
         });
     }
 });
