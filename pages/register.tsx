@@ -28,16 +28,33 @@ const CATEGORIA_ICONS: Record<string, React.ElementType> = {
 
 type Role = "usuario" | "proveedor";
 
-const CATEGORIES = [
+// Sprint fix-cat-reg (2026-12-04) — la lista de categorías del selector
+// de registro se lee de `categorias_servicio` activas (misma fuente que
+// CategorySlider). Lista fija previa (9 items) quedaba sin "Servicios
+// funerarios" + "Etología y Conducta" + label "Peluquería" obsoleto;
+// proveedor funerario o etólogo no podía registrarse.
+//
+// Convenciones:
+// - Fallback estático durante la carga inicial (evita CLS del select
+//   vacío); se reemplaza en el useEffect por los datos reales de BD.
+// - `activa=true` + `orden ASC` igual que CategorySlider del home.
+// - Rollback seguro: si la fetch falla, dejamos el fallback estático
+//   que hoy es "los 9 slugs mínimos históricos" + los 2 que faltaban
+//   ("etologia", "servicios-funerarios") hardcoded hasta que la BD
+//   responda. Mejor servir 11 opciones conocidas que un select vacío.
+interface CategoriaOption { value: string; label: string }
+const CATEGORIES_FALLBACK: CategoriaOption[] = [
   { value: 'cuidado', label: 'Cuidado y Hospedaje' },
   { value: 'guarderia', label: 'Guardería Diurna' },
   { value: 'paseos', label: 'Paseo de Perros' },
-  { value: 'peluqueria', label: 'Peluquería' },
+  { value: 'peluqueria', label: 'Peluquería Canina/Felina' },
   { value: 'adiestramiento', label: 'Adiestramiento' },
   { value: 'veterinario', label: 'Veterinario a Domicilio' },
+  { value: 'etologia', label: 'Etología y Conducta' },
   { value: 'traslado', label: 'Traslado' },
   { value: 'fotografia', label: 'Fotografía de Mascotas' },
   { value: 'retratos', label: 'Retratos de Mascotas' },
+  { value: 'servicios-funerarios', label: 'Servicios funerarios' },
 ];
 
 
@@ -88,6 +105,9 @@ export default function RegisterWizard() {
   const [comunaQuery, setComunaQuery] = useState('');
   const [showComunaList, setShowComunaList] = useState(false);
   const [categoria, setCategoria] = useState('');
+  // Sprint fix-cat-reg (2026-12-04) — lista de categorías desde BD, con
+  // fallback estático para primer render + resiliencia ante fetch fail.
+  const [categoriesList, setCategoriesList] = useState<CategoriaOption[]>(CATEGORIES_FALLBACK);
   const [descripcion, setDescripcion] = useState('');
   const [aceptaPolitica, setAceptaPolitica] = useState(false);
 
@@ -232,6 +252,32 @@ export default function RegisterWizard() {
     if (queryCategoria) setCategoria(queryCategoria);
     if (queryComuna) setComunaQuery(queryComuna);
   }, [router.isReady, router.query.categoria, router.query.comuna]);
+
+  // Sprint fix-cat-reg (2026-12-04) — hidratar lista de categorías desde
+  // BD al mount. Fallback estático (CATEGORIES_FALLBACK) ya cubre el
+  // primer render mientras resuelve. Si la fetch falla por cualquier
+  // razón (RLS, red, CORS, 503 PostgREST), el fallback se queda, cero
+  // regresión UX. Nuevas categorías publicadas en `categorias_servicio`
+  // aparecen automáticamente sin redeploy.
+  useEffect(() => {
+    let cancelled = false;
+    supabase
+      .from('categorias_servicio')
+      .select('slug, nombre')
+      .eq('activa', true)
+      .order('orden', { ascending: true, nullsFirst: false })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          console.warn('[register] load categorias failed, using fallback:', error.message);
+          return;
+        }
+        if (data && data.length > 0) {
+          setCategoriesList(data.map(c => ({ value: c.slug, label: c.nombre })));
+        }
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   const proceedToStep2 = () => {
     if (!rol) {
@@ -767,7 +813,7 @@ export default function RegisterWizard() {
                       className={`${inputClass} cursor-pointer`}
                     >
                       <option value="" disabled>Selecciona una categoría</option>
-                      {CATEGORIES.map(cat => (
+                      {categoriesList.map(cat => (
                         <option key={cat.value} value={cat.value}>{cat.label}</option>
                       ))}
                     </select>

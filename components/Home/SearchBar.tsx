@@ -4,14 +4,20 @@ import { Search, MapPin, LayoutGrid, ChevronDown } from 'lucide-react';
 
 import { COMUNAS_CHILE, filtrarComunasPorTermino } from '../../lib/comunas';
 import { trackEvent } from '../../lib/gtag';
+import { supabase } from '../../lib/supabaseClient';
 
-const CATEGORIAS = [
+// Sprint fix-cat-reg (2026-12-04) — fallback estático con 11 categorías
+// (antes 10, faltaba 'etologia'). El dropdown del header hidrata esta
+// lista con BD al mount; cualquier categoría nueva en `categorias_servicio`
+// aparece automáticamente sin redeploy.
+const CATEGORIAS: { slug: string; label: string }[] = [
     { slug: 'cuidado', label: 'Cuidado y Hospedaje' },
     { slug: 'guarderia', label: 'Guardería diurna' },
     { slug: 'paseos', label: 'Paseo de perros' },
-    { slug: 'peluqueria', label: 'Peluquería' },
+    { slug: 'peluqueria', label: 'Peluquería Canina/Felina' },
     { slug: 'adiestramiento', label: 'Adiestramiento' },
     { slug: 'veterinario', label: 'Veterinaria' },
+    { slug: 'etologia', label: 'Etología y Conducta' },
     { slug: 'traslado', label: 'Traslado' },
     { slug: 'fotografia', label: 'Fotografía de Mascotas' },
     { slug: 'retratos', label: 'Retratos de Mascotas' },
@@ -32,8 +38,31 @@ export default function SearchBar({ variant = "inline" }: SearchBarProps) {
     const [showComunaList, setShowComunaList] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
     const [hintIndex, setHintIndex] = useState(0);
+    // Sprint fix-cat-reg (2026-12-04) — categorías hidratadas desde BD
+    // con fallback estático para evitar flash del dropdown vacío.
+    const [categoriasList, setCategoriasList] = useState<{ slug: string; label: string }[]>(CATEGORIAS);
     const catRef = useRef<HTMLDivElement>(null);
     const comunaRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        supabase
+            .from('categorias_servicio')
+            .select('slug, nombre')
+            .eq('activa', true)
+            .order('orden', { ascending: true, nullsFirst: false })
+            .then(({ data, error }) => {
+                if (cancelled) return;
+                if (error) {
+                    console.warn('[SearchBar] load categorias failed, using fallback:', error.message);
+                    return;
+                }
+                if (data && data.length > 0) {
+                    setCategoriasList(data.map(c => ({ slug: c.slug, label: c.nombre })));
+                }
+            });
+        return () => { cancelled = true; };
+    }, []);
 
     // Rotar hint cada 3s mientras no haya selección ni dropdown abierto
     useEffect(() => {
@@ -52,7 +81,7 @@ export default function SearchBar({ variant = "inline" }: SearchBarProps) {
     // SidebarFiltros.
     const comunasFiltradas = filtrarComunasPorTermino(comunaQuery, COMUNAS_CHILE).slice(0, 8);
 
-    const selectedCatLabel = CATEGORIAS.find(c => c.slug === categoria)?.label;
+    const selectedCatLabel = categoriasList.find(c => c.slug === categoria)?.label;
 
     useEffect(() => {
         function handleOutside(e: MouseEvent) {
@@ -140,7 +169,7 @@ export default function SearchBar({ variant = "inline" }: SearchBarProps) {
                                 Todos los servicios
                             </button>
                         </li>
-                        {CATEGORIAS.map(c => (
+                        {categoriasList.map(c => (
                             <li key={c.slug}>
                                 <button type="button"
                                     role="option"
