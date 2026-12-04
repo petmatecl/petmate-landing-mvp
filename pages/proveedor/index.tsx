@@ -54,6 +54,7 @@ import {
     Star, MessageSquare, BarChart, Edit, Trash2, Eye, Camera,
     Image as ImageIcon, Loader2, CheckCircle, XCircle, CheckCircle2, Circle, Upload, ExternalLink, X,
     Home, Sun, PawPrint, Scissors, Truck, Stethoscope, Dumbbell, MapPin, Calendar,
+    Palette, Flower2, BrainCircuit,
     ChevronDown,
     type LucideIcon
 } from 'lucide-react';
@@ -62,6 +63,10 @@ import {
 // ServiceDetailView. Reemplaza el render anterior `{servicio.categoria?.icono}`
 // que leakeaba el nombre del icono guardado en BD ("camera", "scissors")
 // como texto literal en la badge de la card.
+// Sprint fix-cat-reg (2026-12-04) — agregado etologia + retratos +
+// servicios-funerarios para que el icono en la badge de la card refleje
+// la categoría real cuando el proveedor tiene uno de los 3 slugs nuevos.
+// Fallback `Briefcase` en el call site cubre categorías no mapeadas.
 const SLUG_ICONS: Record<string, LucideIcon> = {
     cuidado: Home,
     guarderia: Sun,
@@ -70,7 +75,10 @@ const SLUG_ICONS: Record<string, LucideIcon> = {
     traslado: Truck,
     veterinario: Stethoscope,
     adiestramiento: Dumbbell,
+    etologia: BrainCircuit,
     fotografia: Camera,
+    retratos: Palette,
+    'servicios-funerarios': Flower2,
     // Aliases backwards-compat para servicios legacy con slug viejo.
     hospedaje: Home,
     domicilio: MapPin,
