@@ -25,6 +25,15 @@ const signupSchema = z.object({
   // lo manda desde register.tsx; el schema deja de aceptarlo (cualquier client
   // viejo que lo envie sera ignorado silenciosamente por Zod en modo strict).
   descripcion: z.string().max(500).optional(),
+  // Sprint TIENDAS opción A PR C (2026-12-01) — campos tienda. Opcionales
+  // para preservar compat del endpoint con callers viejos. Si tipo_perfil
+  // = 'tienda' | 'ambos', los campos abajo se persisten vía UPDATE post-RPC
+  // (ver más abajo). Default aplicado por BD si no se envía (`tipo_perfil='servicios'`).
+  tipo_perfil: z.enum(['servicios', 'tienda', 'ambos']).optional(),
+  tienda_tipo: z.enum(['fisica', 'virtual', 'ambas']).optional(),
+  tienda_direccion: z.string().max(200).optional(),
+  tienda_sitio_web: z.string().max(500).optional(),
+  tienda_zona_despacho: z.array(z.string().max(100)).max(50).optional(),
 });
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -41,7 +50,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   const { email, password, rol, nombre, apellido_p, apellido_m, rut,
-    comuna, tipo_entidad, razon_social, rut_empresa, nombre_fantasia, giro, descripcion } = parsed.data;
+    comuna, tipo_entidad, razon_social, rut_empresa, nombre_fantasia, giro, descripcion,
+    tipo_perfil, tienda_tipo, tienda_direccion, tienda_sitio_web, tienda_zona_despacho } = parsed.data;
 
   // Use service role key server-side for admin operations
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -161,6 +171,36 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           }
         }
 
+        // Sprint TIENDAS opción A PR C (2026-12-01) — persistir campos
+        // tienda post-RPC. Mismo patrón que bio: el RPC no acepta estos
+        // parámetros, así que UPDATE directo con service_role bypassando
+        // RLS. tipo_perfil tiene DEFAULT 'servicios' en BD (migration v2
+        // aplicada 2026-12-01 ~19:54 UTC) → solo UPDATE cuando el cliente
+        // mandó un valor != 'servicios'.
+        if (tipo_perfil && tipo_perfil !== 'servicios') {
+          const tiendaUpdate: Record<string, unknown> = { tipo_perfil };
+          if (tienda_tipo) tiendaUpdate.tienda_tipo = tienda_tipo;
+          if (tienda_direccion && tienda_direccion.trim()) tiendaUpdate.tienda_direccion = tienda_direccion.trim();
+          if (tienda_sitio_web && tienda_sitio_web.trim()) tiendaUpdate.tienda_sitio_web = tienda_sitio_web.trim();
+          if (tienda_zona_despacho && tienda_zona_despacho.length > 0) {
+            tiendaUpdate.tienda_zona_despacho = tienda_zona_despacho.map(s => s.trim()).filter(Boolean);
+          }
+          const { error: tiendaErr } = await supabaseAdmin
+            .from('proveedores')
+            .update(tiendaUpdate)
+            .eq('auth_user_id', userId);
+          if (tiendaErr) {
+            // No bloqueante: el signup del user ya es exitoso. El dueño
+            // completa los campos faltantes desde su dashboard post-login.
+            console.warn('Failed to set initial tienda data (non-blocking):', tiendaErr.message);
+            Sentry.captureMessage('signup-tienda-update-failed', {
+              level: 'warning',
+              tags: { tipo_perfil, tienda_tipo: tienda_tipo ?? 'unknown' },
+              extra: { error: tiendaErr, userId },
+            });
+          }
+        }
+
         // Sprint badge-f1 (2026-08-18) — auto-aprobación.
         // `estado='aprobado'` de entrada, sin intervención admin.
         // La RPC registrar_proveedor inserta con default `estado='pendiente'`;
@@ -218,9 +258,15 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       });
     }
 
+    // Sprint TUTOR-FUNNEL fase 2 (F-TR-10 Opción A + F-TR-12 A+C combinado,
+    // 2026-12-03): tracked `welcomeSent` para surface al client (register
+    // Step 4 muestra copy accionable cuando es false) + captureException a
+    // Sentry con tag `welcome_email_fail` para detectar patrones de fail
+    // sin depender de que el user reporte.
+    let welcomeSent = false;
     if (internalSecret) {
       try {
-        await fetch(`${siteUrl}/api/auth/welcome`, {
+        const welcomeRes = await fetch(`${siteUrl}/api/auth/welcome`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -229,8 +275,27 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           },
           body: JSON.stringify({ userId, email, nombre: nombre.trim(), rol, confirmationUrl }),
         });
+        if (welcomeRes.ok) {
+          welcomeSent = true;
+        } else {
+          // Welcome endpoint devolvió non-2xx: fail accionable (resend rate
+          // limit, template issue, auth internal). Captura a Sentry + surface
+          // al client via welcome_sent=false.
+          const bodyPreview = await welcomeRes.text().catch(() => '');
+          Sentry.captureException(
+            new Error(`welcome_email_fail: welcome endpoint responded ${welcomeRes.status}`),
+            {
+              tags: { welcome_email_fail: 'true', route: '/api/auth/signup', rol },
+              extra: { status: welcomeRes.status, body_preview: bodyPreview.slice(0, 500) },
+            },
+          );
+        }
       } catch (welcomeErr) {
-        console.warn('Welcome email failed (non-blocking):', welcomeErr);
+        // Fetch rechazó (red, DNS, timeout). Captura a Sentry + surface al
+        // client. welcomeSent se mantiene en false.
+        Sentry.captureException(welcomeErr instanceof Error ? welcomeErr : new Error(String(welcomeErr)), {
+          tags: { welcome_email_fail: 'true', route: '/api/auth/signup', rol, error_type: 'fetch_reject' },
+        });
       }
     }
 
@@ -352,7 +417,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       }
     }
 
-    return res.status(201).json({ ok: true, userId });
+    // Sprint TUTOR-FUNNEL fase 2 (F-TR-10 A + F-TR-12 A+C, 2026-12-03):
+    // welcome_sent surface al client → register Step 4 condiciona copy
+    // accionable cuando el welcome falló silente.
+    return res.status(201).json({ ok: true, userId, welcome_sent: welcomeSent });
   } catch (err: any) {
     console.error('Signup API error:', err);
     return res.status(500).json({ error: 'Error interno del servidor' });

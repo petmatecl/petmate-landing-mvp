@@ -71,7 +71,15 @@ jobs:
           LAST_COMMIT_EPOCH=$(git log -1 --format=%ct main)
           echo "Último commit main epoch: ${LAST_COMMIT_EPOCH}"
 
-          LAST_RUN_ISO=$(gh run list --limit 1 --json updatedAt --jq '.[0].updatedAt' 2>/dev/null || echo "")
+          # Sprint hf-tiendas-gate (2026-12-04) — EXCLUIR el propio workflow
+          # de la medida de "actividad del auditor". Antes el watchdog contaba
+          # sus propias corridas (cron cada 2h) como actividad reciente → NUNCA
+          # alertaba (incidente real 2026-12-04 08:51 UTC: 10h detenido, log
+          # dice "Horas inactivas: 0 (fuente: última corrida CI)", porque la
+          # corrida que acaba de arrancar es la que mide). Ídem `notify-telegram-po`
+          # porque es un workflow hermano disparado por este mismo watchdog
+          # y por otros helpers — su corrida no indica actividad del auditor.
+          LAST_RUN_ISO=$(gh run list --limit 20 --json updatedAt,name --jq '[.[] | select(.name != "watchdog-cola" and .name != "notify-telegram-po")][0].updatedAt // empty' 2>/dev/null || echo "")
           if [ -n "${LAST_RUN_ISO}" ]; then
             LAST_RUN_EPOCH=$(date -u -d "${LAST_RUN_ISO}" +%s)
           else

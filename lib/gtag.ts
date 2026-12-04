@@ -66,7 +66,18 @@ export type EventoOferta =
     | 'registro_proveedor_completado'    // ⭐ KEY — POST /api/auth/signup rol=proveedor success
     | 'verificacion_enviada'             // submit wizard verificación (carnet front+dorso)
     | 'servicio_publicado'               // ⭐ KEY — INSERT servicios_publicados success
-    | 'agenda_activada';                 // toggle F1/F2 guardado en ServiceFormModal
+    | 'agenda_activada'                  // toggle F1/F2 guardado en ServiceFormModal
+    // Sprint PRIMER-SERVICIO (2026-12-02) — funnel apertura → envío del modal
+    // publicar, pedido PO Fix A reorientado. Resuelve el gap "cero medición
+    // apertura vs envío" documentado en docs/analisis/primer-servicio-diagnostico-20261202.md
+    | 'publicar_cta_visto'               // mount del CTA primario del dashboard cuando servicios.length === 0
+    | 'publicar_modal_abierto'           // handlePublishClick ejecutado (dashboard o /explorar o cualquier entry)
+    | 'publicar_seccion_completada'      // {seccion: info-basica|precio|agenda|mascotas|comunas|campos-categoria|fotos} — transición a siguiente sección sin error
+    | 'publicar_error_validacion'        // {campo: string, seccion: string} — toast.error en handleSubmit
+    | 'foto_banner_visto'                // mount del banner secundario "Agrega tu foto" post-primer-servicio
+    | 'foto_selector_abierto'            // click al botón del banner que abre file picker
+    | 'foto_subida'                      // {tamano_bytes, formato} — upload success a Storage
+    | 'foto_error_subida';               // {reason: tamano_excedido|formato_invalido|network|other} — fallo capturado
 
 // Funnel Demanda (tutor).
 export type EventoDemanda =
@@ -90,7 +101,11 @@ export type EventoDemanda =
     | 'registro_paso_visto'              // {step: 1|2|3|4, role: tutor|proveedor} — wizard progression
     | 'registro_tutor_completado'        // ⭐ KEY — POST /api/auth/signup rol=tutor success (gemelo de registro_proveedor_completado)
     | 'email_confirmado'                 // {role?, time_since_register_h?, has_return_url: bool} — landing /email-confirmado
-    | 'primera_accion_post_login';       // {action_type: contacto|reserva|favorito|exploracion, time_since_confirm_min?}
+    | 'primera_accion_post_login'        // {action_type: contacto|reserva|favorito|exploracion, time_since_confirm_min?}
+    // Sprint TIENDAS opción A PR B (2026-12-01) — CTA externo de ficha
+    // tienda (tienda_sitio_web). Dispara al click + mide conversión
+    // desde la ficha hacia el sitio del tienda (virtual/ambas).
+    | 'tienda_cta_external_click';       // {tienda_id, tienda_tipo: fisica|virtual|ambas, destino: hostname|invalid_url}
 
 // Union completo — usar como `EventoTracking` para expresar "cualquiera de los 11".
 export type EventoTracking = EventoOferta | EventoDemanda;
@@ -148,4 +163,63 @@ export function trackEvent(
     // muerta que da hint erróneo es peor que no tener assertion.
 
     window.gtag('event', nombre, params ?? {});
+}
+
+// ============================================================================
+// Sprint ANALYTICS-FUNNEL-TUTOR fase 2 (2026-11-23) — Helper coordinación
+// cross-pages para primera_accion_post_login.
+//
+// Problema: el evento `primera_accion_post_login` requiere saber cuándo el
+// user acaba de completar login/signup (marker) + disparar en el primer
+// evento de acción posterior (contacto/reserva/favorito/exploracion). Son
+// dos puntos del código en páginas distintas.
+//
+// Diseño: localStorage key `pawnecta_login_ts` con Date.now() seteada en
+// /email-confirmado post-hidratación (o en /login success). Leída + borrada
+// en el primer trackEvent de acción. La clave vive máximo 2 horas — si el
+// user hace su primera acción después, no se considera "post-login" ya.
+// ============================================================================
+
+const LOGIN_TS_KEY = 'pawnecta_login_ts';
+const WINDOW_POST_LOGIN_MS = 2 * 60 * 60 * 1000; // 2 horas
+
+/** Marca el instante de un login/signup genuino. Llamar en /email-confirmado
+ *  post-hidratación o en /login success. Guard try/catch para storage
+ *  bloqueado (private browsing). */
+export function markLoginForFirstAction(): void {
+    try {
+        if (typeof window === 'undefined') return;
+        window.localStorage.setItem(LOGIN_TS_KEY, String(Date.now()));
+    } catch {
+        /* storage bloqueado — ignorar */
+    }
+}
+
+/** Dispara `primera_accion_post_login` si hay marker reciente (<2h). Borra
+ *  el marker post-fire. Idempotente: si no hay marker, no-op silencioso. */
+export function firePrimeraAccionPostLogin(
+    actionType: 'contacto' | 'reserva' | 'favorito' | 'exploracion',
+): void {
+    try {
+        if (typeof window === 'undefined') return;
+        const raw = window.localStorage.getItem(LOGIN_TS_KEY);
+        if (!raw) return;
+        const ts = parseInt(raw, 10);
+        if (isNaN(ts)) {
+            window.localStorage.removeItem(LOGIN_TS_KEY);
+            return;
+        }
+        const elapsedMs = Date.now() - ts;
+        if (elapsedMs < 0 || elapsedMs > WINDOW_POST_LOGIN_MS) {
+            window.localStorage.removeItem(LOGIN_TS_KEY);
+            return;
+        }
+        window.localStorage.removeItem(LOGIN_TS_KEY);
+        trackEvent('primera_accion_post_login', {
+            action_type: actionType,
+            time_since_confirm_min: Math.round(elapsedMs / 60000),
+        });
+    } catch {
+        /* storage bloqueado — ignorar */
+    }
 }
