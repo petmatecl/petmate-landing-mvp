@@ -2001,6 +2001,21 @@ Fix (~15 min): tras `const response = await resend.emails.send(...)`, chequear `
 
 Anotado inicialmente 2026-11-24 AM; confirmado empírico 2026-11-24 PM. Docs-only PR si solo agendar; código PR si se arregla después. **No gating** — Resend ahora en Pro 50k/mes (ver [[resend-plan]]) → cap lejos de alcanzable en volumen actual; el fix del guard sigue siendo defense-in-depth para el próximo trigger silencioso (dominio no verificado, template oversize, rate limit post-crecimiento con campañas pagadas).
 
+### META-CONVERSIONS-API — abierto · prioridad media · post-campañas (no gating del Pixel)
+
+Implementar la **API de Conversiones de Meta** (envío server-side de eventos a Meta) como complemento del Pixel ya aterrizado en el sprint META-PIXEL (2026-12-03). La API server-side refuerza la medición ante bloqueadores de scripts del navegador (adblock, Safari ITP, extensiones de privacidad), captura eventos que el Pixel pierde por esos motivos, y permite enviar datos de conversión con un modelo de deduplicación (`event_id` compartido entre Pixel + CAPI) para evitar doble conteo en Meta Business Suite.
+
+**Fuera de scope del sprint META-PIXEL** por decisión explícita del PO 2026-12-03 ("Dejar en el backlog, como ítem aparte y para más adelante, la API de Conversiones de Meta (envío desde el servidor)"). Prioridad media porque el Pixel solo basta para la mayoría del tráfico; la mejora incremental de CAPI aplica una vez las campañas estén corriendo con volumen suficiente para notar el gap de atribución.
+
+**Alcance estimado (~3-4h)**:
+- Endpoint server-side `pages/api/meta/conversions.ts` que llama a `graph.facebook.com/v{N}/{PIXEL_ID}/events` con `access_token` server-only (`META_CONVERSIONS_API_TOKEN` env var nuevo, server-only — NO expuesto al cliente).
+- Hashear `email` + `phone` (si existen y usuario consintió marketing) con SHA-256 **server-side** antes del send; cero PII en claro en logs ni en requests outbound.
+- Match `event_id` con el `fbq('track', ...)` del cliente para deduplicación.
+- Firing points: mismo lugar que `trackRegistration` client-side — después de `/api/auth/signup` succeed, emitir también al CAPI con mismo `event_id`.
+- Dashboard verificación: Administrador de eventos Meta > Overview > Event Match Quality.
+
+**Gatillo**: al menos 1 semana corriendo con el Pixel aterrizado + Business Suite reportando Event Match Quality < 7.0 (señal de que estamos perdiendo atribución por bloqueadores). Si Event Match Quality está en verde (>7), posponer sin fecha. Origen: sprint META-PIXEL 2026-12-03, pedido PO punto 6 "Dejar en el backlog".
+
 ### ADMIN-SIDEBAR-UNIFY-B — abierto · prioridad MEDIA · post-launch (no gating)
 
 Migrar las 4 pages admin del **Patrón C** (header top-of-page sin sidebar, pre-PR #140) al `AdminLayout` compartido:
