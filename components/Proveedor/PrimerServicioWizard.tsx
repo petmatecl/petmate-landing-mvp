@@ -276,7 +276,13 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
             aria-modal="true"
             aria-label="Publicar primer servicio"
         >
-            <div className="w-full max-w-lg bg-white sm:rounded-2xl shadow-xl flex flex-col max-h-screen sm:max-h-[90vh] min-h-screen sm:min-h-0">
+            <div
+                className="w-full max-w-lg bg-white sm:rounded-2xl shadow-xl flex flex-col sm:max-h-[90vh] sm:min-h-0"
+                style={{
+                    maxHeight: 'calc(100vh - var(--cookie-banner-h, 0px))',
+                    minHeight: 'calc(100vh - var(--cookie-banner-h, 0px))',
+                }}
+            >
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 shrink-0">
                     <div>
