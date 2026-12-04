@@ -34,6 +34,7 @@ import { toast } from 'sonner';
 import { supabase } from '../../lib/supabaseClient';
 import * as Sentry from '@sentry/nextjs';
 import { COMUNAS_CHILE } from '../../lib/comunas';
+import { UNIDADES_PRECIO, unidadDefaultPorCategoria } from '../../lib/unidadesPrecio';
 
 // Mismo mapa que CategorySlider.tsx / SidebarFiltros.tsx — simetría visual.
 const SLUG_ICONS: Record<string, LucideIcon> = {
@@ -84,54 +85,8 @@ function mascotasDefaultPorCategoria(slug: string): { perros: boolean; gatos: bo
     return { perros: true, gatos: true, otras: true };
 }
 
-// Unidades de precio sugeridas según categoría (preselección; el user la
-// puede cambiar). La BD `servicios_publicados_unidad_precio_check` acepta
-// solo 10 valores literales — ver UNIDADES_PRECIO abajo. `'por servicio'`
-// NO está en la lista BD → el wizard debe elegir default que SÍ esté
-// (sprint prim-serv-b bloqueante PO 2026-12-04: funerarios reventaba
-// con CHECK violation 23514 porque `por servicio` no es aceptada).
-function unidadDefaultPorCategoria(slug: string): string {
-    switch (slug) {
-        case 'cuidado':
-            return 'por noche';
-        case 'paseos':
-            return 'por paseo';
-        case 'peluqueria':
-        case 'retratos':
-        case 'fotografia':
-            return 'por sesión';
-        case 'guarderia':
-            return 'por día';
-        case 'veterinario':
-            return 'por consulta';
-        case 'etologia':
-            return 'por consulta';
-        case 'adiestramiento':
-            return 'por sesión';
-        case 'traslado':
-            return 'por viaje';
-        case 'servicios-funerarios':
-            return 'por obra';
-        default:
-            return 'por obra';
-    }
-}
-
-// Valores aceptados por `servicios_publicados_unidad_precio_check` en BD.
-// Verificado prod + staging 2026-12-04. Si el PO quiere agregar `'por
-// servicio'`, requiere migration (relajación del CHECK).
-const UNIDADES_PRECIO = [
-    'por hora',
-    'por sesión',
-    'por consulta',
-    'por paseo',
-    'por día',
-    'por noche',
-    'por mes',
-    'por visita',
-    'por viaje',
-    'por obra',
-];
+// Sprint prim-serv-b fix PO (2026-12-04): UNIDADES_PRECIO + unidadDefaultPorCategoria
+// viven en lib/unidadesPrecio.ts como fuente única (evita divergencia con BD CHECK).
 
 export interface Categoria {
     id: string;
