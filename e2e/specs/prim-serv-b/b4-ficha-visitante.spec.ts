@@ -44,25 +44,29 @@ function withBypass(path: string): string {
 }
 
 async function fetchServicioIdPublico(): Promise<string> {
-    // Usamos el client anon para consultar el RPC buscar_servicios (mismo
-    // rol que un visitante real). Tomamos el primer servicio activo
-    // retornado — en staging hay seed data permanente, el resultado no
-    // está vacío.
+    // Usamos el client anon para consultar la tabla servicios_publicados
+    // directamente (mismo rol que un visitante real — RLS permite SELECT
+    // sobre activo=true a anon). Evitamos RPC buscar_servicios para no
+    // acoplar el test a la signature de la función (que cambia por
+    // sprints y tiene múltiples overloads con distintos sets de
+    // parámetros nombrados).
+    //
+    // Alternativa considerada: fetch al sitemap.xml y extract ID del
+    // primer <loc>/servicio/{id}</loc>. Más robusto pero más indirecto
+    // — la query a tabla con RLS anon es más directa y falla loud si
+    // RLS cambia (señal útil de regresión del contrato público).
     const supabase = createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!);
-    const { data, error } = await supabase.rpc('buscar_servicios', {
-        p_texto: null,
-        p_especies: null,
-        p_comuna: null,
-        p_limit: 1,
-        p_offset: 0,
-    });
-    if (error) throw new Error(`buscar_servicios RPC falló: ${error.message}`);
-    if (!data || data.length === 0) {
-        throw new Error('buscar_servicios RPC devolvió 0 resultados en staging — fixture empty, revisar seed');
+    const { data, error } = await supabase
+        .from('servicios_publicados')
+        .select('id')
+        .eq('activo', true)
+        .limit(1)
+        .single();
+    if (error) throw new Error(`fetch servicios_publicados falló: ${error.message}`);
+    if (!data?.id) {
+        throw new Error('servicios_publicados devolvió 0 resultados activos en staging — seed vacío o RLS cerrado');
     }
-    const row = data[0] as { servicio_id: string };
-    if (!row.servicio_id) throw new Error('row.servicio_id undefined en primer resultado RPC');
-    return row.servicio_id;
+    return data.id as string;
 }
 
 test.describe('prim-serv-b B4 — smoke ficha visitante sin sesión', () => {
