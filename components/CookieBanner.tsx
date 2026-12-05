@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Cookie, X } from 'lucide-react';
 import { useConsent, ConsentPrefs } from '../lib/useConsent';
@@ -213,9 +213,20 @@ export default function CookieBanner() {
                         />
 
                         {/* Marketing */}
+                        {/* Sprint PIXEL-ADV-MATCH (2026-12-05) — description
+                            incluye mención a datos cifrados compartidos con
+                            Meta + link a /privacidad. Texto corto, sin PII
+                            en claro, solo descriptivo del flujo real. */}
                         <ConsentRow
                             title="Marketing"
-                            description="Incluye el Pixel de Meta (Facebook e Instagram) para medir el desempeño de nuestras campañas. Si lo rechazas, no se carga."
+                            description={
+                                <>
+                                    Incluye el Pixel de Meta (Facebook e Instagram) para medir el desempeño de nuestras campañas. Al registrarte, enviamos tu correo cifrado (hash SHA-256 generado en tu navegador) a Meta para mejorar la atribución de conversiones. Si lo rechazas, no se carga.{' '}
+                                    <a href="/privacidad" target="_blank" rel="noopener noreferrer" className="text-accent-700 underline hover:text-accent-800">
+                                        Más info
+                                    </a>.
+                                </>
+                            }
                             checked={draftPrefs.marketing}
                             onToggle={() => setDraftPrefs(p => ({ ...p, marketing: !p.marketing }))}
                         />
@@ -253,7 +264,7 @@ function ConsentRow({
     onToggle,
 }: {
     title: string;
-    description: string;
+    description: React.ReactNode;
     checked: boolean;
     disabled?: boolean;
     onToggle: () => void;
