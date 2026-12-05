@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
     Check, Crosshair, Loader2, Search,
     Home, Sun, PawPrint, Scissors, Truck, Stethoscope, Dumbbell, MapPin, Grid2x2,
-    Camera, Palette, Flower2, BrainCircuit, Store,
+    Camera, Palette, Flower2,
     Dog, Cat, Bird,
     LucideIcon
 } from 'lucide-react';
@@ -59,8 +59,6 @@ interface Props {
 
 // ─── Icon mapping ─────────────────────────────────────────────────────────────
 
-// Sprint fix-cat-reg (2026-12-04) — agregado etologia + tiendas.
-// Fallback `Grid2x2` cubre categorías nuevas que lleguen sin icono asignado.
 const SLUG_ICONS: Record<string, LucideIcon> = {
     cuidado: Home,
     guarderia: Sun,
@@ -69,11 +67,9 @@ const SLUG_ICONS: Record<string, LucideIcon> = {
     traslado: Truck,
     veterinario: Stethoscope,
     adiestramiento: Dumbbell,
-    etologia: BrainCircuit,
     fotografia: Camera,
     retratos: Palette,
     'servicios-funerarios': Flower2,
-    tiendas: Store,
     // Aliases backwards-compat: servicios legacy con slug viejo siguen
     // resolviendo a un icono mientras se ejecuta el SQL de re-clasificacion.
     hospedaje: Home,
