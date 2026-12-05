@@ -1,6 +1,6 @@
 # Gastos periódicos Pawnecta
 
-Última actualización: 2026-12-02. Tipo de cambio referencial: ~930 CLP/USD. Reconfirmar al revisar.
+Última actualización: 2026-12-05. Tipo de cambio referencial: ~930 CLP/USD. Reconfirmar al revisar.
 
 **Convención de precios**: todos los valores USD declarados son **NETOS** (sin IVA). Chile aplica **IVA 19%** sobre servicios digitales extranjeros. Columnas separan monto neto, IVA, total y equivalente CLP. Si algún servicio ya incluye IVA en la tarifa internacional, el PO lo marca en "Notas".
 
@@ -74,6 +74,35 @@ Diferencia vs techo:         __________
 ```
 
 El auditor recalcula la diferencia automática cuando el PO entregue el tope + los montos pendientes.
+
+---
+
+## Cobros reales por mes
+
+Tabla separada de los montos de lista (arriba). Registra lo **efectivamente cobrado** al PO cada mes, para comparar contra lo presupuestado y detectar sorpresas (cargos no esperados, créditos adicionales, upgrade silente de plan).
+
+### Noviembre 2026
+
+| Servicio | Fecha cargo | Monto USD cobrado | Nota |
+|---|---|---|---|
+| Runway AI | 2026-11-20 | 15.00 | Primero de 3 cargos del mes. PO confirma si es el plan o crédito adicional |
+| Runway AI | 2026-11-20 | 9.49 | Segundo cargo mismo día. PO confirma si es crédito adicional |
+| Runway AI | 2026-11-24 | 36.36 | Tercer cargo del mes. PO confirma si es el plan o crédito adicional |
+| **Runway AI subtotal nov** | | **60.85** | **3 cargos**. Deuda: PO entrega plan vigente + desglose crédito adicional vs cuota del plan |
+| ElevenLabs | 2026-11-25 | 1.19 | Primer mes (promo Starter USD 1 + IVA 19% USD 0.19). Alineado con tabla de arriba. Desde dic 2026 se espera USD 7.14 (Starter normal USD 6 + IVA USD 1.14) |
+| **Total noviembre 2026** | | **62.04** | Solo cargos conocidos. Pendientes del mes abajo |
+
+**Pendientes del mes para completar la tabla** (PO recoge de su resumen):
+
+- **CapCut** — plan + monto cobrado + fecha.
+- **DaVinci AI** — plan + monto cobrado + fecha.
+- **Claude** — plan + monto cobrado + fecha.
+- **Supabase Pro** — monto real de la factura de noviembre (upgrade confirmado "fin de semana 07-08 noviembre").
+- **Resend Pro** — monto real del primer cargo post-contratación (2026-11-24). Confirmación si llegó cobrado en noviembre o diferido al ciclo de diciembre.
+- **Meta Verified Instagram** — monto cobrado + fecha.
+- **Dominios** — pawnecta.com + adicionales si hubo renovación en noviembre.
+
+Cuando el PO complete estos datos, el auditor cierra la tabla + calcula Total noviembre 2026 real + lo compara contra el estimado "Total mes 1" de la sección anterior (USD 49.78 con IVA).
 
 ---
 
