@@ -1,13 +1,12 @@
 ﻿import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
-import Link from 'next/link';
 import { supabase } from '../../lib/supabaseClient';
 import RoleGuard from '../../components/Shared/RoleGuard';
 import AdminLayout from '../../components/Admin/AdminLayout';
 import { trackEvent } from '../../lib/gtag';
 import {
-    ArrowLeft, Search, Star, MessageSquareWarning,
-    CheckCircle2, XCircle, Clock, ShieldCheck, Filter, UserIcon, AlertTriangle
+    Search, Star, MessageSquareWarning,
+    CheckCircle2, XCircle, Clock, Filter, UserIcon, AlertTriangle
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -204,11 +203,16 @@ function GestionEvaluaciones() {
     };
 
     return (
-        <AdminLayout>
+        <>
             <Head><title>Evaluaciones | Admin</title></Head>
 
-            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) — Opción A del plan.
-                Header rojo-slate removido; sidebar AdminLayout expone back link. */}
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) + rebase 2026-12-03 —
+                AdminLayout wrap (patrón unificado, criterio PO en destrabe
+                ruleset punto 1). Header rojo-slate removido; sidebar
+                AdminLayout expone back link + nav persistente. El wrapper
+                externo GestionEvaluacionesPage ya aplica el AdminLayout
+                root, por eso acá usamos Fragment en vez de AdminLayout
+                anidado. */}
             <div className="mb-6 flex items-center gap-3">
                 <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
                     <MessageSquareWarning className="text-amber-500" aria-hidden="true" />
@@ -459,14 +463,16 @@ function GestionEvaluaciones() {
             {/* Sprint toast-fix (2026-09-04) — Toaster local removido.
                 Sonner es global: los toast() se enrutan al canonico
                 de pages/_app.tsx:80. NO REAGREGAR (crea duplicado). */}
-        </AdminLayout>
+        </>
     );
 }
 
 export default function GestionEvaluacionesPage() {
     return (
         <RoleGuard requiredRole="admin">
-            <GestionEvaluaciones />
+            <AdminLayout>
+                <GestionEvaluaciones />
+            </AdminLayout>
         </RoleGuard>
     );
 }

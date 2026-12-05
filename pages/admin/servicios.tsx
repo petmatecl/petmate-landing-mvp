@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Head from 'next/head';
-import Link from 'next/link';
 import { supabase } from '../../lib/supabaseClient';
 import RoleGuard from '../../components/Shared/RoleGuard';
 import AdminLayout from '../../components/Admin/AdminLayout';
 import {
-    ArrowLeft, Search, Briefcase, Eye, EyeOff, CheckCircle2,
+    Search, Briefcase, Eye, EyeOff, CheckCircle2,
     XCircle, Clock, BarChart3, TrendingUp, AlertTriangle, ShieldCheck, Tag
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -193,11 +192,15 @@ function GestionServicios() {
     };
 
     return (
-        <AdminLayout>
+        <>
             <Head><title>Catálogo de Servicios | Admin</title></Head>
 
-            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) — Opción A del plan.
-                Header rojo-slate removido; sidebar AdminLayout expone back link. */}
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) + rebase 2026-12-03 —
+                AdminLayout wrap (patrón unificado, criterio PO en destrabe
+                ruleset punto 1). Wrapper externo ya aplica AdminLayout
+                root; acá Fragment para no anidar. Header rojo-slate +
+                back button removidos; sidebar AdminLayout expone back
+                link + nav persistente. */}
             <div className="mb-6 flex items-center gap-3">
                 <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
                     <Briefcase className="text-indigo-500" aria-hidden="true" />
@@ -490,14 +493,16 @@ function GestionServicios() {
             {/* Sprint toast-fix (2026-09-04) — Toaster local removido.
                 Sonner es global: los toast() se enrutan al canonico
                 de pages/_app.tsx:80. NO REAGREGAR (crea duplicado). */}
-        </AdminLayout>
+        </>
     );
 }
 
 export default function GestionServiciosPage() {
     return (
         <RoleGuard requiredRole="admin">
-            <GestionServicios />
+            <AdminLayout>
+                <GestionServicios />
+            </AdminLayout>
         </RoleGuard>
     );
 }

@@ -10,14 +10,13 @@
 // ----------------------------------------------------------------------------
 import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
-import Link from 'next/link';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { supabase } from '../../lib/supabaseClient';
 import RoleGuard from '../../components/Shared/RoleGuard';
 import AdminLayout from '../../components/Admin/AdminLayout';
 import {
-    ArrowLeft, Target, TrendingUp, TrendingDown, Minus, MapPin, Tag, Clock, Loader2, AlertTriangle,
+    Target, TrendingUp, TrendingDown, Minus, MapPin, Tag, Clock, Loader2, AlertTriangle,
 } from 'lucide-react';
 
 type MetricasResponse = {
@@ -66,7 +65,7 @@ function MetricasPanel() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+            <div className="min-h-[60vh] flex items-center justify-center">
                 <div className="text-center">
                     <Loader2 className="w-10 h-10 animate-spin text-slate-500 mx-auto" aria-hidden="true" />
                     <p className="mt-3 text-slate-600">Cargando métricas...</p>
@@ -77,14 +76,12 @@ function MetricasPanel() {
 
     if (error || !data) {
         return (
-            <div className="min-h-screen bg-slate-50 p-8">
-                <div className="max-w-xl mx-auto bg-white border border-rose-200 rounded-lg p-6">
-                    <div className="flex items-start gap-3">
-                        <AlertTriangle className="w-6 h-6 text-rose-500 flex-shrink-0" aria-hidden="true" />
-                        <div>
-                            <h2 className="font-semibold text-rose-900">No se pudieron cargar las métricas</h2>
-                            <p className="mt-1 text-sm text-rose-700">{error || 'Respuesta vacía'}</p>
-                        </div>
+            <div className="max-w-xl mx-auto bg-white border border-rose-200 rounded-lg p-6 mt-8">
+                <div className="flex items-start gap-3">
+                    <AlertTriangle className="w-6 h-6 text-rose-500 flex-shrink-0" aria-hidden="true" />
+                    <div>
+                        <h2 className="font-semibold text-rose-900">No se pudieron cargar las métricas</h2>
+                        <p className="mt-1 text-sm text-rose-700">{error || 'Respuesta vacía'}</p>
                     </div>
                 </div>
             </div>
@@ -101,12 +98,15 @@ function MetricasPanel() {
     const maxCom = Math.max(...data.por_comuna.map((c) => c.n), 1);
 
     return (
-        <AdminLayout>
-            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) — Opción A del plan
-                (descartar header rojo-slate + migrar a AdminLayout). El
-                breadcrumb "Volver al panel" sale porque el sidebar ya expone
-                el link /admin + resaltado activo. El h1 se queda arriba del
-                main para uniformidad con /admin + /admin/eventos. */}
+        <>
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-B (2026-11-30) + rebase 2026-12-03 —
+                AdminLayout wrap (patrón unificado, criterio PO en destrabe
+                ruleset punto 1). Wrapper externo MetricasProveedoresPage ya
+                aplica AdminLayout root, así que acá usamos Fragment para
+                no anidar. Header rojo-slate + back button removidos;
+                sidebar AdminLayout expone el link /admin + resaltado activo.
+                h1 se queda arriba del main para uniformidad con /admin +
+                /admin/eventos. */}
             <div className="mb-6">
                 <h1 className="text-2xl font-bold text-slate-900">Métricas de proveedores</h1>
                 <p className="mt-1 text-sm text-slate-600">
@@ -254,7 +254,7 @@ function MetricasPanel() {
             <p className="text-xs text-slate-400">
                 Datos en tiempo real. La página se recarga en cada visita; no cachea en el browser.
             </p>
-        </AdminLayout>
+        </>
     );
 }
 
@@ -265,7 +265,9 @@ export default function MetricasProveedoresPage() {
                 <title>Métricas de proveedores | Admin Pawnecta</title>
                 <meta name="robots" content="noindex, nofollow" />
             </Head>
-            <MetricasPanel />
+            <AdminLayout>
+                <MetricasPanel />
+            </AdminLayout>
         </RoleGuard>
     );
 }
