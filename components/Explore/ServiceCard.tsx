@@ -10,6 +10,7 @@ import {
 import VisitCounter from '../Shared/VisitCounter';
 import FavoritoButton from '../Shared/FavoritoButton';
 import { getCampoMeta } from '../../lib/camposPorCategoria';
+import { colorsForSlug } from './CategorySlider';
 
 // Sprint prim-serv-b bloqueante PO 2026-12-04 — reemplazo del fallback
 // Pexels (retrato de persona) por SVG con color categoría + ícono grande
@@ -160,10 +161,18 @@ export default function ServiceCard({ service, priority = false }: Props) {
                     </div>
                 )}
 
-                {/* Badge de Categoría Base */}
-                <div className="absolute top-3 left-3 z-10 bg-white/90 backdrop-blur-sm text-slate-700 text-xs font-medium px-3 py-1.5 rounded-full shadow-sm">
-                    {service.categoria_nombre}
-                </div>
+                {/* Badge de Categoría Base — sprint SLIDER-ESTILO iter 2
+                    (2026-12-02): aplica el mismo mapa de colores del
+                    CategorySlider con variant B (fondo suave + texto -900).
+                    El pill queda ligado visualmente al tile del slider. */}
+                {(() => {
+                    const pillColors = colorsForSlug(service.categoria_slug);
+                    return (
+                        <div className={`absolute top-3 left-3 z-10 ${pillColors.bgSuave} ${pillColors.textSuave} backdrop-blur-sm text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm`}>
+                            {service.categoria_nombre}
+                        </div>
+                    );
+                })()}
 
                 {/* Rating overlay (bottom-left) — con reseñas: estrella filled
                     amber-400 + rating decimal + contador. Sin reseñas: estrella

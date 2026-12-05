@@ -498,6 +498,17 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
     ? (sliderCategorias.find(c => c.slug === selectedCategory)?.nombre ?? selectedCategory)
     : null;
 
+  // Sprint HOME-HERO-COMPACTO (2026-12-03) — filtro comuna in-place
+  // emitido por el SearchBar del hero nuevo. Se combina con
+  // selectedCategory en la grilla. "Ver todos" lleva a /explorar con
+  // ambos filtros en la query.
+  const [selectedComuna, setSelectedComuna] = useState<string>('');
+
+  // Sprint HOME-HERO-COMPACTO cierre (2026-12-04) — PO GO variante B
+  // (franja angosta sin foto). Interruptor `?hero=a|b` retirado; vuelta
+  // a getStaticProps + ISR revalidate 30s. Hero hardcoded B, min-h
+  // preservado en el section, `priority` en primera foto de la grilla.
+
   return (
     <div className="min-h-screen bg-white">
       <Head>
@@ -559,67 +570,54 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
       </Head>
 
       {/* ═══════════════════════════════════════════
-          SECCIÓN 1 — HERO
-          fondo slate-50, dos columnas
+          SECCIÓN 1 — HERO (variante B, hardcoded post GO PO 2026-12-04)
+          Franja angosta sin foto. H1 + SearchBar inline + link "Publica
+          gratis". min-h previene CLS. Grid de cards abajo con priority
+          en la primera foto (LCP). 360×640: hero ≤1/3 pantalla, slider
+          + grid visibles sin scroll.
       ═══════════════════════════════════════════ */}
-      <section className="bg-slate-50 border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20
-                        flex flex-col lg:flex-row items-center gap-10">
-
-          {/* Texto + buscador */}
-          <div className="flex-1 max-w-xl w-full">
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-slate-900
-                           leading-tight tracking-tight mb-4">
+      <section className="bg-slate-50 border-b border-slate-200 min-h-[200px] lg:min-h-[80px]" data-hero-variant="b">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 lg:py-5">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
+            <h1 className="text-xl md:text-2xl lg:text-3xl font-bold text-slate-900 leading-tight tracking-tight shrink-0">
               Servicios para tu mascota,{" "}
               <span className="text-accent-700">cerca de ti</span>
             </h1>
-            <p className="text-lg text-slate-500 mb-8">
-              Encuentra a alguien de confianza para tu mascota, en tu barrio.
-            </p>
-            <SearchBar variant="hero" />
-            <p className="text-sm text-slate-500 mt-4">
-              ¿Ofreces servicios para mascotas?{" "}
+            <div className="flex-1 lg:max-w-xl w-full">
+              <SearchBar variant="hero" showCategoria={false} onSubmitInline={setSelectedComuna} />
+            </div>
+            <p className="text-sm text-slate-500 shrink-0">
+              ¿Ofreces servicios?{" "}
               <Link href="/register?rol=proveedor"
                 className="text-accent-700 font-semibold hover:underline">
                 Publica gratis →
               </Link>
             </p>
           </div>
-
-          {/* Imagen */}
-          {/* Sprint PERF-1 Bucket C (2026-08-07) — H5 baseline: home
-              wasted image bytes 835 KB. El container es max-w-lg (~512px)
-              con h-64 mobile / h-[400px] lg. Servir w=900 era ~2× el
-              tamaño necesario. Fix: w=640 (nítido incluso en retina 2×
-              del container real) + q=75 (calidad indistinguible vs q=80
-              a este tamaño). Reduce ~40-50% del peso del hero.
-              fetchpriority="high" refuerza LCP prioridad (H5 no lo tenía
-              — Bucket A del sprint lo trae por default en el ficha; en
-              el home también aplica). */}
-          <div className="flex-1 w-full max-w-lg">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=640&auto=format&fit=crop&q=75"
-              alt="Mascota con su dueña"
-              className="w-full h-64 lg:h-[400px] object-cover rounded-3xl shadow-xl"
-              // @ts-expect-error React 18 fetchpriority en <img>: prop existe en el DOM.
-              fetchpriority="high"
-              onError={(e) => {
-                const HERO_FALLBACKS = [
-                  "https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=640&auto=format&fit=crop&q=75",
-                  "https://images.unsplash.com/photo-1450778869180-41d0601e046e?w=640&auto=format&fit=crop&q=75",
-                ];
-                const img = e.currentTarget as HTMLImageElement;
-                const tried = Number(img.dataset.fallbackIndex ?? 0);
-                if (tried < HERO_FALLBACKS.length) {
-                  img.dataset.fallbackIndex = String(tried + 1);
-                  img.src = HERO_FALLBACKS[tried];
-                }
-              }}
-            />
-          </div>
         </div>
       </section>
+
+      {selectedComuna && (
+        <div className="bg-accent-50 border-b border-accent-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-3 flex-wrap">
+            <p className="text-xs md:text-sm text-accent-900">
+              Mostrando resultados en <strong>{selectedComuna}</strong>
+              {selectedCategoryName ? <> para <strong>{selectedCategoryName}</strong></> : null}.
+            </p>
+            {/* Sprint HOME-HERO v3 — chip X junto al texto (no al extremo
+                opuesto) por feedback PO. Quita el filtro con un click. */}
+            <button
+              type="button"
+              onClick={() => setSelectedComuna('')}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-accent-300 text-xs font-medium text-accent-800 hover:bg-accent-100 transition-colors"
+              aria-label={`Quitar filtro de ${selectedComuna}`}
+            >
+              {selectedComuna}
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ═══════════════════════════════════════════
           SECCIÓN 1.5 — SLIDER DE CATEGORÍAS (vitrina)
@@ -635,9 +633,15 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
             <h2 id="home-slider-vitrina" className="text-lg md:text-xl font-semibold text-slate-900">
               {selectedCategoryName ? `Servicios de ${selectedCategoryName}` : 'Explora por categoría'}
             </h2>
-            {selectedCategory && (
+            {(selectedCategory || selectedComuna) && (
               <Link
-                href={`/explorar?categoria=${selectedCategory}`}
+                href={{
+                  pathname: '/explorar',
+                  query: {
+                    ...(selectedCategory ? { categoria: selectedCategory } : {}),
+                    ...(selectedComuna ? { comuna: selectedComuna } : {}),
+                  },
+                }}
                 className="text-sm font-medium text-accent-700 hover:text-accent-800 shrink-0"
               >
                 Ver todos →
@@ -686,18 +690,30 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           return ea - eb;
         };
 
+        // Sprint HOME-HERO-COMPACTO (2026-12-03) — pre-filtro por
+        // comuna del hero (selectedComuna). Combina con selectedCategory.
+        // Match case-insensitive porque las comunas en BD tienen tildes +
+        // mayúsculas y el estado del hero preserva la forma elegida.
+        const matchComuna = (s: S): boolean => {
+            if (!selectedComuna) return true;
+            const comunaServ = (s.comuna || s.proveedor?.comuna || '').toString();
+            return comunaServ.toLowerCase() === selectedComuna.toLowerCase();
+        };
+
+        const pool = featuredServices.filter(matchComuna);
+
         let serviciosFiltrados: S[];
 
         if (selectedCategory) {
           // Categoría específica: filtrar por slug + ordenar reales primero.
-          serviciosFiltrados = featuredServices
+          serviciosFiltrados = pool
             .filter((s: S) => s.categoria_slug === selectedCategory)
             .sort(sortRealesPrimero)
             .slice(0, GRID_LIMIT);
         } else {
           // "Todas": round-robin por categoría (variedad) + reales primero.
           const porCat: Record<string, S[]> = {};
-          featuredServices.forEach((s: S) => {
+          pool.forEach((s: S) => {
             const slug = s.categoria_slug || 'default';
             if (!porCat[slug]) porCat[slug] = [];
             porCat[slug].push(s);
@@ -706,7 +722,7 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
 
           const slugs = Object.keys(porCat);
           const mixto: S[] = [];
-          let maxLen = Math.max(...slugs.map(s => porCat[s].length));
+          let maxLen = slugs.length > 0 ? Math.max(...slugs.map(s => porCat[s].length)) : 0;
           for (let round = 0; round < maxLen && mixto.length < GRID_LIMIT; round++) {
             for (const slug of slugs) {
               if (porCat[slug][round]) mixto.push(porCat[slug][round]);
@@ -718,26 +734,57 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           serviciosFiltrados = mixto.sort(sortRealesPrimero);
         }
 
-        // Estado vacío: categoría sin servicios.
-        if (selectedCategory && serviciosFiltrados.length === 0) {
+        // Sprint HOME-HERO v3 (2026-12-03) — empty state con filtro comuna
+        // activo (de hero A o B). Pedido PO: "aún no hay servicios en
+        // [comuna]" + 2 CTAs: quitar filtros + publica gratis en esa comuna.
+        // Si además hay categoría: el texto lo refleja y ofrece quitar
+        // cualquiera de los 2 filtros por separado.
+        if (serviciosFiltrados.length === 0 && (selectedCategory || selectedComuna)) {
+          const tieneAmbos = !!selectedCategory && !!selectedComuna;
+          const titulo = tieneAmbos
+            ? `Aún no hay ${selectedCategoryName} en ${selectedComuna}`
+            : selectedComuna
+              ? `Aún no hay servicios en ${selectedComuna}`
+              : `Aún no tenemos ${selectedCategoryName} en Pawnecta`;
+          const ctaPublica = selectedComuna
+            ? `¿Ofreces servicios en ${selectedComuna}? Publica gratis`
+            : '¿Ofreces este servicio? Publica tu perfil';
           return (
             <section className="bg-white py-16 px-4 sm:px-6 lg:px-8">
               <div className="max-w-2xl mx-auto text-center">
                 <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-accent-50 text-accent-600 mb-4">
                   <PlusCircle size={32} strokeWidth={1.5} />
                 </div>
-                <h3 className="text-xl font-semibold text-slate-900 mb-2">
-                  Aún no tenemos {selectedCategoryName} en Pawnecta
-                </h3>
+                <h3 className="text-xl font-semibold text-slate-900 mb-2">{titulo}</h3>
                 <p className="text-sm text-slate-500 leading-relaxed mb-6">
-                  ¿Ofreces este servicio? Publica tu perfil y aparece primero cuando los tutores busquen.
+                  Mientras tanto, puedes quitar un filtro para ver más resultados, o invitar a un proveedor a cubrir esta zona.
                 </p>
-                <Link
-                  href="/register?rol=proveedor"
-                  className="inline-flex items-center justify-center h-12 rounded-xl bg-accent-600 px-6 text-sm font-semibold text-white hover:bg-accent-700 transition-colors"
-                >
-                  Publicar mi servicio
-                </Link>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  {selectedComuna && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedComuna('')}
+                      className="inline-flex items-center justify-center h-12 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      Ver todas las comunas
+                    </button>
+                  )}
+                  {selectedCategory && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory(null)}
+                      className="inline-flex items-center justify-center h-12 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      Ver todas las categorías
+                    </button>
+                  )}
+                  <Link
+                    href="/register?rol=proveedor"
+                    className="inline-flex items-center justify-center h-12 rounded-xl bg-accent-600 px-6 text-sm font-semibold text-white hover:bg-accent-700 transition-colors"
+                  >
+                    {ctaPublica}
+                  </Link>
+                </div>
               </div>
             </section>
           );
@@ -761,8 +808,12 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           <section data-testid="home-grilla-dinamica" className="bg-white pb-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-7xl mx-auto">
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-                {serviciosFiltrados.map((s: S) => (
-                  <ServiceCard key={s.id} service={s as ServiceResult} />
+                {serviciosFiltrados.map((s: S, idx: number) => (
+                  /* Sprint HOME-HERO-COMPACTO cierre (2026-12-04) — con
+                     hero B hardcoded (sin foto), el LCP element es la
+                     primera foto de card. `priority` + `fetchpriority='high'`
+                     en la primera card asegura LCP bajo. */
+                  <ServiceCard key={s.id} service={s as ServiceResult} priority={idx === 0} />
                 ))}
                 {/* Tarjeta invitación — siempre al final de la grilla. */}
                 <Link
@@ -887,6 +938,10 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
   );
 }
 
+// Sprint HOME-HERO-COMPACTO cierre (2026-12-04) — GO PO variante B.
+// Interruptor `?hero=a|b` retirado; vuelta a getStaticProps + ISR
+// revalidate 30s (el get server-side temporal cumplió su misión durante
+// la comparación entre las 3 variantes). Hero hardcoded B en el JSX.
 export async function getStaticProps() {
   let featuredServices: ServiceResult[] = [];
   try {
@@ -1025,6 +1080,7 @@ export async function getStaticProps() {
       totalVisitasMes,
       sliderCategorias,
     },
+    // ISR 30s — mismo intervalo que antes de la ventana con gSSP.
     revalidate: 30,
   };
 }

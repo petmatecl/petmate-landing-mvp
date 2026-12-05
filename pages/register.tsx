@@ -12,6 +12,7 @@ import { validateRut, formatRut } from "../lib/rutValidation";
 import { resetInactivityTimer } from "../lib/sessionTimeout";
 import { COMUNAS_CHILE, filtrarComunasPorTermino } from "../lib/comunas";
 import { trackEvent } from "../lib/gtag";
+import { trackRegistration } from "../lib/metaPixel";
 
 const CATEGORIA_ICONS: Record<string, React.ElementType> = {
   veterinario: Stethoscope,
@@ -449,8 +450,17 @@ export default function RegisterWizard() {
       // del funnel oferta. Fire SOLO post-success + rol=proveedor. Users
       // tutores completan signup pero no cuentan en esta conversion (métrica
       // aparte). Gate PL2: no-op en staging/preview/dev.
+      //
+      // Sprint META-PIXEL (2026-12-03) — paralelamente dispara
+      // `CompleteRegistration` del Pixel de Meta con `content_category`
+      // para separar canal proveedor vs tutor en Meta Business Suite.
+      // Gates internos (prod + ID + consent marketing) viven en
+      // `lib/metaPixel.ts`; acá llamamos siempre y el helper decide.
       if (rol === 'proveedor') {
         trackEvent('registro_proveedor_completado');
+        // Sprint PIXEL-ADV-MATCH (2026-12-05) — pasar email para coincidencias
+        // avanzadas manuales (hash SHA-256 generado en el navegador).
+        trackRegistration('proveedor', email);
       }
 
       // Sprint ANALYTICS-FUNNEL-TUTOR (2026-11-23): registro_tutor_completado —
@@ -458,6 +468,7 @@ export default function RegisterWizard() {
       // Dispara post-success de /api/auth/signup con rol=usuario (tutor).
       if (rol === 'usuario') {
         trackEvent('registro_tutor_completado');
+        trackRegistration('tutor', email);
       }
 
       // 2. Move to Success Screen (welcome email is sent server-side)
