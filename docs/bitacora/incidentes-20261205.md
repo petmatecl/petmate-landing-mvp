@@ -85,4 +85,54 @@ No se consultaban las preferencias guardadas al abrir el modal. La UI del modal 
 
 **Lección**: al abrir un modal que edita estado global persistido, el estado inicial del draft debe leer del estado persistido, no del default del componente. Patrón mínimo: `useState(() => currentPersistedValue)` o `useEffect` que sincroniza cada vez que el modal se abre (patrón usado acá por el gate `view === 'preferences'`). Agregar al protocolo de review PRs: modales que editan preferencias/estados globales deben tener un test de "abrir refleja persistido".
 
+---
+
+## 4. Build warning `/tiendas` getStaticProps: `proveedores_publicos.verificacion_estado does not exist` — propuesta booleano `verificado`
+
+**Resumen**: desde que la vista `proveedores_publicos` se reescribió para el PII fix (sprint PII 2026-12-04), la columna `verificacion_estado` ya no está expuesta. Las páginas `pages/tiendas/index.tsx` + `pages/tiendas/[comuna].tsx` + `pages/tienda/[id].tsx` siguen consultando `verificacion_estado` → `getStaticProps` falla con `42703: column proveedores_publicos.verificacion_estado does not exist`.
+
+**Impacto**: NO afecta producción porque la superficie Tiendas está gated `TIENDAS_ENABLED=false` (404 real en prod). El error aparece solo durante `next build` como log, no bloquea el build. Pero sí bloquea el GO visual de Tiendas — la primera vez que el PO encienda el gate, las 3 páginas Tiendas van a server-crash con HTTP 500.
+
+**Pedido del PO (2026-12-05)**: "Si el buscador de tiendas necesita mostrar la verificación, propón qué exponer (por ejemplo un booleano 'verificado') en un SQL para el PO; no agregues columnas sensibles a la vista".
+
+**Investigación consumer-side**: los 2 call sites de `verificacion_estado` en el código Tiendas lo usan **únicamente** para derivar un booleano:
+- `components/Tiendas/TiendaCard.tsx:40`: `const esVerificada = verificacion_estado === 'aprobado';`
+- `components/Tiendas/TiendaFichaView.tsx:69`: `const esVerificada = verificacion_estado === 'aprobado';`
+
+No hay otro uso del estado literal (`'sin_enviar' | 'pendiente' | 'aprobado' | 'rechazado'`). La UI solo necesita saber "mostrar badge verificado SÍ/NO".
+
+**Propuesta al PO** (pre-GO Tiendas — SQL para que el PO ejecute):
+
+```sql
+-- Reescribir proveedores_publicos agregando columna derivada `verificado`
+-- booleana (NO expone el estado del proceso). Preserva security_invoker=false.
+BEGIN;
+SET LOCAL role = 'postgres';
+
+CREATE OR REPLACE VIEW public.proveedores_publicos
+WITH (security_invoker = false) AS
+SELECT
+    -- ... todas las columnas actuales (53) sin tocar ...
+    -- NUEVA columna derivada:
+    (COALESCE(p.rut_verificado, false) OR p.verificacion_estado = 'aprobado') AS verificado
+FROM proveedores p
+WHERE ...;  -- WHERE actual preservado
+
+COMMIT;
+
+-- Verificación post-apply:
+SELECT column_name FROM information_schema.columns
+ WHERE table_schema='public' AND table_name='proveedores_publicos' AND column_name='verificado';
+-- Debe retornar 1 fila.
+```
+
+**Cambio TypeScript** (3 archivos, ~6 líneas):
+- `pages/tiendas/index.tsx:182` y `pages/tiendas/[comuna].tsx:245` y `pages/tienda/[id].tsx:75`: reemplazar `verificacion_estado` por `verificado` en el `.select(...)`.
+- Objetos `TiendaData`: campo `verificacion_estado: 'sin_enviar' | ...` → `verificado: boolean`.
+- `components/Tiendas/TiendaCard.tsx:40` y `components/Tiendas/TiendaFichaView.tsx:69`: `const esVerificada = verificacion_estado === 'aprobado';` → `const esVerificada = verificado;`.
+
+**Decisión pendiente del PO**: aplicar hoy como PR separado "hf-tiendas-verificado" o agendar junto con el próximo sprint de GO Tiendas. Depende de cuándo quiere encender la superficie.
+
+**Nota de seguridad**: la columna `verificacion_estado` sí es semi-interna (expone el proceso de moderación). Reemplazarla por el booleano `verificado` también endurece la privacy del perfil público — un usuario curioso no puede distinguir "pendiente de revisión" vs "rechazado" vs "sin enviar". El booleano es monotónico (verificado o no).
+
 Co-Authored-By: Claude Opus 4.7 <noreply@anthropic.com>
