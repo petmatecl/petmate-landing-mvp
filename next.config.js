@@ -105,9 +105,18 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com",
+              // Sprint CSP-META-PIXEL (2026-12-05) — bug prod detectado por
+              // PO: fbevents.js se solicitaba (1 request) pero NO se ejecutaba
+              // (window.fbq seguía siendo stub con queue sin procesar).
+              // Diagnóstico: `script-src` solo permitía googletagmanager →
+              // Meta bloqueado por CSP. Fix: agregar connect.facebook.net
+              // sin wildcards.
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://connect.facebook.net",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-              "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com https://images.pexels.com https://ui-avatars.com https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://cdnjs.cloudflare.com https://firebasestorage.googleapis.com",
+              // Sprint CSP-META-PIXEL (2026-12-05) — www.facebook.com para el
+              // <noscript><img src="facebook.com/tr?...&noscript=1"> + el
+              // tracking pixel server-side que Meta usa como fallback no-JS.
+              "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com https://images.pexels.com https://ui-avatars.com https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://cdnjs.cloudflare.com https://firebasestorage.googleapis.com https://www.facebook.com",
               "font-src 'self' data: https://fonts.gstatic.com",
               // connect-src cubre fetch/XHR/WebSocket/beacon — Y los fetch() que
               // el service worker (next-pwa workbox) hace internamente cuando
@@ -138,6 +147,16 @@ const nextConfig = {
                 // Fuentes (preventivo — si el SW cachea via fetch())
                 "https://fonts.gstatic.com",
                 "https://fonts.googleapis.com",
+                // Sprint CSP-META-PIXEL (2026-12-05) — Meta Pixel: el pixel
+                // ejecuta fbevents.js (script-src), luego hace fetch a
+                //   https://connect.facebook.net/signals/config/<PIXEL_ID>
+                // para traer la config del pixel (incluido el toggle de
+                // Advanced Matching), y finalmente POST a
+                //   https://www.facebook.com/tr?id=<PIXEL_ID>&ev=<EVENT>...
+                // en cada event track. Sin estas entries en connect-src,
+                // fbevents.js se sirve pero no logra levantar el pixel.
+                "https://connect.facebook.net",
+                "https://www.facebook.com",
                 // Sentry ingest — R3 SENTRY-1 hotfix CSP (2026-08-11). El SDK
                 // client envia envelope POST a
                 // https://o<orgId>.ingest.us.sentry.io/api/<projectId>/envelope

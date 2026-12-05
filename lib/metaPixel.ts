@@ -1,6 +1,6 @@
-// Sprint META-PIXEL (2026-12-03, revisión PO 2026-12-04) — Pixel de Meta
-// para medir CompleteRegistration de proveedores + tutores en producción
-// (base para campañas pagadas).
+// Sprint META-PIXEL (2026-12-03, revisiones 2026-12-04 y 2026-12-05) —
+// Pixel de Meta para medir CompleteRegistration de proveedores + tutores
+// en producción (base para campañas pagadas).
 //
 // Alcance (pedido PO + revisiones):
 //   - Carga SOLO en producción (`NEXT_PUBLIC_VERCEL_ENV === 'production'`).
@@ -12,19 +12,31 @@
 //   - `fbq('set', 'autoConfig', false, <PIXEL_ID>)` para desactivar la
 //     recolección automática del pixel: NO envía por su cuenta clicks
 //     de botones ni metadatos de la página. Solo salen los eventos que
-//     el código dispara explícitamente.
+//     el código dispara explícitamente. autoConfig=false también apaga
+//     las coincidencias avanzadas AUTOMÁTICAS (Meta las trae en el mismo
+//     switch).
 //   - Eventos: PageView (init + routeChange), CompleteRegistration
 //     (post-signup server-confirmed con content_category: 'proveedor'|'tutor').
-//   - Cero PII en los PARÁMETROS de evento (ni email, ni teléfono, ni
-//     nombre). `content_category` es la única key que viaja en los
-//     params desde este módulo.
 //
-//   Nota Advanced Matching Automática (revisión PO 2026-12-04):
-//   la función de «coincidencias avanzadas automáticas» del Events
-//   Manager queda APAGADA por default en el proyecto. Si el PO
-//   la enciende después, este archivo NO cambia, pero
-//   `pages/privacidad.tsx` sí (ver párrafo alternativo comentado en
-//   esa sección).
+// Sprint PIXEL-ADV-MATCH (2026-12-05) — coincidencias avanzadas MANUALES
+// solo en CompleteRegistration:
+//   Objetivo: mejorar atribución de conversiones a campañas Meta sin
+//   reactivar la recolección automática de clics/metadata (autoConfig
+//   sigue en false). Flujo:
+//     1. El usuario completa el signup (server-confirmed vía /api/auth/signup).
+//     2. Antes de `fbq('track', 'CompleteRegistration', ...)`, llamamos
+//        `fbq('init', PIXEL_ID, { em: SHA256(email.toLowerCase().trim()) })`
+//        para asociar el evento con un hash de correo que Meta usa para
+//        matching con perfiles Facebook/Instagram.
+//     3. El hash SHA-256 se genera **en el navegador** con `crypto.subtle`
+//        — el correo en claro nunca viaja a Meta ni a Pawnecta server.
+//     4. Pawnecta NO envía el correo como parámetro del evento; `user_data`
+//        va en el init (segundo arg) por el canal que Meta reserva para
+//        advanced matching, no como `params` del track.
+//   Alcance acotado: SOLO email, SOLO en CompleteRegistration. No se
+//   envía teléfono, nombre, ciudad, país ni ningún otro dato. El usuario
+//   puede retirar el consentimiento en el banner → `fbq('consent','revoke')`
+//   + location.reload(), igual que antes.
 //
 //   - API de Conversiones (server-side con event_id dedup + hash propio)
 //     queda en BACKLOG como `META-CONVERSIONS-API`.
@@ -71,17 +83,66 @@ export function revokeMetaConsent(): void {
 
 export type RegistrationRole = 'proveedor' | 'tutor';
 
+// Sprint PIXEL-ADV-MATCH (2026-12-05) — hash SHA-256 hex del email
+// normalizado (lowercase + trim). Corre SOLO en el browser; depende de
+// `crypto.subtle` (disponible en todos los navegadores modernos sobre
+// HTTPS). En contextos sin crypto.subtle (http local, navegadores muy
+// viejos) el fallback es tracking sin advanced matching — el evento
+// sigue registrándose, pero sin matching mejorado.
+async function hashEmailSha256(email: string): Promise<string> {
+    const normalized = email.trim().toLowerCase();
+    const encoder = new TextEncoder();
+    const data = encoder.encode(normalized);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+}
+
 // Evento estándar Meta "CompleteRegistration". Se dispara SOLO después de
 // que el servidor confirmó el signup exitoso (post-fetch `/api/auth/signup`
 // con status OK). `content_category` separa canales proveedor vs tutor en
 // Meta Business Suite para medir conversions por campaña.
 //
-// Sin value/currency (no hay transacción monetaria directa asociada al
-// signup) y sin email/teléfono/nombre (regla PO cero PII).
-export function trackRegistration(role: RegistrationRole): void {
+// Sprint PIXEL-ADV-MATCH (2026-12-05): acepta email opcional para
+// coincidencias avanzadas manuales. El email se HASHEA SHA-256 en el
+// navegador antes del init — nunca va en claro a Meta ni como param del
+// evento. Sin value/currency (no hay transacción monetaria directa
+// asociada al signup).
+export function trackRegistration(role: RegistrationRole, email?: string): void {
     if (!META_PIXEL_ENABLED) return;
     if (!hasFbq()) return;
-    window.fbq!('track', 'CompleteRegistration', {
-        content_category: role,
-    });
+
+    const doTrack = () => {
+        window.fbq!('track', 'CompleteRegistration', {
+            content_category: role,
+        });
+    };
+
+    // Rama con advanced matching manual: hashea email + re-init con user_data
+    // + track. El `fbq('init', PIXEL_ID, user_data)` con el mismo ID adjunta
+    // el user_data al próximo track (patrón oficial Meta para manual AM).
+    // Si falta email, falta crypto.subtle, o el hash tira error, se cae a
+    // doTrack() plain — el evento se registra igual, solo sin matching
+    // mejorado. Cero crash para el user.
+    if (
+        email &&
+        META_PIXEL_ID &&
+        typeof window !== 'undefined' &&
+        typeof window.crypto !== 'undefined' &&
+        typeof window.crypto.subtle !== 'undefined'
+    ) {
+        hashEmailSha256(email)
+            .then(emailHash => {
+                window.fbq!('init', META_PIXEL_ID!, { em: emailHash });
+                doTrack();
+            })
+            .catch(err => {
+                // Nunca bloquea el flow del usuario.
+                console.warn('[metaPixel] email hash failed, tracking without advanced matching:', err);
+                doTrack();
+            });
+    } else {
+        doTrack();
+    }
 }
