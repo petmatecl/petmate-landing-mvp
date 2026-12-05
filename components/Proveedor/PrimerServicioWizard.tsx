@@ -270,7 +270,7 @@ export default function PrimerServicioWizard({ isOpen, onClose, proveedor, onSuc
 
     return (
         <div
-            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-start justify-center sm:items-center p-0 sm:p-4"
+            className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-start justify-center sm:items-center p-0 sm:p-4"
             style={{ paddingBottom: 'calc(0px + var(--cookie-banner-h, 0px))' }}
             role="dialog"
             aria-modal="true"

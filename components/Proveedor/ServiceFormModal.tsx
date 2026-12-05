@@ -349,16 +349,14 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
         setCategoriasStatus('ready');
     }, []);
 
-    // Default de categoría solo para servicios nuevos. Separado de fetchCategorias
-    // para evitar race condition con fetchService al editar: si fetchCategorias
-    // resolvía último, sobrescribía el categoria_id real con data[0].id (primer
-    // alfabético = 'Adiestramiento'). Riesgo de corrupción si user guardaba sin
-    // tocar el select.
-    useEffect(() => {
-        if (!existingServiceId && categorias.length > 0 && !categoriaId) {
-            setCategoriaId(categorias[0].id);
-        }
-    }, [existingServiceId, categorias, categoriaId]);
+    // Sprint prim-serv-b (2026-12-04) — código muerto removido: el autoselect
+    // de categoria por defecto (`setCategoriaId(categorias[0].id)` cuando
+    // `!existingServiceId`) ya no se ejecuta en producción. El ServiceFormModal
+    // ahora se abre EXCLUSIVAMENTE en edit mode ("Agregar más detalles" sobre
+    // un servicio existente — único call site: pages/proveedor/index.tsx:1729
+    // `setEditingServiceId(servicio.id); setIsServiceModalOpen(true)`). El
+    // flow de CREACIÓN usa PrimerServicioWizard. En edit mode, `fetchService`
+    // setea `categoriaId` desde la BD → el autoselect nunca aplica.
 
     // Reset simetrico de los toggles opt-in de agenda cuando cambia la
     // categoria del servicio. Cierra el vector de bug donde `usaAgendaReal`
