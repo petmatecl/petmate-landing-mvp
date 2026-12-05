@@ -458,7 +458,9 @@ export default function RegisterWizard() {
       // `lib/metaPixel.ts`; acá llamamos siempre y el helper decide.
       if (rol === 'proveedor') {
         trackEvent('registro_proveedor_completado');
-        trackRegistration('proveedor');
+        // Sprint PIXEL-ADV-MATCH (2026-12-05) — pasar email para coincidencias
+        // avanzadas manuales (hash SHA-256 generado en el navegador).
+        trackRegistration('proveedor', email);
       }
 
       // Sprint ANALYTICS-FUNNEL-TUTOR (2026-11-23): registro_tutor_completado —
@@ -466,7 +468,7 @@ export default function RegisterWizard() {
       // Dispara post-success de /api/auth/signup con rol=usuario (tutor).
       if (rol === 'usuario') {
         trackEvent('registro_tutor_completado');
-        trackRegistration('tutor');
+        trackRegistration('tutor', email);
       }
 
       // 2. Move to Success Screen (welcome email is sent server-side)

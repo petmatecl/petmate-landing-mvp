@@ -137,35 +137,20 @@ export default function PrivacidadPage() {
                                     <li>Recordar preferencias básicas.</li>
                                     <li>Medir uso y desempeño del Sitio.</li>
                                     {/*
-                                        Texto actual: describe el flujo con la función "Coincidencias avanzadas
-                                        automáticas" del Administrador de eventos de Meta APAGADA (default del PO
-                                        2026-12-04). Sin hash de correo/teléfono/país/ciudad enviados al pixel —
-                                        solo eventos técnicos de página y registro con el único parámetro
-                                        `content_category: 'proveedor' | 'tutor'`.
-
-                                        Si en el futuro el PO decide ACTIVAR Advanced Matching en el Events Manager,
-                                        reemplazar el <li> siguiente por el párrafo alternativo de abajo (que declara
-                                        el envío del hash SHA-256 de datos de contacto). La política publicada debe
-                                        describir exactamente lo que ocurre; cambiar el texto al mismo tiempo que se
-                                        activa la función.
-
-                                        PÁRRAFO ALTERNATIVO (si Advanced Matching se activa en Events Manager):
-
-                                        <li>Medir el desempeño de nuestras campañas publicitarias en redes
-                                        sociales mediante el <strong>Pixel de Meta</strong> (Facebook e
-                                        Instagram). El pixel registra eventos como cargas de página y registros
-                                        completados. Como parte de la medición, Meta también recibe de manera
-                                        <strong>cifrada</strong> (hash SHA-256 generado en tu propio navegador antes
-                                        del envío) algunos datos de contacto que ingresas o con los que estás
-                                        autenticado en el Sitio —correo electrónico, teléfono, país y ciudad—, con
-                                        el único fin de mejorar la atribución de tus conversiones a nuestras
-                                        campañas (función de «coincidencias avanzadas automáticas» configurada en el
-                                        Administrador de eventos de Meta). Pawnecta no envía esos datos en claro ni
-                                        los agrega como parámetros propios de los eventos que el pixel reporta. Lo
-                                        activamos solo si aceptas cookies de marketing en nuestro banner de
-                                        consentimiento.</li>
+                                        Sprint PIXEL-ADV-MATCH (2026-12-05) — Advanced Matching MANUAL activa
+                                        solo en el evento CompleteRegistration. El párrafo describe lo que
+                                        efectivamente ocurre en el código:
+                                          - El pixel registra eventos técnicos (page view, registro completado).
+                                          - En el evento de registro, el navegador del usuario calcula el
+                                            hash SHA-256 de su correo electrónico y lo envía a Meta en el
+                                            campo `user_data` del init (patrón oficial advanced matching
+                                            manual). Nunca el correo en claro.
+                                          - Solo correo; no teléfono, ciudad, país, nombre ni otros datos.
+                                          - autoConfig sigue en false — el pixel no hace recolección
+                                            automática de clics ni metadata de página.
+                                          - Retirar consent → fbq('consent','revoke') + reload.
                                     */}
-                                    <li>Medir el desempeño de nuestras campañas publicitarias en redes sociales mediante el <strong>Pixel de Meta</strong> (Facebook e Instagram). El pixel registra <strong>eventos técnicos</strong> como la carga de las páginas que visitas y los registros completados en el Sitio; no incluye tu correo electrónico, teléfono ni nombre como parámetros. Lo activamos solo si aceptas cookies de marketing en nuestro banner de consentimiento, y además configuramos el pixel para que no realice recolección automática de clics ni metadatos adicionales fuera de los eventos que nuestro propio código envía. Si retiras el consentimiento, el pixel deja de operar en el Sitio al recargar la página.</li>
+                                    <li>Medir el desempeño de nuestras campañas publicitarias en redes sociales mediante el <strong>Pixel de Meta</strong> (Facebook e Instagram). El pixel registra <strong>eventos técnicos</strong> como la carga de las páginas que visitas y los registros completados en el Sitio. Al completar tu <strong>registro</strong>, tu navegador calcula un <strong>hash SHA-256</strong> de tu correo electrónico (el correo en claro no viaja) y lo envía a Meta como dato de contacto cifrado para mejorar la atribución de tus conversiones a nuestras campañas (coincidencias avanzadas manuales). Pawnecta no envía tu correo en claro ni como parámetro propio del evento. No enviamos teléfono, nombre, ciudad ni país. Lo activamos solo si aceptas cookies de marketing en nuestro banner de consentimiento, y además configuramos el pixel para que no realice recolección automática de clics ni metadatos adicionales fuera de los eventos que nuestro propio código envía. Si retiras el consentimiento, el pixel deja de operar en el Sitio al recargar la página.</li>
                                 </ul>
                                 <p>Puedes configurar tu navegador para bloquear cookies, pero ciertas funciones podrían no operar correctamente. También puedes revocar tu consentimiento de cookies de marketing en cualquier momento desde el banner de cookies.</p>
                             </div>
