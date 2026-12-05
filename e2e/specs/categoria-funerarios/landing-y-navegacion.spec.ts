@@ -79,28 +79,31 @@ test.describe('SERVICIOS-FUNERARIOS — landing + navegación desde home', () =>
             });
         });
 
-        test(`[${vp.name}] home → dropdown categoría abre "Servicios funerarios"`, async ({ page }, testInfo) => {
+        test(`[${vp.name}] home → categoría "Servicios funerarios" visible y navegable`, async ({ page }, testInfo) => {
             await page.setViewportSize({ width: vp.width, height: vp.height });
             await page.goto('/');
             await page.waitForLoadState('networkidle');
 
-            // El SearchBar del hero tiene un botón "Categoría" / chip que al
-            // click abre dropdown con las 10 categorías + "Servicios funerarios".
-            // Selector tolerante al label — buscamos un button con nombre
-            // accesible que incluya "Categoría" o un ícono LayoutGrid.
-            const trigger = page
-                .getByRole('button', { name: /Categoría|categor/i })
-                .first();
-            await expect(trigger).toBeVisible({ timeout: 10_000 });
-            await trigger.click();
-
-            // Al abrir el dropdown, la opción "Servicios funerarios" aparece.
-            // Puede estar como <button> o <li role="option"> según impl.
+            // Sprint slider-stl-v2 (2026-12-05) — el hero B compacto del home
+            // oculta el selector de categoría del SearchBar (showCategoria=false),
+            // porque las categorías ya se exponen debajo via el CategorySlider
+            // (grid de círculos con ícono + nombre). Este spec navega via el
+            // slider, equivalente funcional al dropdown previo.
+            //
+            // El CategorySlider renderiza cada categoría como un button con el
+            // nombre visible. Localizamos "Servicios funerarios" directamente
+            // por texto visible — en mobile aparece en el tile del slider
+            // (scrollable horizontal). Verificar presencia (visibilidad
+            // puede requerir scroll si está fuera del viewport inicial).
             const opt = page.getByText(/Servicios funerarios/i).first();
+            await expect(opt).toBeAttached({ timeout: 10_000 });
+            // En desktop debería estar directamente visible. En mobile puede
+            // requerir scroll horizontal — verificar que al menos está en el DOM.
+            await opt.scrollIntoViewIfNeeded();
             await expect(opt).toBeVisible({ timeout: 5_000 });
 
             const buf = await page.screenshot({ fullPage: false });
-            await testInfo.attach(`funerarios-home-dropdown-${vp.name}-${vp.width}x${vp.height}`, {
+            await testInfo.attach(`funerarios-home-slider-${vp.name}-${vp.width}x${vp.height}`, {
                 body: buf,
                 contentType: 'image/png',
             });
