@@ -7,7 +7,7 @@ import Button from './UI/Button';
 type View = 'banner' | 'preferences' | null;
 
 export default function CookieBanner() {
-    const { isSet, hydrated, accept, rejectAll, acceptAll } = useConsent();
+    const { isSet, hydrated, hasAnalytics, hasMarketing, accept, rejectAll, acceptAll } = useConsent();
     const [view, setView] = useState<View>(null);
     const [draftPrefs, setDraftPrefs] = useState<ConsentPrefs>({ analytics: false, marketing: false });
     const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -25,15 +25,28 @@ export default function CookieBanner() {
         if (!isSet) setView('banner');
     }, [hydrated, isSet]);
 
-    // Listen for footer "Configurar cookies" trigger
+    // Listen for footer "Configurar cookies" trigger.
+    //
+    // Sprint cookie-prefs-reopen-fix (2026-12-05) — bug prod: al reabrir el
+    // modal los interruptores aparecían apagados aunque la preferencia
+    // guardada fuera true (ver docs/bitacora/incidentes-20261205.md). Cause:
+    // el handler reseteaba draftPrefs a {analytics:false, marketing:false}
+    // ignorando el estado guardado. Riesgo asociado: un user que reabría
+    // el modal y presionaba "Guardar preferencias" sin tocar nada retiraba
+    // su consentimiento sin querer, lo que además dispara el revoke +
+    // location.reload de ConsentScripts.
+    //
+    // Fix: inicializar draftPrefs desde las preferencias guardadas (hasAnalytics,
+    // hasMarketing del hook useConsent). Mismo patrón aplicado al botón
+    // "Personalizar" del banner inicial más abajo.
     useEffect(() => {
         const handler = () => {
-            setDraftPrefs({ analytics: false, marketing: false });
+            setDraftPrefs({ analytics: hasAnalytics, marketing: hasMarketing });
             setView('preferences');
         };
         window.addEventListener('open-cookie-settings', handler);
         return () => window.removeEventListener('open-cookie-settings', handler);
-    }, []);
+    }, [hasAnalytics, hasMarketing]);
 
     // Sprint cookie-banner-fix (2026-11-27) — publica la altura real del
     // banner en --cookie-banner-h mientras el banner principal está visible.
@@ -134,7 +147,15 @@ export default function CookieBanner() {
                         </button>
                         <button
                             onClick={() => {
-                                setDraftPrefs({ analytics: false, marketing: false });
+                                // Sprint cookie-prefs-reopen-fix (2026-12-05) —
+                                // inicializar desde prefs guardadas (ver nota
+                                // en el handler open-cookie-settings arriba).
+                                // Si no hay prefs guardadas todavía (primera
+                                // visita, hasAnalytics/hasMarketing = false),
+                                // el draft arranca en {false, false} igual que
+                                // antes — comportamiento equivalente en ese
+                                // caso.
+                                setDraftPrefs({ analytics: hasAnalytics, marketing: hasMarketing });
                                 setView('preferences');
                             }}
                             className="flex-1 lg:flex-none px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
