@@ -41,6 +41,11 @@ test.beforeAll(() => {
 // Título efímero por corrida (evita colisión y permite cleanup selectivo).
 const tituloEfimero = `[E2E B5b edit-parcial-ui] ${Date.now()}`;
 
+// auth_user_id del proveedor QA permanente staging (acanocts@gmail.com).
+// Verificado via MCP staging-rw 2026-12-07. UUID = ancla estable, no
+// rota por sprint ni depende de columnas mutables.
+const PROVEEDOR_AUTH_ID = '63c223b7-c0d2-453a-bd01-fbc6ee793a02';
+
 test.describe('prim-serv-b B5b — e2e edit parcial por UI (modal Agregar más detalles)', () => {
     test.describe.configure({ mode: 'serial' });
 
@@ -50,24 +55,18 @@ test.describe('prim-serv-b B5b — e2e edit parcial por UI (modal Agregar más d
     test.beforeAll(async () => {
         const admin = await getSupabaseAdmin();
 
-        // Resolver proveedor fixture del E2E staging.
-        // Verificado via MCP staging-rw 2026-12-07:
-        //   - email: acanocts@gmail.com
-        //   - nombre: 'Admin' (rota por sprint)
-        //   - nombre_publico: null
-        //   - apellido_p: 'Staging' (ancla estable)
-        //
-        // El fix iter 2 (listUsers + find por email) falló porque
-        // listUsers() pagina a 50 por default y Aldo puede estar en
-        // página >1 según el orden. Fix iter 3: resolver directo por
-        // apellido_p='Staging' (verificado único en staging via MCP).
+        // Patrón post-correctivo PO 2026-12-07 (iter 8): resolver
+        // proveedor por auth_user_id UUID hardcoded. El iter 2 (fetch
+        // por nombre) + iter 3 (por email via listUsers) + iter 7 (por
+        // apellido_p) fallaron por depender de columnas mutables o
+        // paginación. UUID es garantía única y estable.
         const { data: provRow, error: provErr } = await admin
             .from('proveedores')
             .select('id')
-            .eq('apellido_p', 'Staging')
+            .eq('auth_user_id', PROVEEDOR_AUTH_ID)
             .maybeSingle();
-        if (provErr) throw new Error(`fetch proveedor apellido_p=Staging: ${provErr.message}`);
-        if (!provRow?.id) throw new Error('proveedor fixture (apellido_p=Staging) no encontrado');
+        if (provErr) throw new Error(`fetch proveedor por auth_user_id: ${provErr.message}`);
+        if (!provRow?.id) throw new Error('proveedor fixture no encontrado — verificar PROVEEDOR_AUTH_ID staging');
         proveedorId = provRow.id;
 
         // Crear servicio base con descripción corta.
