@@ -53,6 +53,7 @@ import {
 import { toast } from 'sonner';
 import { getProxyImageUrl } from '../../lib/utils';
 import { trackEvent, firePrimeraAccionPostLogin } from '../../lib/gtag';
+import { trackContact, trackLead } from '../../lib/metaPixel';
 
 // Sprint 4 Fase 1: el mapa local DETALLE_LABELS desaparecio. La fuente unica
 // de labels/tipos por (categoria, key) vive en lib/camposPorCategoria.ts; el
@@ -295,6 +296,10 @@ export default function ServiceDetailView({
                 : canal === 'llamada' ? 'telefono'
                 : canal;
             trackEvent('contacto_iniciado', { canal: canalNormalizado });
+            // Sprint eventos-pixel-cs (2026-12-07) — Contact pixel Meta
+            // client-side. Mapea canalNormalizado (chat|whatsapp|telefono|
+            // email_copiado) a content_category. Sin PII.
+            trackContact(canalNormalizado);
             fetch('/api/contactos/track', {
                 method: 'POST',
                 headers: {
@@ -508,6 +513,10 @@ export default function ServiceDetailView({
             tipo: tipoReserva,
             logged_in: !!user,
         });
+        // Sprint eventos-pixel-cs (2026-12-07) — Lead pixel Meta
+        // client-side. Soft intent (click al CTA Reservar, pre-login
+        // si aplica). content_category = tipo F1/F2/legacy.
+        trackLead(tipoReserva);
 
         if (isExample) { setExampleModalAction('agendamiento'); return; }
         const { data: { session } } = await supabase.auth.getSession();

@@ -29,6 +29,7 @@ import { Calendar, X, Loader2, MapPin, Home, PawPrint } from 'lucide-react';
 import { toast } from 'sonner';
 import { useModalDialog } from '../../lib/useModalDialog';
 import { trackEvent } from '../../lib/gtag';
+import { trackSchedule } from '../../lib/metaPixel';
 import {
     esCategoriaMultiDia,
     esModalidadValida,
@@ -848,6 +849,9 @@ export default function SolicitarAgendamientoModal({
                 // funnel demanda (parte de "conexiones semanales"). Familia F2
                 // (picker de rango de noches con capacidad_snapshot_estadia).
                 trackEvent('reserva_confirmada', { familia: 'F2' });
+                // Sprint eventos-pixel-cs (2026-12-07) — Schedule pixel
+                // Meta client-side F2 estadía.
+                trackSchedule('F2');
                 toast.success('Reserva confirmada. El proveedor recibirá el aviso por email.', {
                     action: {
                         label: 'Ver mis reservas',
@@ -1032,6 +1036,9 @@ export default function SolicitarAgendamientoModal({
                 // funnel demanda (parte de "conexiones semanales"). Familia F1
                 // (picker de slots con duracion_min + capacidad_snapshot).
                 trackEvent('reserva_confirmada', { familia: 'F1' });
+                // Sprint eventos-pixel-cs (2026-12-07) — Schedule pixel
+                // Meta client-side F1 slots.
+                trackSchedule('F1');
                 toast.success('Reserva confirmada. El proveedor recibirá el aviso por email.', {
                     action: {
                         label: 'Ver mis reservas',
