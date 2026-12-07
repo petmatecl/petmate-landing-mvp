@@ -100,6 +100,15 @@ test.describe('prim-serv-b B4 — smoke ficha visitante sin sesión', () => {
                 detalles: {},
                 activo: true,
                 agendamiento_habilitado: true,
+                // F2 cuidado estadía — capacidad_estadia NOT NULL hace
+                // que `usaPickerRigido = true` en ServiceDetailView.tsx:537
+                // → ctaLabel = 'Reservar' (versus 'Enviar solicitud' que
+                // aparece sin F1 ni F2 configurados). Sin este campo
+                // B4-02 fallaba porque buscaba botón 'Reservar' pero
+                // el componente renderizaba 'Enviar solicitud'.
+                capacidad_estadia: 1,
+                min_noches: 1,
+                max_noches: 30,
                 descripcion: 'Servicio de cuidado y hospedaje de prueba B4. Incluye paseos diarios, alimentación, atención veterinaria básica.',
             })
             .select('id')
