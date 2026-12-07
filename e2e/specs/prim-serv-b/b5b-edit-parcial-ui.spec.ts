@@ -50,22 +50,24 @@ test.describe('prim-serv-b B5b — e2e edit parcial por UI (modal Agregar más d
     test.beforeAll(async () => {
         const admin = await getSupabaseAdmin();
 
-        // Resolver proveedor fixture del E2E staging (acanocts@gmail.com).
-        // Verificado via MCP staging-rw 2026-12-07: nombre='Admin',
-        // nombre_publico=null, apellido_p='Staging', auth_user_id
-        // conocido. Usamos auth.users.email como ancla estable para no
-        // depender de `nombre_publico` / `nombre` que pueden rotar.
-        const { data: authUser, error: authErr } = await admin.auth.admin.listUsers();
-        if (authErr) throw new Error(`listUsers: ${authErr.message}`);
-        const user = authUser.users.find(u => u.email === 'acanocts@gmail.com');
-        if (!user) throw new Error('auth.users acanocts@gmail.com no encontrado en staging');
+        // Resolver proveedor fixture del E2E staging.
+        // Verificado via MCP staging-rw 2026-12-07:
+        //   - email: acanocts@gmail.com
+        //   - nombre: 'Admin' (rota por sprint)
+        //   - nombre_publico: null
+        //   - apellido_p: 'Staging' (ancla estable)
+        //
+        // El fix iter 2 (listUsers + find por email) falló porque
+        // listUsers() pagina a 50 por default y Aldo puede estar en
+        // página >1 según el orden. Fix iter 3: resolver directo por
+        // apellido_p='Staging' (verificado único en staging via MCP).
         const { data: provRow, error: provErr } = await admin
             .from('proveedores')
             .select('id')
-            .eq('auth_user_id', user.id)
+            .eq('apellido_p', 'Staging')
             .maybeSingle();
-        if (provErr) throw new Error(`fetch proveedor por auth_user_id: ${provErr.message}`);
-        if (!provRow?.id) throw new Error('proveedor fixture (acanocts@gmail.com) no encontrado');
+        if (provErr) throw new Error(`fetch proveedor apellido_p=Staging: ${provErr.message}`);
+        if (!provRow?.id) throw new Error('proveedor fixture (apellido_p=Staging) no encontrado');
         proveedorId = provRow.id;
 
         // Crear servicio base con descripción corta.

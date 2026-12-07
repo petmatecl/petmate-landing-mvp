@@ -59,8 +59,9 @@ async function fetchServicioIdPublico(): Promise<string> {
     const supabase = createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!);
     const { data, error } = await supabase
         .from('servicios_publicados')
-        .select('id, precio_desde')
+        .select('id, precio_desde, agendamiento_habilitado')
         .eq('activo', true)
+        .eq('agendamiento_habilitado', true)
         .not('precio_desde', 'is', null)
         .limit(1)
         .single();
