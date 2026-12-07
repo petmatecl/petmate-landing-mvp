@@ -179,7 +179,7 @@ export const getStaticProps: GetStaticProps<Props> = async () => {
                 id, nombre_publico, foto_perfil, bio, comuna,
                 tipo_perfil, tienda_tipo, tienda_direccion, tienda_horario,
                 tienda_sitio_web, tienda_zona_despacho, tienda_lat, tienda_lng,
-                verificacion_estado
+                rut_verificado
             `);
 
         if (error || !data) {
@@ -209,7 +209,7 @@ export const getStaticProps: GetStaticProps<Props> = async () => {
                 tienda_zona_despacho: (row.tienda_zona_despacho as string[] | null) ?? null,
                 tienda_lat: (row.tienda_lat as number | null) ?? null,
                 tienda_lng: (row.tienda_lng as number | null) ?? null,
-                verificacion_estado: (row.verificacion_estado as TiendaData['verificacion_estado']) ?? 'sin_enviar',
+                verificado: Boolean(row.rut_verificado),
             }));
 
         return {

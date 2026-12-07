@@ -63,10 +63,10 @@ export default function TiendaFichaView({ tienda }: Props) {
         tienda_lat,
         tienda_lng,
         categorias_tienda,
-        verificacion_estado,
+        verificado,
     } = tienda;
 
-    const esVerificada = verificacion_estado === 'aprobado';
+    const esVerificada = verificado === true;
     const esFisica = tienda_tipo === 'fisica' || tienda_tipo === 'ambas';
     const esVirtual = tienda_tipo === 'virtual' || tienda_tipo === 'ambas';
     const nombre = nombre_publico || 'Tienda sin nombre';
