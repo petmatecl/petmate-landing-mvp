@@ -125,8 +125,19 @@ test.describe('prim-serv-b B4 — smoke ficha visitante sin sesión', () => {
         // en prod tienen precio NULL — el precio es obligatorio al
         // publicar. fetchServicioIdPublico() filtra precio_desde NOT
         // NULL para tomar un servicio representativo del contrato real.
-        const precio = page.getByText(/Desde\s+\$/i).first();
-        await expect(precio).toBeVisible({ timeout: 5_000 });
+        //
+        // IMPORTANTE (iter 4, 2026-12-07) — la ficha renderiza 'Desde'
+        // y el monto en elementos DOM separados (<p>Desde</p> +
+        // <div>$xxx.xxx</div>, ver ServiceDetailView.tsx:1622-1625 y
+        // :1771-1773). El regex /Desde\s+\$/i NO matchea across nodes.
+        // Verificamos los dos elementos por separado (ambos deben estar
+        // visibles en la ficha).
+        const labelDesde = page.getByText(/^Desde$/i).first();
+        await expect(labelDesde).toBeVisible({ timeout: 5_000 });
+        // El monto renderiza con '$' + separador de miles 'es-CL'
+        // (toLocaleString). Expresión: $<dígitos y puntos>+.
+        const monto = page.locator('text=/\\$\\d{1,3}(?:\\.\\d{3})+/').first();
+        await expect(monto).toBeVisible({ timeout: 5_000 });
 
         // Zero errores de consola del propio sitio (vercel.live / GA /
         // Meta ignorados — ver filter en beforeEach).
