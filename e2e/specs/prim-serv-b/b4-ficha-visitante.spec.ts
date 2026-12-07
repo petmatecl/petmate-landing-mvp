@@ -47,24 +47,26 @@ async function fetchServicioIdPublico(): Promise<string> {
     // Usamos el client anon para consultar la tabla servicios_publicados
     // directamente (mismo rol que un visitante real — RLS permite SELECT
     // sobre activo=true a anon). Evitamos RPC buscar_servicios para no
-    // acoplar el test a la signature de la función (que cambia por
-    // sprints y tiene múltiples overloads con distintos sets de
-    // parámetros nombrados).
+    // acoplar el test a la signature de la función (múltiples overloads).
     //
-    // Alternativa considerada: fetch al sitemap.xml y extract ID del
-    // primer <loc>/servicio/{id}</loc>. Más robusto pero más indirecto
-    // — la query a tabla con RLS anon es más directa y falla loud si
-    // RLS cambia (señal útil de regresión del contrato público).
+    // IMPORTANTE (iter 3, 2026-12-07) — filtro precio_desde NOT NULL:
+    // en prod el precio es obligatorio al publicar (verificado contra
+    // supabase-prod-ro: 0/21 activos con precio NULL). El seed de
+    // staging puede tener servicios legacy con precio_desde NULL que
+    // no reflejan el producto real — el spec debe tomar un servicio
+    // representativo del contrato real (precio visible). Si el filtro
+    // deja 0 resultados, falla loud y se corrige el seed, no el test.
     const supabase = createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!);
     const { data, error } = await supabase
         .from('servicios_publicados')
-        .select('id')
+        .select('id, precio_desde')
         .eq('activo', true)
+        .not('precio_desde', 'is', null)
         .limit(1)
         .single();
     if (error) throw new Error(`fetch servicios_publicados falló: ${error.message}`);
     if (!data?.id) {
-        throw new Error('servicios_publicados devolvió 0 resultados activos en staging — seed vacío o RLS cerrado');
+        throw new Error('servicios_publicados devolvió 0 resultados activos con precio no-null en staging — seed vacío o RLS cerrado');
     }
     return data.id as string;
 }
@@ -117,12 +119,14 @@ test.describe('prim-serv-b B4 — smoke ficha visitante sin sesión', () => {
         const tituloText = (await titulo.textContent())?.trim() || '';
         expect(tituloText.length, 'título no vacío').toBeGreaterThan(2);
 
-        // Nota: el seed de staging puede tener servicios con precio
-        // "a consultar" (precio_desde NULL) → el texto "Desde $..." no
-        // siempre aparece. No se asserta sobre él en este smoke básico
-        // — un B4 que distinga servicios con precio vs sin precio
-        // requiere seed controlado (fixture propio). Queda para
-        // iteración posterior si el PO lo pide.
+        // El precio "Desde $..." visible (convención Pawnecta — ver
+        // CLAUDE.md § Convenciones: 'Precios siempre dicen "Desde" antes
+        // del monto'). Verificado contra supabase-prod-ro: 0/21 activos
+        // en prod tienen precio NULL — el precio es obligatorio al
+        // publicar. fetchServicioIdPublico() filtra precio_desde NOT
+        // NULL para tomar un servicio representativo del contrato real.
+        const precio = page.getByText(/Desde\s+\$/i).first();
+        await expect(precio).toBeVisible({ timeout: 5_000 });
 
         // Zero errores de consola del propio sitio (vercel.live / GA /
         // Meta ignorados — ver filter en beforeEach).
