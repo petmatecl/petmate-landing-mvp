@@ -50,26 +50,23 @@ test.describe('prim-serv-b B5b — e2e edit parcial por UI (modal Agregar más d
     test.beforeAll(async () => {
         const admin = await getSupabaseAdmin();
 
-        // Resolver proveedor Aldo (fixture canónico del E2E staging —
-        // acanocts@gmail.com).
+        // Resolver proveedor fixture del E2E staging (acanocts@gmail.com).
+        // Verificado via MCP staging-rw 2026-12-07: nombre='Admin',
+        // nombre_publico=null, apellido_p='Staging', auth_user_id
+        // conocido. Usamos auth.users.email como ancla estable para no
+        // depender de `nombre_publico` / `nombre` que pueden rotar.
+        const { data: authUser, error: authErr } = await admin.auth.admin.listUsers();
+        if (authErr) throw new Error(`listUsers: ${authErr.message}`);
+        const user = authUser.users.find(u => u.email === 'acanocts@gmail.com');
+        if (!user) throw new Error('auth.users acanocts@gmail.com no encontrado en staging');
         const { data: provRow, error: provErr } = await admin
             .from('proveedores')
             .select('id')
-            .eq('nombre_publico', 'Aldo Cano')
+            .eq('auth_user_id', user.id)
             .maybeSingle();
-        if (provErr) throw new Error(`fetch proveedor Aldo: ${provErr.message}`);
-        if (!provRow?.id) {
-            // Fallback por auth_user_id si nombre_publico cambia.
-            const { data: allProvs } = await admin
-                .from('proveedores')
-                .select('id, auth_user_id, nombre')
-                .limit(100);
-            const prov = allProvs?.find(p => p.nombre === 'Aldo');
-            if (!prov?.id) throw new Error('proveedor Aldo fixture no encontrado en staging');
-            proveedorId = prov.id;
-        } else {
-            proveedorId = provRow.id;
-        }
+        if (provErr) throw new Error(`fetch proveedor por auth_user_id: ${provErr.message}`);
+        if (!provRow?.id) throw new Error('proveedor fixture (acanocts@gmail.com) no encontrado');
+        proveedorId = provRow.id;
 
         // Crear servicio base con descripción corta.
         const catId = await resolverCategoriaIdPorSlug(admin, 'cuidado');
