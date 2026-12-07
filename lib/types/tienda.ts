@@ -45,7 +45,12 @@ export interface TiendaData {
     tienda_lat?: number | null;
     tienda_lng?: number | null;
     categorias_tienda?: TiendaCategoria[];
-    verificacion_estado?: 'sin_enviar' | 'pendiente' | 'aprobado' | 'rechazado';
+    // Sprint hf-tiendas-ver (2026-12-07) — reemplazo de
+    // `verificacion_estado` (eje semi-interno del proceso de moderación,
+    // no expuesto en la vista `proveedores_publicos`) por un booleano
+    // derivado que indica si el badge "Identidad verificada" debe
+    // renderizarse. Se calcula en el mapper desde `rut_verificado`.
+    verificado?: boolean;
 }
 
 /**
