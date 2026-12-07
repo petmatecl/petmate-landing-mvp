@@ -87,12 +87,15 @@ test.describe('E2E-REGISTRO — flow completo proveedor persona_natural', () => 
     test('[E2E-REG-02] signup proveedor persona_natural → success + fila proveedores estado=aprobado', async ({ page }) => {
         await page.goto(urlWithBypass('/register'), { waitUntil: 'domcontentloaded' });
 
-        // Step 1: role proveedor.
-        const provBtn = page.getByRole('radio', { name: /proveedor/i }).first();
+        // Step 1: role proveedor. Verificado via grep pages/register.tsx:548-559:
+        // el role=radio del proveedor tiene texto interno "Ofrezco servicios",
+        // NO "proveedor" literal.
+        const provBtn = page.getByRole('radio', { name: /ofrezco servicios/i }).first();
         await expect(provBtn).toBeVisible({ timeout: 10_000 });
         await provBtn.click();
 
-        const nextStep1 = page.getByRole('button', { name: /siguiente|continuar/i }).first();
+        // Botón del Step 1 es literal "Continuar" (register.tsx:568).
+        const nextStep1 = page.getByRole('button', { name: /continuar/i }).first();
         await expect(nextStep1).toBeEnabled({ timeout: 5_000 });
         await nextStep1.click();
 

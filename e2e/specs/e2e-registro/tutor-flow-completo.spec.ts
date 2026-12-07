@@ -72,14 +72,15 @@ test.describe('E2E-REGISTRO — flow completo tutor', () => {
     test('[E2E-REG-01] signup tutor completo → success screen + user en BD', async ({ page }) => {
         await page.goto(urlWithBypass('/register'), { waitUntil: 'domcontentloaded' });
 
-        // Step 1: role selection. El wizard tiene 2 botones "Soy tutor" y
-        // "Soy proveedor" o equivalente. Click en tutor.
-        const tutorBtn = page.getByRole('radio', { name: /tutor/i }).first();
+        // Step 1: role selection. Verificado via grep pages/register.tsx:536-559:
+        // los role=radio tienen el texto interno "Busco servicios" (usuario/tutor)
+        // y "Ofrezco servicios" (proveedor), NO "tutor" ni "proveedor" literales.
+        const tutorBtn = page.getByRole('radio', { name: /busco servicios/i }).first();
         await expect(tutorBtn).toBeVisible({ timeout: 10_000 });
         await tutorBtn.click();
 
-        // Avanzar al Step 2. El wizard usa un botón "Siguiente" o similar.
-        const nextBtn1 = page.getByRole('button', { name: /siguiente|continuar/i }).first();
+        // Botón del Step 1 es literal "Continuar" (register.tsx:568), no "Siguiente".
+        const nextBtn1 = page.getByRole('button', { name: /continuar/i }).first();
         await expect(nextBtn1).toBeEnabled({ timeout: 5_000 });
         await nextBtn1.click();
 
