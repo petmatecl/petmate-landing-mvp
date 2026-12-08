@@ -43,6 +43,52 @@ Los 5 ítems siguientes fueron aceptados al BACKLOG formal pero sin fecha de eje
 
 **Convención**: todo pedido explícito de Aldo (verbal en chat, en actas, en instrucciones de sprint) vive acá con su fecha de pedido, estado, y referencia técnica al ítem original en secciones más profundas del backlog. Esta sección se lee **PRIMERO** al armar cualquier menú de "¿con qué seguimos?" o alcance de sprint/sweep — ver también la práctica operativa nueva en `CLAUDE.md > Workflow`.
 
+- **[abierto · pedido PO 2026-12-08 PM · PENDIENTE DECISIÓN PO · propuesta corta abajo] PERFIL-WEB-RRSS · Proveedor puede ingresar sitio web + Instagram + TikTok + Facebook + YouTube en su perfil; se muestran en perfil público + ficha del servicio con íconos + link** — todos opcionales. Prioridad PO: **después de LANDING-PROVEEDORES + REGISTRO-CORTO**, salvo instrucción contraria.
+
+  **Propuesta corta (pendiente de GO del PO antes de implementar)** — basada en estado real verificado 2026-12-08 PM:
+
+  **1. Dónde se editan + dónde se ven**:
+  - **Editan**: `pages/proveedor/index.tsx` — **UI ya existe hoy en prod** ([líneas 235-242, 418-424](pages/proveedor/index.tsx#L235-L242), inputs + state setters + load desde BD). Validación client-side con `normalizeInstagram/Facebook/Tiktok/Youtube` ya aterrizada. Zero código nuevo requerido en edición.
+  - **Ven — perfil público** `pages/proveedor/[id].tsx` líneas 440-497: **ya renderiza los 5 links** (Globe para web, Instagram, Facebook, Youtube de Lucide, TikTok como link de texto plano por falta de ícono). Solo falta mejorar TikTok (ver punto 4).
+  - **Ven — ficha de servicio** `components/Servicio/ServiceDetailView.tsx`: **cero display hoy** → gap real. Agregar bloque idéntico al perfil público o, mejor, extraer componente compartido `<ProveedorRedesBar proveedor={...} />` usado por ambas superficies.
+
+  **2. Modelo de datos — reutilizar lo existente**:
+  - **Las 5 columnas YA EXISTEN** en `public.proveedores` prod (verificado via MCP ro 2026-12-08 PM): `sitio_web text`, `instagram text`, `facebook text`, `tiktok text`, `youtube text`. Cero `ALTER TABLE` necesario.
+  - **`tienda_sitio_web`** es columna separada específica del perfil `tipo_perfil='tienda'` (Sprint Tiendas). No reutilizar — son semánticas distintas (la tienda tiene su propio bloque de "información de tienda" con sitio web + horario + dirección; el proveedor de servicios tiene su sitio web profesional general). Mantener las 2 columnas separadas; que un proveedor `tipo_perfil='tienda'` llene ambas si quiere mostrar sitio en los 2 contextos.
+  - **`proveedores_publicos` ya expone los 5 campos** (verificado via `pg_get_viewdef` prod): las columnas están incluidas en el SELECT de la vista entre `mostrar_email` y `galeria`. **No requiere `CREATE OR REPLACE VIEW` ni P6.3b** — la vista ya está correcta. Zero DDL.
+
+  **3. Validación — normalización ya implementada**:
+  - **Input `type="text"`** (regla Pawnecta, no `type="url"`) — ya aplicado.
+  - **Aceptar formatos múltiples** por campo + normalizar a URL canónica. Normalizers ya existen en `lib/validators.ts`:
+    - `normalizeInstagram('@pawnecta' | 'pawnecta' | 'instagram.com/pawnecta' | 'https://www.instagram.com/pawnecta')` → URL canónica.
+    - `normalizeFacebook`, `normalizeTiktok`, `normalizeYoutube` análogos.
+  - **Whitelist de dominios por campo**: cada normalizer rechaza inputs que mencionan un dominio distinto al target (ej. `normalizeFacebook('https://instagram.com/x')` retorna null → error visible al proveedor).
+  - **Sitio web genérico**: aceptar cualquier URL/dominio (sin whitelist). Si no empieza con `http`, prefijar `https://` al render (ya implementado en `pages/proveedor/[id].tsx:451`).
+
+  **4. Íconos — Lucide no trae TikTok** (único gap de UI):
+  - **Verificado 2026-12-08**: lucide-react actual del proyecto expone `Globe, Instagram, Facebook, Youtube, Twitter` pero NO `Tiktok` ni `TikTok` (verificado con `require('lucide-react')`). Esto ya se sabía — el display actual del perfil público lo compensa con "link de texto etiquetado en su lugar" (comentario inline en [pages/proveedor/[id].tsx:481-482](pages/proveedor/[id].tsx#L481-L482)).
+  - **Opciones evaluadas**:
+    - **(a)** SVG inline monocromático de TikTok (patrón oficial del proyecto cuando Lucide no cubre — ver ya usado en línea 446 para email con SVG inline en lugar de `MapPin`). **Zero dep nueva, consistente con regla "solo Lucide monocromáticos"**. Extraer a `components/Shared/TikTokIcon.tsx` con interfaz Lucide-compatible (`size`, `className`). Pathdata del logo oficial TikTok como SVG CC0.
+    - **(b)** `simple-icons` package — 20KB + deps, trae 2000+ logos de marcas CC0. Excesivo para un solo ícono.
+    - **(c)** Mantener TikTok como texto plano (status quo). No cumple el pedido del PO de "íconos con link".
+  - **Recomendación**: opción (a). ~15 LoC de SVG inline. El resto de iconos (Globe para web, Instagram, Facebook, Youtube) siguen usando Lucide tal como hoy.
+
+  **5. Barra "Mejora tu ficha"**:
+  - Existe función `calcular_perfil_completo_proveedor(uuid)` + columna `perfil_completo boolean` que determina el badge. Verificar su lógica pre-implementación (no leí la def hoy para esta propuesta corta — 1 query previo al sprint).
+  - **Recomendación**: agregar "Agrega tus redes sociales" como paso **opcional** (soft) en la barra — NO cuenta para `perfil_completo=true` (zero penalización por no tenerlas). Solo refuerzo visual tipo "¡Haz tu perfil aún mejor! Agrega Instagram/TikTok/...". Evita que proveedores sin presencia en redes se sientan penalizados.
+
+  **Alcance estimado (post GO PO)**: ~3-4h código.
+  - Componente `<TikTokIcon>` + registro en imports donde se usa (2 superficies).
+  - Componente compartido `<ProveedorRedesBar proveedor={...} />` extraído del bloque actual de `[id].tsx:440-497` + integrado a `ServiceDetailView.tsx`.
+  - Smoke manual: 1 proveedor con 5 campos llenos, verificar display en perfil + ficha, click en cada link abre en nueva pestaña.
+  - Spec e2e nuevo `e2e/specs/perfil-rrss/display.spec.ts` (3 tests: proveedor con todos los campos → 5 links visibles; proveedor con solo instagram → 1 link; proveedor con 0 campos → bloque hidden).
+
+  **Decisiones pendientes del PO antes de implementar**:
+  - Validar que el alcance cubre tu intención (o si querés incluir también Twitter/X, LinkedIn, etc).
+  - Confirmar que opción (a) SVG inline para TikTok está OK.
+  - Confirmar prioridad vs LANDING-PROVEEDORES + REGISTRO-CORTO (hoy: después de ambos). Si querés moverlo antes, ok.
+  - Confirmar si entra al paso "soft" de la barra "Mejora tu ficha".
+
 - **[abierto · acción directa PO · pedido 2026-12-08 tras merge #307] SMOKE-ORIGEN-REGISTROS-PROD · PO verifica con alias del inbox del proyecto + `?src=prueba_auditor` que el origen queda guardado en BD prod** — el bloque SQL de #307 ya aplicado por el PO. Falta verificación end-to-end con registro real. **Procedimiento** (PO ejecuta):
   1. Abrir inbox del proyecto + crear/usar alias `+prueba_auditor` (ej. `prueba+prueba_auditor@pawnecta.com` o equivalente — gmail/zoho aceptan `+` naturalmente).
   2. Navegar a `https://www.pawnecta.com/?src=prueba_auditor` (puede combinar con `&utm_source=meta&utm_campaign=verificacion_auditor` para probar también los UTM).
