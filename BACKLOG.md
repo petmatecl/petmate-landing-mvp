@@ -43,6 +43,92 @@ Los 5 ítems siguientes fueron aceptados al BACKLOG formal pero sin fecha de eje
 
 **Convención**: todo pedido explícito de Aldo (verbal en chat, en actas, en instrucciones de sprint) vive acá con su fecha de pedido, estado, y referencia técnica al ítem original en secciones más profundas del backlog. Esta sección se lee **PRIMERO** al armar cualquier menú de "¿con qué seguimos?" o alcance de sprint/sweep — ver también la práctica operativa nueva en `CLAUDE.md > Workflow`.
 
+- **[abierto · pedido PO 2026-12-08 PM · PENDIENTE DECISIÓN PO · propuesta corta abajo] PERFIL-WEB-RRSS · Proveedor puede ingresar sitio web + Instagram + TikTok + Facebook + YouTube en su perfil; se muestran en perfil público + ficha del servicio con íconos + link** — todos opcionales. Prioridad PO: **después de LANDING-PROVEEDORES + REGISTRO-CORTO**, salvo instrucción contraria.
+
+  **Propuesta corta (pendiente de GO del PO antes de implementar)** — basada en estado real verificado 2026-12-08 PM:
+
+  **1. Dónde se editan + dónde se ven**:
+  - **Editan**: `pages/proveedor/index.tsx` — **UI ya existe hoy en prod** ([líneas 235-242, 418-424](pages/proveedor/index.tsx#L235-L242), inputs + state setters + load desde BD). Validación client-side con `normalizeInstagram/Facebook/Tiktok/Youtube` ya aterrizada. Zero código nuevo requerido en edición.
+  - **Ven — perfil público** `pages/proveedor/[id].tsx` líneas 440-497: **ya renderiza los 5 links** (Globe para web, Instagram, Facebook, Youtube de Lucide, TikTok como link de texto plano por falta de ícono). Solo falta mejorar TikTok (ver punto 4).
+  - **Ven — ficha de servicio** `components/Servicio/ServiceDetailView.tsx`: **cero display hoy** → gap real. Agregar bloque idéntico al perfil público o, mejor, extraer componente compartido `<ProveedorRedesBar proveedor={...} />` usado por ambas superficies.
+
+  **2. Modelo de datos — reutilizar lo existente**:
+  - **Las 5 columnas YA EXISTEN** en `public.proveedores` prod (verificado via MCP ro 2026-12-08 PM): `sitio_web text`, `instagram text`, `facebook text`, `tiktok text`, `youtube text`. Cero `ALTER TABLE` necesario.
+  - **`tienda_sitio_web`** es columna separada específica del perfil `tipo_perfil='tienda'` (Sprint Tiendas). No reutilizar — son semánticas distintas (la tienda tiene su propio bloque de "información de tienda" con sitio web + horario + dirección; el proveedor de servicios tiene su sitio web profesional general). Mantener las 2 columnas separadas; que un proveedor `tipo_perfil='tienda'` llene ambas si quiere mostrar sitio en los 2 contextos.
+  - **`proveedores_publicos` ya expone los 5 campos** (verificado via `pg_get_viewdef` prod): las columnas están incluidas en el SELECT de la vista entre `mostrar_email` y `galeria`. **No requiere `CREATE OR REPLACE VIEW` ni P6.3b** — la vista ya está correcta. Zero DDL.
+
+  **3. Validación — normalización ya implementada**:
+  - **Input `type="text"`** (regla Pawnecta, no `type="url"`) — ya aplicado.
+  - **Aceptar formatos múltiples** por campo + normalizar a URL canónica. Normalizers ya existen en `lib/validators.ts`:
+    - `normalizeInstagram('@pawnecta' | 'pawnecta' | 'instagram.com/pawnecta' | 'https://www.instagram.com/pawnecta')` → URL canónica.
+    - `normalizeFacebook`, `normalizeTiktok`, `normalizeYoutube` análogos.
+  - **Whitelist de dominios por campo**: cada normalizer rechaza inputs que mencionan un dominio distinto al target (ej. `normalizeFacebook('https://instagram.com/x')` retorna null → error visible al proveedor).
+  - **Sitio web genérico**: aceptar cualquier URL/dominio (sin whitelist). Si no empieza con `http`, prefijar `https://` al render (ya implementado en `pages/proveedor/[id].tsx:451`).
+
+  **4. Íconos — Lucide no trae TikTok** (único gap de UI):
+  - **Verificado 2026-12-08**: lucide-react actual del proyecto expone `Globe, Instagram, Facebook, Youtube, Twitter` pero NO `Tiktok` ni `TikTok` (verificado con `require('lucide-react')`). Esto ya se sabía — el display actual del perfil público lo compensa con "link de texto etiquetado en su lugar" (comentario inline en [pages/proveedor/[id].tsx:481-482](pages/proveedor/[id].tsx#L481-L482)).
+  - **Opciones evaluadas**:
+    - **(a)** SVG inline monocromático de TikTok (patrón oficial del proyecto cuando Lucide no cubre — ver ya usado en línea 446 para email con SVG inline en lugar de `MapPin`). **Zero dep nueva, consistente con regla "solo Lucide monocromáticos"**. Extraer a `components/Shared/TikTokIcon.tsx` con interfaz Lucide-compatible (`size`, `className`). Pathdata del logo oficial TikTok como SVG CC0.
+    - **(b)** `simple-icons` package — 20KB + deps, trae 2000+ logos de marcas CC0. Excesivo para un solo ícono.
+    - **(c)** Mantener TikTok como texto plano (status quo). No cumple el pedido del PO de "íconos con link".
+  - **Recomendación**: opción (a). ~15 LoC de SVG inline. El resto de iconos (Globe para web, Instagram, Facebook, Youtube) siguen usando Lucide tal como hoy.
+
+  **5. Barra "Mejora tu ficha"**:
+  - Existe función `calcular_perfil_completo_proveedor(uuid)` + columna `perfil_completo boolean` que determina el badge. Verificar su lógica pre-implementación (no leí la def hoy para esta propuesta corta — 1 query previo al sprint).
+  - **Recomendación**: agregar "Agrega tus redes sociales" como paso **opcional** (soft) en la barra — NO cuenta para `perfil_completo=true` (zero penalización por no tenerlas). Solo refuerzo visual tipo "¡Haz tu perfil aún mejor! Agrega Instagram/TikTok/...". Evita que proveedores sin presencia en redes se sientan penalizados.
+
+  **Alcance estimado (post GO PO)**: ~3-4h código.
+  - Componente `<TikTokIcon>` + registro en imports donde se usa (2 superficies).
+  - Componente compartido `<ProveedorRedesBar proveedor={...} />` extraído del bloque actual de `[id].tsx:440-497` + integrado a `ServiceDetailView.tsx`.
+  - Smoke manual: 1 proveedor con 5 campos llenos, verificar display en perfil + ficha, click en cada link abre en nueva pestaña.
+  - Spec e2e nuevo `e2e/specs/perfil-rrss/display.spec.ts` (3 tests: proveedor con todos los campos → 5 links visibles; proveedor con solo instagram → 1 link; proveedor con 0 campos → bloque hidden).
+
+  **Decisiones pendientes del PO antes de implementar**:
+  - Validar que el alcance cubre tu intención (o si querés incluir también Twitter/X, LinkedIn, etc).
+  - Confirmar que opción (a) SVG inline para TikTok está OK.
+  - Confirmar prioridad vs LANDING-PROVEEDORES + REGISTRO-CORTO (hoy: después de ambos). Si querés moverlo antes, ok.
+  - Confirmar si entra al paso "soft" de la barra "Mejora tu ficha".
+
+- **[abierto · acción directa PO · pedido 2026-12-08 tras merge #307] SMOKE-ORIGEN-REGISTROS-PROD · PO verifica con alias del inbox del proyecto + `?src=prueba_auditor` que el origen queda guardado en BD prod** — el bloque SQL de #307 ya aplicado por el PO. Falta verificación end-to-end con registro real. **Procedimiento** (PO ejecuta):
+  1. Abrir inbox del proyecto + crear/usar alias `+prueba_auditor` (ej. `prueba+prueba_auditor@pawnecta.com` o equivalente — gmail/zoho aceptan `+` naturalmente).
+  2. Navegar a `https://www.pawnecta.com/?src=prueba_auditor` (puede combinar con `&utm_source=meta&utm_campaign=verificacion_auditor` para probar también los UTM).
+  3. Click en "Soy proveedor" → completar wizard de registro con el alias.
+  4. Post-confirmación email, verificar en Supabase prod SQL Editor con:
+     ```sql
+     SELECT id, nombre, apellido_p, utm_source, utm_medium, utm_campaign, utm_content, src_interno, created_at
+     FROM public.proveedores
+     WHERE src_interno = 'prueba_auditor'
+     ORDER BY created_at DESC LIMIT 5;
+     ```
+     **Esperado**: fila con `src_interno='prueba_auditor'` + `utm_source='meta'` + `utm_campaign='verificacion_auditor'` (si usó la URL combinada).
+  5. **SQL de limpieza** (post-verificación, borra la cuenta de prueba completa):
+     ```sql
+     BEGIN;
+     DELETE FROM public.proveedores WHERE src_interno = 'prueba_auditor' RETURNING id, nombre, auth_user_id;
+     -- Copiar el auth_user_id del RETURNING y correr:
+     DELETE FROM auth.users WHERE id = '<auth_user_id-de-arriba>';
+     COMMIT;
+     ```
+  Alternativamente si quiere dejarlo como dato real de atribución legítima, no borrar — depende de si el alias se considera cuenta real.
+
+- **[CERRADO 2026-12-08 PM · aplicado prod por PO · tag impl. ff606e5] ORIGEN-REGISTROS prod SQL aplicado** — 10 columnas (5 × `proveedores` + 5 × `usuarios_buscadores`) + 4 índices parciales + guard `proveedores_guard_fn` actualizado (utm_* + src_interno immutable post-signup). PR #307 mergeado fast-forward `fa4820e..ff606e5`. Pendiente: SMOKE-ORIGEN-REGISTROS-PROD arriba.
+
+- **[CERRADO 2026-12-08 PM · aplicado prod por PO] RLS-HARDENING-SEARCH-PATH prod SQL aplicado** — 8 `ALTER FUNCTION ... SET search_path` prod (sintaxis sin comillas). Verificado auditor vía MCP prod-ro: 9/9 funciones (las 8 + admin_listar_proveedores ya correcta pre-sprint) con `proconfig=["search_path=public"]` o `["search_path=public, auth"]`. Cero funciones SECURITY DEFINER en `public.*` quedan sin search_path o con formato con comillas dobles (SELECT final `[]`). PR #306 push corregido como `590d650` listo para merge post CI verde — GO PO ya dado.
+
+- **[abierto · PENDIENTE DECISIÓN PO · criterio corregido 2026-12-08 PM] FIX-B-REACTIVACION criterio del correo "solo falta tu servicio"** — PO identificó que el filtro `last_sign_in_at<now()-30d` dejaba fuera a proveedores que entraron pero no publicaron. Reemplazado por criterio basado en antigüedad de cuenta + cero servicios activos. **Universo prod sin filtro ingreso** (excluyendo prueba + equipo): **13 proveedores aprobados con 0 servicios activos**.
+  - **Listado detallado** entregado al PO en turno 2026-12-08 PM. Incluye: Jessica Caceres (14d), Martina Zúñiga (17d), Constanza Catrifil (25d, nunca ingresó), Jorge Palominos (35d, ingresó hace 2d), Juan Bou, Nicole Novion, Veronica Gonzalez, Eduardo Cano (único con 3 servicios inactivos — tuvo servicios + apellido coincide con PO, caso borde), Ignacia Mellado, Isidora Maciel, Francisca Orellana, Laura Criado, Fernanda Hamasaki.
+  - **Opciones de criterio** (todas con `estado='aprobado' + cero servicios activos + exclusión prueba/equipo`):
+    - Cuenta ≥14d (propuesta PO): 13.
+    - Cuenta ≥30d: 10.
+    - Cuenta ≥14d + al menos 1 ingreso: **6** (segmento "entró y no publicó").
+    - Cuenta ≥14d + nunca ingresaron: **7** (segmento "nunca completó el primer login").
+  - **Recomendación auditor**: sub-segmentar en 2 correos (copy distinto por segmento). O criterio único ≥14d → 12 excluyendo Eduardo.
+  - **Decisión pendiente del PO**: (a) criterio final (14d / 30d / sub-segmentar / excluir Eduardo); (b) añadir REVOKE para `registrar_proveedor` al mismo bloque (ver ítem siguiente).
+  - PR #296 push pendiente hasta (a) + (b). SQL se reescribirá post-decisión.
+
+- **[abierto · HALLAZGO AUDITORÍA 2e · pedido PO 2026-12-08 PM] REVOKE-REGISTRAR-PROVEEDOR · `public.registrar_proveedor(...)` ejecutable por anon sin necesitarlo** — grep del codebase 2026-12-08 PM: 3 callers productivos, los 3 usan `supabaseAdmin.rpc(...)` con service_role (`pages/api/auth/signup.ts:168`, `pages/api/auth/complete-registration.ts:122`, e2e test). Ningún caller legítimo usa anon ni authenticated. GRANT es residuo histórico (RPC migró a server-side, GRANT antiguo no se cerró). **Vector abierto**: atacante anónimo puede llamar `supabase.rpc('registrar_proveedor', {...})` desde cliente creando fila en `proveedores` sin `auth.users` matching + sin rate limit + sin Zod + sin email bienvenida → datos orfan en catálogo. Severidad media. **Fix propuesto** (entra al bloque SQL prod de #296 o sprint aparte, decisión PO): `REVOKE EXECUTE ON FUNCTION public.registrar_proveedor(uuid, text, text, text, text, text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;` (postgres + service_role conservan). Pre-requisito antes de ejecutar: smoke staging confirmando que signup real desde endpoint sigue funcionando.
+  - **`registrar_visita` descartado**: justificado anon (caller `lib/visitTracking.ts:60` es client-side desde navegador para visitantes anónimos). No tocar.
+
 **Estados posibles**: `abierto` · `asignado a <sprint/sweep>` · `en curso <sha>` · `cerrado <fecha> <sha>`.
 
 **Cláusula de fidelidad del estado (agregada 2026-08-18, tras 11ª instancia del meta-patrón P8 aplicada a la gestión)**: el estado de un ítem se actualiza **en el mismo commit que lo aterriza**, no después. Si un sprint aterriza un pedido del PO, el bloque `- [abierto/asignado/...] <ítem>` de esta sección se toca en ese mismo commit — mueve a `[cerrado <fecha> <sha>]` con el SHA que aterrizó + tag prod si ya lo tiene. Un estado que dice "abierto" mientras el efecto ya existe es exactamente el patrón P8 aplicado a la gestión: un reporte diverge del sistema real. Un ítem abierto en el BACKLOG cuando el código ya lo cubre puede gatillar reimplementación innecesaria, replanning fantasma, o (peor) ola completa planeada sobre premisa falsa — caso B1 2026-08-18 con B3 y notif-admin arrastrados igual.
