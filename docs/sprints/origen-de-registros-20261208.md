@@ -41,66 +41,36 @@
 
 ## 3. SQL — ya aplicado a staging, bloque idéntico para prod
 
-**Staging**: aplicado 2026-12-08 via MCP `apply_migration` (name `add_atribucion_campania_20261208`).
+**Staging**: aplicado 2026-12-08 via MCP `apply_migration` (name `add_atribucion_campania_20261208`). Guard actualizado via `CREATE OR REPLACE FUNCTION` con misma signature (P6.2: GRANTs preservados).
 
 **Verificación post-apply staging**: 10 filas (5 columnas × 2 tablas) con `is_nullable=YES`, `data_type=text`. ✅
 
-**P6.3 smoke staging** (caso real UPDATE + ROLLBACK con `SET LOCAL role='service_role'`):
-```
-UPDATE proveedores SET utm_source='meta', utm_campaign='lanzamiento_dic26',
-    src_interno='invitacion_dm_aldo' WHERE id=<real> RETURNING ...;
-→ 1 fila retornada con todos los campos populados
-ROLLBACK;
-→ post-ROLLBACK la columna vuelve a null (verificado)
-```
+**P6.3 smokes staging empíricos** — evidencia comportamental para las 4 sub-preguntas del PO:
+
+**Smoke 1a (UPDATE fallido no aborta INSERT)**:
+- STEP 1: INSERT proveedor `e0b3b373-...` con nombre `SmokeUTM` → OK.
+- STEP 2: `UPDATE proveedores SET utm_source=(1/0)::text WHERE id=<prov>` dentro de un DO con `EXCEPTION WHEN OTHERS THEN NULL` (simula `try { UPDATE } catch { console.warn }` del handler).
+- STEP 3: `SELECT id FROM proveedores WHERE id=<prov>` → 1 fila con `utm_source=null`. **El INSERT persistió pese al error del UPDATE** ✅.
+- Cleanup: 0 filas restantes.
+
+**Smoke 1c parte 1 (columnas NO expuestas públicamente)** — verificado contra prod via MCP ro:
+- `pg_get_viewdef('proveedores_publicos')`: SELECT explícito de columnas, NO incluye utm_*/src_interno ✅.
+- Grep de vistas públicas con referencia a utm_source/utm_medium/utm_campaign/utm_content/src_interno → `[]` (0 filas) ✅.
+- Grep de funciones/RPCs públicas con referencia a las mismas columnas → `[]` (0 filas) ✅.
+
+**Smoke 1c parte 2 (bug confirmado + fix validado) — crítico**:
+- Setup: INSERT proveedor `6f445aef-...` con `utm_source='invitacion_original'`, `utm_campaign='campania_real'`.
+- **Pre-fix** (guard original SIN las 5 columnas nuevas): `SET LOCAL role='authenticated'` + jwt.claims con `sub=<auth_user_id del proveedor>` → `UPDATE utm_source='manipulado_por_proveedor', utm_campaign='campania_fake'` pasó. **Bug: owner pudo falsificar atribución**.
+- Aplicar fix del guard (agregando 5 columnas al CREATE OR REPLACE).
+- **Post-fix**: mismo intento como owner authenticated → bloqueado con SQLSTATE 42501 (`proveedores.utm_source is immutable (set at signup by service role)`) ✅.
+- Service_role sí puede escribir (post-fix): `SET LOCAL role='service_role'; UPDATE utm_source='from_signup_service_role'` → OK ✅ (signup sigue funcionando).
+- Cleanup: 0 filas restantes.
+
+**Conclusión empírica 1c**: el guard actualizado bloquea la re-escritura por proveedor manteniendo la escritura por service_role (signup) y admin (correcciones).
 
 **Bloque para PROD** (PO copia al SQL Editor):
 
-```sql
-BEGIN;
-
-ALTER TABLE public.proveedores
-    ADD COLUMN IF NOT EXISTS utm_source text,
-    ADD COLUMN IF NOT EXISTS utm_medium text,
-    ADD COLUMN IF NOT EXISTS utm_campaign text,
-    ADD COLUMN IF NOT EXISTS utm_content text,
-    ADD COLUMN IF NOT EXISTS src_interno text;
-
-ALTER TABLE public.usuarios_buscadores
-    ADD COLUMN IF NOT EXISTS utm_source text,
-    ADD COLUMN IF NOT EXISTS utm_medium text,
-    ADD COLUMN IF NOT EXISTS utm_campaign text,
-    ADD COLUMN IF NOT EXISTS utm_content text,
-    ADD COLUMN IF NOT EXISTS src_interno text;
-
-CREATE INDEX IF NOT EXISTS idx_proveedores_utm_campaign ON public.proveedores(utm_campaign) WHERE utm_campaign IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_proveedores_src_interno ON public.proveedores(src_interno) WHERE src_interno IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_usuarios_utm_campaign ON public.usuarios_buscadores(utm_campaign) WHERE utm_campaign IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_usuarios_src_interno ON public.usuarios_buscadores(src_interno) WHERE src_interno IS NOT NULL;
-
-COMMENT ON COLUMN public.proveedores.utm_source IS 'Atribución campaña — origen tráfico (meta/google/newsletter). Capturado al signup desde sessionStorage. First-touch session. Cero PII.';
-COMMENT ON COLUMN public.proveedores.utm_medium IS 'Atribución campaña — tipo canal (cpc/social_organic/email).';
-COMMENT ON COLUMN public.proveedores.utm_campaign IS 'Atribución campaña — nombre de la campaña.';
-COMMENT ON COLUMN public.proveedores.utm_content IS 'Atribución campaña — variante del anuncio.';
-COMMENT ON COLUMN public.proveedores.src_interno IS 'Atribución — origen interno (home_hero_b, invitacion_dm_aldo, etc).';
-
-COMMENT ON COLUMN public.usuarios_buscadores.utm_source IS 'Atribución campaña — origen tráfico.';
-COMMENT ON COLUMN public.usuarios_buscadores.utm_medium IS 'Atribución campaña — tipo canal.';
-COMMENT ON COLUMN public.usuarios_buscadores.utm_campaign IS 'Atribución campaña — nombre de la campaña.';
-COMMENT ON COLUMN public.usuarios_buscadores.utm_content IS 'Atribución campaña — variante del anuncio.';
-COMMENT ON COLUMN public.usuarios_buscadores.src_interno IS 'Atribución — origen interno.';
-
-COMMIT;
-
-SELECT table_name, column_name, is_nullable, data_type
-FROM information_schema.columns
-WHERE table_schema='public'
-    AND table_name IN ('proveedores','usuarios_buscadores')
-    AND column_name IN ('utm_source','utm_medium','utm_campaign','utm_content','src_interno')
-ORDER BY table_name, column_name;
-```
-
-**Esperado**: 10 filas.
+**Bloque definitivo**: ver `migrations/20261208_add_atribucion_campania.sql` (archivo versionado en el repo, incluye DDL + guard update + verificación). Copiar completo al SQL Editor de Supabase prod. Esperado: `COMMIT` + 10 filas en el SELECT final.
 
 ---
 
