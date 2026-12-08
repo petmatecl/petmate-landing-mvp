@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabaseClient";
 import { COMUNAS_SEO } from "./[categoria]/[comuna]";
 
 const STATIC_ROUTES = [
-    "/", "/explorar", "/blog", "/eventos", "/faq", "/terminos", "/privacidad",
+    "/", "/explorar", "/publica", "/blog", "/eventos", "/faq", "/terminos", "/privacidad",
 ];
 
 // Sprint SITEMAP-CATEGORIAS (2026-12-01). Lista mirror de los getStaticPaths
