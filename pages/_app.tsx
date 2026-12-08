@@ -1,7 +1,9 @@
 import type { AppProps } from "next/app";
 import Head from "next/head";
+import { useEffect } from "react";
 import { UserContextProvider } from "../contexts/UserContext";
 import { useRouter } from "next/router";
+import { captureFromQuery } from "../lib/campaignAttribution";
 import "../styles/globals.css";
 import { outfit } from "../lib/fonts";
 import "react-day-picker/dist/style.css"; // GLOBAL CSS IMPORT for Calendar
@@ -26,6 +28,13 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export default function MyApp({ Component, pageProps }: AppProps) {
   const router = useRouter();
+
+  // Sprint ORIGEN-DE-REGISTROS (2026-12-08) — captura UTM + src de la URL
+  // al primer pageview de la sesión. First-touch: si ya hay atribución en
+  // sessionStorage, no sobrescribe. Signup lee del storage al submit.
+  useEffect(() => {
+    captureFromQuery(router.query as Record<string, string | string[] | undefined>);
+  }, [router.query]);
 
   const ROUTES_WITHOUT_LAYOUT = [
     '/forgot-password',

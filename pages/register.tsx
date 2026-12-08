@@ -13,6 +13,7 @@ import { resetInactivityTimer } from "../lib/sessionTimeout";
 import { COMUNAS_CHILE, filtrarComunasPorTermino } from "../lib/comunas";
 import { trackEvent } from "../lib/gtag";
 import { trackRegistration } from "../lib/metaPixel";
+import { getCurrentAttribution, clearAttribution } from "../lib/campaignAttribution";
 
 const CATEGORIA_ICONS: Record<string, React.ElementType> = {
   veterinario: Stethoscope,
@@ -388,6 +389,11 @@ export default function RegisterWizard() {
     }, 30000);
 
     try {
+      // Sprint ORIGEN-DE-REGISTROS (2026-12-08) — leer atribución capturada
+      // en sessionStorage (ver lib/campaignAttribution.ts + pages/_app.tsx).
+      // First-touch session: valores del primer pageview con UTM/src.
+      const attribution = getCurrentAttribution();
+
       // 1. Call server-side signup API (rate-limited)
       const signupRes = await fetch('/api/auth/signup', {
         method: 'POST',
@@ -399,6 +405,16 @@ export default function RegisterWizard() {
           nombre: nombre.trim(),
           apellido_p: apellidoP.trim(),
           apellido_m: apellidoM.trim() || undefined,
+          // Sprint ORIGEN-DE-REGISTROS (2026-12-08): atribución campaña —
+          // 5 campos opcionales. Si attribution es null, los campos no se
+          // envían (el endpoint los omite del UPDATE).
+          ...(attribution ? {
+            utm_source: attribution.utm_source ?? undefined,
+            utm_medium: attribution.utm_medium ?? undefined,
+            utm_campaign: attribution.utm_campaign ?? undefined,
+            utm_content: attribution.utm_content ?? undefined,
+            src_interno: attribution.src_interno ?? undefined,
+          } : {}),
           ...(rol === 'proveedor' ? {
             comuna: comunaQuery.trim(),
             tipo_entidad: tipoEntidad,
@@ -470,6 +486,11 @@ export default function RegisterWizard() {
         trackEvent('registro_tutor_completado');
         trackRegistration('tutor', email);
       }
+
+      // Sprint ORIGEN-DE-REGISTROS (2026-12-08) — limpiar atribución
+      // post-signup exitoso. El valor ya quedó asociado al perfil en BD;
+      // dejarlo en session confunde métricas si el user re-registra.
+      clearAttribution();
 
       // 2. Move to Success Screen (welcome email is sent server-side)
       clearTimeout(safetyTimer);
