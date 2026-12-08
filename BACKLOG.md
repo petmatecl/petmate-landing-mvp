@@ -69,12 +69,19 @@ Los 5 ítems siguientes fueron aceptados al BACKLOG formal pero sin fecha de eje
 
 - **[CERRADO 2026-12-08 PM · aplicado prod por PO] RLS-HARDENING-SEARCH-PATH prod SQL aplicado** — 8 `ALTER FUNCTION ... SET search_path` prod (sintaxis sin comillas). Verificado auditor vía MCP prod-ro: 9/9 funciones (las 8 + admin_listar_proveedores ya correcta pre-sprint) con `proconfig=["search_path=public"]` o `["search_path=public, auth"]`. Cero funciones SECURITY DEFINER en `public.*` quedan sin search_path o con formato con comillas dobles (SELECT final `[]`). PR #306 push corregido como `590d650` listo para merge post CI verde — GO PO ya dado.
 
-- **[abierto · PENDIENTE GO PO · 10 vs 2 candidatos clarificado 2026-12-08 PM] FIX-B-REACTIVACION prod SQL** — el PO tenía duda "10 vs 2 candidatos". **Respuesta empírica prod (solo lectura)**:
-  - Sin filtro cero servicios activos: **11 proveedores** aprobados inactivos ≥30 días.
-  - Con filtro cero servicios activos (sprint #296): **2 proveedores**.
-  - El delta de 9 son proveedores que SÍ publicaron servicios activos → el correo "solo falta tu servicio" NO les corresponde → filtro los excluye correctamente.
-  - Listado de los 2 candidatos finales: (a) Veronica Gonzalez (Providencia, last_sign_in 2026-06-28, 163 días inactivo, 0 servicios totales); (b) Juan Bou (Las Condes, last_sign_in 2026-08-27, 103 días inactivo, 0 servicios totales). Ambos cumplen `estado='aprobado'` + `last_sign_in_at<now()-30d` + `0 servicios publicados`.
-  PR #296 push pendiente (bloqueado hasta cerrar CI de #306 por regla "un PR con e2e en CI a la vez").
+- **[abierto · PENDIENTE DECISIÓN PO · criterio corregido 2026-12-08 PM] FIX-B-REACTIVACION criterio del correo "solo falta tu servicio"** — PO identificó que el filtro `last_sign_in_at<now()-30d` dejaba fuera a proveedores que entraron pero no publicaron. Reemplazado por criterio basado en antigüedad de cuenta + cero servicios activos. **Universo prod sin filtro ingreso** (excluyendo prueba + equipo): **13 proveedores aprobados con 0 servicios activos**.
+  - **Listado detallado** entregado al PO en turno 2026-12-08 PM. Incluye: Jessica Caceres (14d), Martina Zúñiga (17d), Constanza Catrifil (25d, nunca ingresó), Jorge Palominos (35d, ingresó hace 2d), Juan Bou, Nicole Novion, Veronica Gonzalez, Eduardo Cano (único con 3 servicios inactivos — tuvo servicios + apellido coincide con PO, caso borde), Ignacia Mellado, Isidora Maciel, Francisca Orellana, Laura Criado, Fernanda Hamasaki.
+  - **Opciones de criterio** (todas con `estado='aprobado' + cero servicios activos + exclusión prueba/equipo`):
+    - Cuenta ≥14d (propuesta PO): 13.
+    - Cuenta ≥30d: 10.
+    - Cuenta ≥14d + al menos 1 ingreso: **6** (segmento "entró y no publicó").
+    - Cuenta ≥14d + nunca ingresaron: **7** (segmento "nunca completó el primer login").
+  - **Recomendación auditor**: sub-segmentar en 2 correos (copy distinto por segmento). O criterio único ≥14d → 12 excluyendo Eduardo.
+  - **Decisión pendiente del PO**: (a) criterio final (14d / 30d / sub-segmentar / excluir Eduardo); (b) añadir REVOKE para `registrar_proveedor` al mismo bloque (ver ítem siguiente).
+  - PR #296 push pendiente hasta (a) + (b). SQL se reescribirá post-decisión.
+
+- **[abierto · HALLAZGO AUDITORÍA 2e · pedido PO 2026-12-08 PM] REVOKE-REGISTRAR-PROVEEDOR · `public.registrar_proveedor(...)` ejecutable por anon sin necesitarlo** — grep del codebase 2026-12-08 PM: 3 callers productivos, los 3 usan `supabaseAdmin.rpc(...)` con service_role (`pages/api/auth/signup.ts:168`, `pages/api/auth/complete-registration.ts:122`, e2e test). Ningún caller legítimo usa anon ni authenticated. GRANT es residuo histórico (RPC migró a server-side, GRANT antiguo no se cerró). **Vector abierto**: atacante anónimo puede llamar `supabase.rpc('registrar_proveedor', {...})` desde cliente creando fila en `proveedores` sin `auth.users` matching + sin rate limit + sin Zod + sin email bienvenida → datos orfan en catálogo. Severidad media. **Fix propuesto** (entra al bloque SQL prod de #296 o sprint aparte, decisión PO): `REVOKE EXECUTE ON FUNCTION public.registrar_proveedor(uuid, text, text, text, text, text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;` (postgres + service_role conservan). Pre-requisito antes de ejecutar: smoke staging confirmando que signup real desde endpoint sigue funcionando.
+  - **`registrar_visita` descartado**: justificado anon (caller `lib/visitTracking.ts:60` es client-side desde navegador para visitantes anónimos). No tocar.
 
 **Estados posibles**: `abierto` · `asignado a <sprint/sweep>` · `en curso <sha>` · `cerrado <fecha> <sha>`.
 
