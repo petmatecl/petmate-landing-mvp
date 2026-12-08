@@ -17,9 +17,12 @@ import { ReactivacionEmail } from '../../../components/Emails/ReactivacionEmail'
  *   - Idempotencia: por proveedor el email sale UNA sola vez (flag
  *     email_reactivacion_at al enviar). Re-envíos futuros requieren
  *     otra pieza del journey (sprint aparte).
- *   - Feature flag: `NEXT_PUBLIC_FIX_B_ENABLED` (default 'false').
- *     Mientras 'false': el endpoint responde `flag_off` sin tocar BD
- *     ni enviar. El PO lo pone 'true' tras GO explícito post-review.
+ *   - Feature flag: `FIX_B_ENABLED` (server-only, NO prefijo
+ *     NEXT_PUBLIC_ — el flag no debe quedar expuesto al bundle del
+ *     cliente). Default 'false'. Mientras 'false': el endpoint
+ *     responde `flag_off` sin tocar BD ni enviar. El PO lo pone
+ *     'true' en Vercel env vars (scope Production) tras GO explícito
+ *     post-review.
  *   - dryRun mode (?dryRun=1 default): corre SELECTs idénticos al modo
  *     real + retorna lista de candidatos enmascarados + count.
  *     NO llama resend.emails.send ni UPDATE. Útil para que el PO vea
@@ -72,7 +75,7 @@ import { ReactivacionEmail } from '../../../components/Emails/ReactivacionEmail'
  * — ventana laboral, no spam fin de semana).
  */
 
-const FIX_B_ENABLED = process.env.NEXT_PUBLIC_FIX_B_ENABLED === 'true';
+const FIX_B_ENABLED = process.env.FIX_B_ENABLED === 'true';
 
 async function handler(
     req: NextApiRequest,
@@ -115,7 +118,7 @@ async function handler(
             return res.status(200).json({
                 ok: true,
                 mode: 'flag_off',
-                message: 'Fix B flag apagado. Encender NEXT_PUBLIC_FIX_B_ENABLED tras GO del PO.',
+                message: 'Fix B flag apagado. Encender FIX_B_ENABLED (server-only) tras GO del PO.',
                 sent: 0,
             });
         }
