@@ -43,6 +43,39 @@ Los 5 ítems siguientes fueron aceptados al BACKLOG formal pero sin fecha de eje
 
 **Convención**: todo pedido explícito de Aldo (verbal en chat, en actas, en instrucciones de sprint) vive acá con su fecha de pedido, estado, y referencia técnica al ítem original en secciones más profundas del backlog. Esta sección se lee **PRIMERO** al armar cualquier menú de "¿con qué seguimos?" o alcance de sprint/sweep — ver también la práctica operativa nueva en `CLAUDE.md > Workflow`.
 
+- **[abierto · acción directa PO · pedido 2026-12-08 tras merge #307] SMOKE-ORIGEN-REGISTROS-PROD · PO verifica con alias del inbox del proyecto + `?src=prueba_auditor` que el origen queda guardado en BD prod** — el bloque SQL de #307 ya aplicado por el PO. Falta verificación end-to-end con registro real. **Procedimiento** (PO ejecuta):
+  1. Abrir inbox del proyecto + crear/usar alias `+prueba_auditor` (ej. `prueba+prueba_auditor@pawnecta.com` o equivalente — gmail/zoho aceptan `+` naturalmente).
+  2. Navegar a `https://www.pawnecta.com/?src=prueba_auditor` (puede combinar con `&utm_source=meta&utm_campaign=verificacion_auditor` para probar también los UTM).
+  3. Click en "Soy proveedor" → completar wizard de registro con el alias.
+  4. Post-confirmación email, verificar en Supabase prod SQL Editor con:
+     ```sql
+     SELECT id, nombre, apellido_p, utm_source, utm_medium, utm_campaign, utm_content, src_interno, created_at
+     FROM public.proveedores
+     WHERE src_interno = 'prueba_auditor'
+     ORDER BY created_at DESC LIMIT 5;
+     ```
+     **Esperado**: fila con `src_interno='prueba_auditor'` + `utm_source='meta'` + `utm_campaign='verificacion_auditor'` (si usó la URL combinada).
+  5. **SQL de limpieza** (post-verificación, borra la cuenta de prueba completa):
+     ```sql
+     BEGIN;
+     DELETE FROM public.proveedores WHERE src_interno = 'prueba_auditor' RETURNING id, nombre, auth_user_id;
+     -- Copiar el auth_user_id del RETURNING y correr:
+     DELETE FROM auth.users WHERE id = '<auth_user_id-de-arriba>';
+     COMMIT;
+     ```
+  Alternativamente si quiere dejarlo como dato real de atribución legítima, no borrar — depende de si el alias se considera cuenta real.
+
+- **[CERRADO 2026-12-08 PM · aplicado prod por PO · tag impl. ff606e5] ORIGEN-REGISTROS prod SQL aplicado** — 10 columnas (5 × `proveedores` + 5 × `usuarios_buscadores`) + 4 índices parciales + guard `proveedores_guard_fn` actualizado (utm_* + src_interno immutable post-signup). PR #307 mergeado fast-forward `fa4820e..ff606e5`. Pendiente: SMOKE-ORIGEN-REGISTROS-PROD arriba.
+
+- **[CERRADO 2026-12-08 PM · aplicado prod por PO] RLS-HARDENING-SEARCH-PATH prod SQL aplicado** — 8 `ALTER FUNCTION ... SET search_path` prod (sintaxis sin comillas). Verificado auditor vía MCP prod-ro: 9/9 funciones (las 8 + admin_listar_proveedores ya correcta pre-sprint) con `proconfig=["search_path=public"]` o `["search_path=public, auth"]`. Cero funciones SECURITY DEFINER en `public.*` quedan sin search_path o con formato con comillas dobles (SELECT final `[]`). PR #306 push corregido como `590d650` listo para merge post CI verde — GO PO ya dado.
+
+- **[abierto · PENDIENTE GO PO · 10 vs 2 candidatos clarificado 2026-12-08 PM] FIX-B-REACTIVACION prod SQL** — el PO tenía duda "10 vs 2 candidatos". **Respuesta empírica prod (solo lectura)**:
+  - Sin filtro cero servicios activos: **11 proveedores** aprobados inactivos ≥30 días.
+  - Con filtro cero servicios activos (sprint #296): **2 proveedores**.
+  - El delta de 9 son proveedores que SÍ publicaron servicios activos → el correo "solo falta tu servicio" NO les corresponde → filtro los excluye correctamente.
+  - Listado de los 2 candidatos finales: (a) Veronica Gonzalez (Providencia, last_sign_in 2026-06-28, 163 días inactivo, 0 servicios totales); (b) Juan Bou (Las Condes, last_sign_in 2026-08-27, 103 días inactivo, 0 servicios totales). Ambos cumplen `estado='aprobado'` + `last_sign_in_at<now()-30d` + `0 servicios publicados`.
+  PR #296 push pendiente (bloqueado hasta cerrar CI de #306 por regla "un PR con e2e en CI a la vez").
+
 **Estados posibles**: `abierto` · `asignado a <sprint/sweep>` · `en curso <sha>` · `cerrado <fecha> <sha>`.
 
 **Cláusula de fidelidad del estado (agregada 2026-08-18, tras 11ª instancia del meta-patrón P8 aplicada a la gestión)**: el estado de un ítem se actualiza **en el mismo commit que lo aterriza**, no después. Si un sprint aterriza un pedido del PO, el bloque `- [abierto/asignado/...] <ítem>` de esta sección se toca en ese mismo commit — mueve a `[cerrado <fecha> <sha>]` con el SHA que aterrizó + tag prod si ya lo tiene. Un estado que dice "abierto" mientras el efecto ya existe es exactamente el patrón P8 aplicado a la gestión: un reporte diverge del sistema real. Un ítem abierto en el BACKLOG cuando el código ya lo cubre puede gatillar reimplementación innecesaria, replanning fantasma, o (peor) ola completa planeada sobre premisa falsa — caso B1 2026-08-18 con B3 y notif-admin arrastrados igual.
