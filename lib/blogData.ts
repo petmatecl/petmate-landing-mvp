@@ -997,6 +997,95 @@ const RAW_POSTS: BlogPost[] = [
                 Y si tienes dudas, escríbenos a hola@pawnecta.com.
             </p>
         `
+    },
+    {
+        id: "ganar-cuidando-mascotas-chile",
+        slug: "como-ganar-dinero-cuidando-mascotas-chile",
+        title: "Cómo ganar dinero cuidando mascotas en Chile: guía para empezar",
+        excerpt: "Qué servicios puedes ofrecer, qué necesitas para partir, cuánto se cobra en Chile y cómo conseguir tus primeros clientes cuidando mascotas.",
+        coverImage: "",
+        coverIcon: "HandCoins",
+        date: "2026-12-09",
+        author: "Equipo Pawnecta",
+        readTime: "6 min lectura",
+        tags: ["Proveedores", "Cómo empezar", "Ingresos", "Paseo de perros", "Cuidado de mascotas", "Chile"],
+        categoriaRelacionada: "proveedor",
+        content: `
+            <p class="lead text-lg text-slate-600 mb-8 leading-relaxed">
+                Si te gustan los animales y tienes tiempo disponible, cuidar mascotas puede ser un ingreso extra real o incluso un trabajo de tiempo completo. Cada vez más personas en Chile buscan a alguien de confianza para pasear a su perro, cuidarlo cuando viajan o atenderlo en casa. En esta guía te contamos qué puedes ofrecer, qué necesitas y cómo empezar.
+            </p>
+
+            <h3 class="text-xl font-bold text-slate-800 mt-8 mb-4">Qué servicios puedes ofrecer</h3>
+            <p class="mb-6 text-base leading-relaxed text-slate-600">
+                No necesitas hacerlo todo. Lo mejor es partir con uno o dos servicios que calcen con tu tiempo y tu espacio.
+            </p>
+            <ul class="list-disc list-inside mb-6 text-base leading-relaxed text-slate-600 space-y-2">
+                <li><a href="/paseo" class="text-accent-600 hover:underline font-medium">Paseo de perros</a>: ideal si tienes mañanas o tardes libres. Se parte con poco y se arma una rutina con clientes fijos.</li>
+                <li><a href="/cuidado" class="text-accent-600 hover:underline font-medium">Cuidado y hospedaje</a>: recibes a la mascota en tu casa o la cuidas en la suya mientras su familia viaja.</li>
+                <li><a href="/guarderia-diurna" class="text-accent-600 hover:underline font-medium">Guardería diurna</a>: cuidas mascotas durante el día, mientras sus tutores trabajan.</li>
+                <li><a href="/peluqueria" class="text-accent-600 hover:underline font-medium">Peluquería canina y felina</a>: requiere formación y equipamiento, pero tiene demanda constante.</li>
+                <li><a href="/adiestramiento" class="text-accent-600 hover:underline font-medium">Adiestramiento y etología</a>: para quienes tienen estudios o experiencia en conducta animal.</li>
+                <li><a href="/traslado" class="text-accent-600 hover:underline font-medium">Traslado de mascotas</a>: llevas mascotas al veterinario, a la peluquería o al aeropuerto.</li>
+                <li>Fotografía y retratos: un nicho creativo que ha crecido mucho.</li>
+            </ul>
+
+            <h3 class="text-xl font-bold text-slate-800 mt-8 mb-4">Qué necesitas para partir</h3>
+            <ol class="list-decimal list-inside mb-6 text-base leading-relaxed text-slate-600 space-y-2">
+                <li><strong>Experiencia real con animales.</strong> No hace falta un título para pasear o cuidar, pero sí saber manejar a un perro nervioso, reconocer señales de estrés y reaccionar ante una emergencia.</li>
+                <li><strong>Un espacio seguro</strong>, si vas a recibir mascotas: cerrado, limpio y sin riesgos de escape.</li>
+                <li><strong>Tiempo ordenado.</strong> Los tutores valoran la puntualidad más que casi cualquier otra cosa.</li>
+                <li><strong>Buenas fotos.</strong> Tu espacio, tú con animales y los paseos que haces. Es lo primero que mira un tutor.</li>
+                <li><strong>Formalidad.</strong> Si vas a trabajar de forma regular, infórmate en el Servicio de Impuestos Internos sobre cómo emitir boletas por tus servicios.</li>
+            </ol>
+
+            <h3 class="text-xl font-bold text-slate-800 mt-8 mb-4">Cuánto se cobra en Chile</h3>
+            <p class="mb-6 text-base leading-relaxed text-slate-600">
+                Los precios varían según la comuna, la experiencia y lo que incluye el servicio. Como referencia, estos son los valores típicos de los servicios publicados hoy en Pawnecta:
+            </p>
+            <ul class="list-disc list-inside mb-6 text-base leading-relaxed text-slate-600 space-y-2">
+                <li><strong>Paseo de perros</strong>: alrededor de $4.500 por hora.</li>
+                <li><strong>Cuidado y hospedaje</strong>: alrededor de $9.000 por noche.</li>
+            </ul>
+            <blockquote class="border-l-4 border-accent-600 bg-accent-50 p-4 text-slate-700 my-6 rounded-r-lg">
+                <p class="italic">Un consejo: no partas con el precio más bajo. Un precio muy barato genera desconfianza. Es mejor un precio razonable con una descripción clara de lo que incluye.</p>
+            </blockquote>
+
+            <h3 class="text-xl font-bold text-slate-800 mt-8 mb-4">Cómo conseguir tus primeros clientes</h3>
+            <ol class="list-decimal list-inside mb-6 text-base leading-relaxed text-slate-600 space-y-2">
+                <li>Parte por tu círculo: vecinos, compañeros de trabajo y el grupo de tu edificio o condominio.</li>
+                <li>Pide una evaluación a cada cliente. Las primeras reseñas son las que más cuestan y las que más pesan.</li>
+                <li>Envía fotos durante el servicio. Es lo que más tranquiliza a un tutor y lo que hace que vuelva.</li>
+                <li>Sé claro con tus condiciones: horarios, tamaños de mascota que aceptas, comunas que cubres y qué pasa si hay una cancelación.</li>
+                <li>Publica tu servicio donde los tutores ya están buscando.</li>
+            </ol>
+
+            <h3 class="text-xl font-bold text-slate-800 mt-8 mb-4">Cómo te ayuda Pawnecta</h3>
+            <p class="mb-6 text-base leading-relaxed text-slate-600">
+                Pawnecta es una plataforma chilena que conecta tutores con proveedores de servicios para mascotas. Publicar es gratis y no cobramos comisión: lo que cobras queda entre tú y el tutor.
+            </p>
+            <ul class="list-disc list-inside mb-6 text-base leading-relaxed text-slate-600 space-y-2">
+                <li>Publicas tu servicio en pocos minutos y lo completas después.</li>
+                <li>Los tutores te encuentran por categoría y comuna.</li>
+                <li>Recibes solicitudes de reserva y mensajes en tu panel.</li>
+                <li>Puedes verificar tu identidad para mostrar un sello de confianza en tu ficha.</li>
+            </ul>
+
+            <h3 class="text-xl font-bold text-slate-800 mt-8 mb-4">Preguntas frecuentes</h3>
+            <div class="space-y-6 mb-6">
+                <div>
+                    <p class="font-semibold text-slate-800 mb-2">¿Necesito estudios para cuidar mascotas?</p>
+                    <p class="text-base leading-relaxed text-slate-600">Para paseo, cuidado y guardería no se exige un título, pero la experiencia y las evaluaciones marcan la diferencia. Para peluquería, adiestramiento y etología, la formación es importante.</p>
+                </div>
+                <div>
+                    <p class="font-semibold text-slate-800 mb-2">¿Puedo hacerlo solo los fines de semana?</p>
+                    <p class="text-base leading-relaxed text-slate-600">Sí. Tú defines tu disponibilidad y las comunas donde trabajas.</p>
+                </div>
+                <div>
+                    <p class="font-semibold text-slate-800 mb-2">¿Cuánto cuesta publicar en Pawnecta?</p>
+                    <p class="text-base leading-relaxed text-slate-600">Nada. Publicar es gratis y no hay comisión por reserva.</p>
+                </div>
+            </div>
+        `
     }
 ];
 

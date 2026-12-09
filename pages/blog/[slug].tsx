@@ -5,13 +5,13 @@ import dynamic from "next/dynamic";
 import { GetStaticProps, GetStaticPaths } from "next";
 import { BLOG_POSTS, BlogPost } from "../../lib/blogData";
 import { Calendar, Clock, User, ChevronLeft, Share2, ArrowRight, Sparkles,
-    Sun, ThermometerSun, Cat, ClipboardList, Heart, Home as HomeIcon, Hotel, Footprints, Store, Dog, FileText, Book } from "lucide-react";
+    Sun, ThermometerSun, Cat, ClipboardList, Heart, Home as HomeIcon, Hotel, Footprints, Store, Dog, FileText, Book, HandCoins } from "lucide-react";
 
 // Sprint blog-img-fix (2026-11-19) — placeholder gris con ícono Lucide cuando
 // coverImage es vacío. Regla CLAUDE.md: cero imágenes IA ni fotos stock de
 // personas/mascotas en el blog.
 const COVER_ICONS: Record<string, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean | "true" | "false" }>> = {
-    Sun, ThermometerSun, Cat, ClipboardList, Heart, Home: HomeIcon, Hotel, Footprints, Store, Dog, FileText, Book,
+    Sun, ThermometerSun, Cat, ClipboardList, Heart, Home: HomeIcon, Hotel, Footprints, Store, Dog, FileText, Book, HandCoins,
 };
 
 function CoverPlaceholder({ iconName, size = 96 }: { iconName?: string; size?: number }) {
@@ -23,8 +23,11 @@ function CoverPlaceholder({ iconName, size = 96 }: { iconName?: string; size?: n
     );
 }
 
-// Mapeo categoría → copy específico del CTA contextual
-const CATEGORIA_CTA_COPY: Record<string, { titulo: string; href: string }> = {
+// Mapeo categoría → copy específico del CTA contextual. `cta` + `subtitulo`
+// opcionales — cuando faltan, se usa el default de "buscar profesionales"
+// (tutor-facing). La entrada `proveedor` cambia la cara del CTA hacia
+// captación (sprint BLOG-GANAR-CUIDANDO 2026-12-09).
+const CATEGORIA_CTA_COPY: Record<string, { titulo: string; href: string; cta?: string; subtitulo?: string }> = {
     veterinario: { titulo: "¿Necesitas un veterinario verificado?", href: "/veterinario" },
     hospedaje: { titulo: "¿Buscas hospedaje confiable para tu mascota?", href: "/hospedaje" },
     guarderia: { titulo: "¿Necesitas guardería diurna en tu comuna?", href: "/guarderia" },
@@ -34,6 +37,12 @@ const CATEGORIA_CTA_COPY: Record<string, { titulo: string; href: string }> = {
     adiestramiento: { titulo: "¿Necesitas un adiestrador profesional?", href: "/adiestramiento" },
     traslado: { titulo: "¿Necesitas traslado seguro para tu mascota?", href: "/traslado" },
     fotografia: { titulo: "¿Buscas un fotógrafo de mascotas?", href: "/fotografia" },
+    proveedor: {
+        titulo: "Publica tu servicio gratis en Pawnecta",
+        href: "/register?rol=proveedor&src=blog",
+        cta: "Publicar mi servicio",
+        subtitulo: "Sin comisión, publicas en minutos y los tutores te encuentran por categoría y comuna.",
+    },
 };
 
 interface Props {
@@ -186,6 +195,8 @@ export default function BlogPostPage({ post, relatedPosts }: Props) {
                             : null;
                         const titulo = ctaCopy?.titulo ?? "Encuentra servicios verificados para tu mascota";
                         const href = ctaCopy?.href ?? "/explorar";
+                        const ctaTexto = ctaCopy?.cta ?? "Ver profesionales";
+                        const subtitulo = ctaCopy?.subtitulo ?? "Conecta directo con profesionales en tu comuna en Pawnecta.";
                         return (
                             <div className="mt-16 rounded-2xl border border-accent-100 bg-white p-8 text-center">
                                 <div className="flex justify-center mb-4 text-accent-600">
@@ -195,13 +206,13 @@ export default function BlogPostPage({ post, relatedPosts }: Props) {
                                     {titulo}
                                 </h3>
                                 <p className="text-sm text-slate-500 mb-6 max-w-md mx-auto">
-                                    Conecta directo con profesionales en tu comuna en Pawnecta.
+                                    {subtitulo}
                                 </p>
                                 <Link
                                     href={href}
                                     className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-accent-600 text-white font-semibold rounded-xl hover:bg-accent-700 transition-colors"
                                 >
-                                    Ver profesionales
+                                    {ctaTexto}
                                     <ArrowRight size={16} aria-hidden="true" />
                                 </Link>
                             </div>

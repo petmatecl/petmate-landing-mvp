@@ -1,6 +1,7 @@
 import { GetServerSideProps } from "next";
 import { supabase } from "../lib/supabaseClient";
 import { COMUNAS_SEO } from "./[categoria]/[comuna]";
+import { BLOG_POSTS } from "../lib/blogData";
 
 const STATIC_ROUTES = [
     "/", "/explorar", "/blog", "/eventos", "/faq", "/terminos", "/privacidad",
@@ -135,6 +136,14 @@ export const getServerSideProps: GetServerSideProps = async ({ res }) => {
             );
         }
     }
+
+    // Sprint BLOG-GANAR-CUIDANDO (2026-12-09). Posts individuales del blog.
+    // Antes: solo /blog (índice) estaba en STATIC_ROUTES → Google indexaba
+    // la lista pero no los posts. Agregamos todos los posts con priority
+    // 0.5 — evergreen SEO content de captación tutor/proveedor.
+    urls = urls.concat(BLOG_POSTS.map(p =>
+        `  <url><loc>https://pawnecta.com/blog/${p.slug}</loc><lastmod>${p.date}</lastmod><priority>0.5</priority></url>`
+    ));
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
