@@ -13,7 +13,11 @@ import RoleGuard from '../../components/Shared/RoleGuard';
 import ServiceFormModal from '../../components/Proveedor/ServiceFormModal';
 import PrimerServicioWizard from '../../components/Proveedor/PrimerServicioWizard';
 import PrimerServicioCTA from '../../components/Proveedor/PrimerServicioCTA';
-import FotoRecordatorioBanner from '../../components/Proveedor/FotoRecordatorioBanner';
+// Sprint prim-serv-b B2 (2026-12-05) — FotoRecordatorioBanner removido:
+// su CTA se integró como ítem clicable dentro del checklist "Mejora tu
+// ficha" (upload inline via fotoPerfilInputRef). Archivo del componente
+// queda sin usos; puede eliminarse en limpieza posterior.
+// import FotoRecordatorioBanner from '../../components/Proveedor/FotoRecordatorioBanner';
 import ShareButtons from '../../components/Share/ShareButtons';
 import { getCanonicalUrl } from '../../lib/shareUrl';
 import { prefetchCategorias } from '../../lib/catalogoCategorias';
@@ -152,7 +156,12 @@ export default function ProveedorDashboard() {
     // (mismo patron que el welcome banner de DashboardContent). Reaparece si
     // el user llega a 100% y luego baja (edge: borra un campo) — comparamos
     // el score guardado al descartar vs el score actual.
+    //
+    // Sprint prim-serv-b B2 (2026-12-05) — tras publicar el primer servicio,
+    // el checklist se despliega automáticamente una vez. Después queda
+    // controlado por el user (click al header colapsa/expande).
     const [completitudExpanded, setCompletitudExpanded] = useState(false);
+    const [completitudAutoExpandedOnce, setCompletitudAutoExpandedOnce] = useState(false);
     const [completitudDismissedAtScore, setCompletitudDismissedAtScore] = useState<number | null>(null);
     useEffect(() => {
         if (!user?.id || typeof window === 'undefined') return;
@@ -161,11 +170,80 @@ export default function ProveedorDashboard() {
             const parsed = Number.parseInt(raw, 10);
             if (Number.isFinite(parsed)) setCompletitudDismissedAtScore(parsed);
         }
+        // Flag per-user de "ya se auto-desplegó una vez" — persistente
+        // cross-session para evitar que al refrescar la página vuelva a
+        // abrirse solo.
+        const autoRaw = window.localStorage.getItem(`pawnecta_completitud_autoexpand_${user.id}`);
+        if (autoRaw === '1') setCompletitudAutoExpandedOnce(true);
     }, [user?.id]);
+
+    // Sprint prim-serv-b B2 (2026-12-05) — input hidden + handler inline para
+    // "Agregar foto de perfil" directamente desde el ítem del checklist
+    // (reemplaza al FotoRecordatorioBanner suelto, evita dos llamados a la
+    // acción compitiendo). Replica la lógica del banner viejo.
+    const fotoPerfilInputRef = useRef<HTMLInputElement>(null);
+    const [fotoPerfilSubiendo, setFotoPerfilSubiendo] = useState(false);
+    const [fotoPerfilError, setFotoPerfilError] = useState<string | null>(null);
+    const FOTO_MAX_BYTES = 10 * 1024 * 1024;
+    const FOTO_FORMATOS = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+    const handleFotoPerfilChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !user?.id) return;
+        if (file.size > FOTO_MAX_BYTES) {
+            trackEvent('foto_error_subida', { reason: 'tamano_excedido' });
+            setFotoPerfilError('La imagen pesa más de 10 MB. Elige una más liviana o toma una nueva.');
+            return;
+        }
+        if (!FOTO_FORMATOS.includes(file.type.toLowerCase())) {
+            trackEvent('foto_error_subida', { reason: 'formato_invalido' });
+            setFotoPerfilError('Formato no aceptado. Usa JPG, PNG, WEBP o HEIC.');
+            return;
+        }
+        setFotoPerfilSubiendo(true);
+        setFotoPerfilError(null);
+        try {
+            const fileExt = file.name.split('.').pop() || 'jpg';
+            const filePath = `${user.id}/avatar.${fileExt}`;
+            const { error: uploadError } = await supabase.storage
+                .from('avatars').upload(filePath, file, { upsert: true });
+            if (uploadError) throw uploadError;
+            const { data: publicData } = supabase.storage.from('avatars').getPublicUrl(filePath);
+            const url = `${publicData.publicUrl}?t=${Date.now()}`;
+            const { error: updateError } = await supabase
+                .from('proveedores').update({ foto_perfil: url }).eq('auth_user_id', user.id);
+            if (updateError) throw updateError;
+            trackEvent('foto_subida', { tamano_bytes: file.size, formato: file.type });
+            setFotoPerfil(url);
+            setFotoPerfilSubiendo(false);
+        } catch (err) {
+            const msg = String((err as Error)?.message || err || '').toLowerCase();
+            const reason = (msg.includes('network') || msg.includes('fetch') || msg.includes('econnreset')) ? 'network' : 'other';
+            trackEvent('foto_error_subida', { reason });
+            setFotoPerfilError(reason === 'network'
+                ? 'No pudimos subir la imagen. Revisa tu conexión e inténtalo de nuevo.'
+                : 'No pudimos subir la imagen. Intenta con otra foto.');
+            setFotoPerfilSubiendo(false);
+        }
+    };
 
     // Tab Data
     const [servicios, setServicios] = useState<any[]>([]);
     const [evaluaciones, setEvaluaciones] = useState<any[]>([]);
+
+    // Sprint prim-serv-b B2 (2026-12-05) — tras publicar el primer servicio,
+    // abrir el checklist "Mejora tu ficha" automáticamente UNA SOLA vez.
+    // Se persiste el flag en localStorage por user para que al refrescar
+    // la página no se vuelva a auto-abrir. El user puede colapsarlo manual
+    // haciendo clic en el header.
+    useEffect(() => {
+        if (!user?.id || typeof window === 'undefined') return;
+        if (completitudAutoExpandedOnce) return;
+        if (servicios.length < 1) return;
+        setCompletitudExpanded(true);
+        setCompletitudAutoExpandedOnce(true);
+        window.localStorage.setItem(`pawnecta_completitud_autoexpand_${user.id}`, '1');
+    }, [user?.id, servicios.length, completitudAutoExpandedOnce]);
+
     // Sprint tipo-b lote 1 (2026-09-09) — error state por tab para distinguir
     // "0 items" real de "no pude cargar". Cada loadTabData branch setea su
     // error correspondiente antes de setServicios/setEvaluaciones([]).
@@ -1548,28 +1626,64 @@ export default function ProveedorDashboard() {
                                   - Colapsado (default): banda fina, una linea
                                     con label + porcentaje + chevron + X.
                                   - Expandido: agrega el checklist pendiente. */}
+                            {/* Sprint prim-serv-b B2 (2026-12-05) — checklist
+                                unificado. El aviso suelto "Agrega tu foto"
+                                del FotoRecordatorioBanner se integra acá
+                                como ítem clicable (no quedan dos llamados
+                                compitiendo). Se agregan ítems por servicio
+                                sin descripción / sin fotos, cada uno
+                                navega al modal "Agregar más detalles" del
+                                servicio correspondiente. Default abierto
+                                la primera vez tras publicar el primer
+                                servicio (flag per-user en localStorage). */}
                             {(() => {
-                                const pasos = [
-                                    { label: 'Foto de perfil', done: !!fotoPerfil, puntos: 15 },
+                                // 8 ítems base — perfil del proveedor.
+                                const pasosBase: Array<{ label: string; done: boolean; puntos: number; onClick?: () => void }> = [
+                                    { label: 'Foto de perfil', done: !!fotoPerfil, puntos: 15, onClick: !fotoPerfil ? () => fotoPerfilInputRef.current?.click() : undefined },
                                     { label: 'Nombre público definido', done: !!nombrePublico, puntos: 10 },
-                                    { label: 'Descripción de más de 100 caracteres', done: (bio?.length || 0) > 100, puntos: 15 },
+                                    { label: 'Descripción tuya de más de 100 caracteres', done: (bio?.length || 0) > 100, puntos: 15 },
                                     { label: 'Número de WhatsApp o teléfono', done: !!(whatsapp || telefono), puntos: 15 },
                                     { label: 'Al menos 1 servicio activo', done: servicios.some(s => s.activo), puntos: 15 },
                                     { label: 'Fotos de tu espacio (3+ fotos)', done: galeria.length >= 3, puntos: 10 },
                                     { label: 'Comuna de residencia', done: !!comuna, puntos: 10 },
                                     { label: 'Experiencia o certificación', done: !!(aniosExperiencia || certificaciones), puntos: 10 },
                                 ];
-                                const computedScore = pasos.filter(p => p.done).reduce((a, p) => a + p.puntos, 0);
+                                // Ítems dinámicos — un ítem por servicio sin
+                                // descripción ≥ 100 chars o sin fotos. Clic
+                                // abre ServiceFormModal con ese servicio.
+                                const serviciosSinDescripcion = servicios.filter(s => (s.descripcion?.length || 0) < 100);
+                                const serviciosSinFotos = servicios.filter(s => !s.fotos || s.fotos.length === 0);
+                                const pasosServicios: Array<{ label: string; done: boolean; puntos: number; onClick?: () => void }> = [
+                                    ...serviciosSinDescripcion.map(s => ({
+                                        label: `Agregar descripción al servicio "${s.titulo}"`,
+                                        done: false,
+                                        puntos: 0,
+                                        onClick: () => { setEditingServiceId(s.id); setIsServiceModalOpen(true); },
+                                    })),
+                                    ...serviciosSinFotos.map(s => ({
+                                        label: `Agregar fotos al servicio "${s.titulo}"`,
+                                        done: false,
+                                        puntos: 0,
+                                        onClick: () => { setEditingServiceId(s.id); setIsServiceModalOpen(true); },
+                                    })),
+                                ];
+                                const pasos = [...pasosBase, ...pasosServicios];
+                                // Score se calcula solo sobre pasosBase (los
+                                // ítems de servicios son recordatorios, no
+                                // suman puntos — su ausencia no "bloquea"
+                                // llegar a 100%).
+                                const computedScore = pasosBase.filter(p => p.done).reduce((a, p) => a + p.puntos, 0);
                                 const score = computedScore > 100 ? 100 : computedScore;
+                                // Pendientes sumado: base sin done + ítems de servicios.
+                                const pendientes = pasos.filter(p => !p.done);
 
-                                // Silencio total al llegar a 100.
-                                if (score >= 100) return null;
-                                // Descartado y el score no bajo desde entonces -> silencio.
-                                if (completitudDismissedAtScore !== null && score >= completitudDismissedAtScore) {
+                                // Silencio total: si TODO está ok (score=100 + cero ítems de servicio pendientes).
+                                if (score >= 100 && pendientes.length === 0) return null;
+                                // Descartado y el score no bajó desde entonces y sin ítems de servicio pendientes.
+                                if (completitudDismissedAtScore !== null && score >= completitudDismissedAtScore && pendientes.length === 0) {
                                     return null;
                                 }
 
-                                const pendientes = pasos.filter(p => !p.done);
                                 const dismiss = () => {
                                     if (!user?.id || typeof window === 'undefined') return;
                                     window.localStorage.setItem(`pawnecta_completitud_dismissed_${user.id}`, String(score));
@@ -1591,14 +1705,14 @@ export default function ProveedorDashboard() {
                                                     <div className="h-full bg-accent-600 rounded-full transition-all duration-500" style={{ width: score + '%' }} />
                                                 </div>
                                                 <span className="text-sm font-medium text-slate-700 truncate group-hover:text-slate-900 transition-colors">
-                                                    Completitud del perfil <span className="text-accent-700">{score}%</span>
+                                                    Mejora tu ficha <span className="text-accent-700">{score}%</span>
                                                 </span>
                                                 <ChevronDown size={16} className={`text-slate-500 group-hover:text-slate-600 transition-transform shrink-0 ${completitudExpanded ? 'rotate-180' : ''}`} />
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={dismiss}
-                                                aria-label="Ocultar completitud del perfil"
+                                                aria-label="Ocultar Mejora tu ficha"
                                                 className="shrink-0 text-slate-500 hover:text-slate-600 hover:bg-slate-100 rounded-md p-1 transition-colors"
                                             >
                                                 <X size={14} />
@@ -1610,14 +1724,50 @@ export default function ProveedorDashboard() {
                                         </div>
                                         {completitudExpanded && (
                                             <div id="completitud-checklist" className="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
-                                                {pendientes.map(p => (
-                                                    <div key={p.label} className="flex items-center gap-2 text-sm text-slate-600">
-                                                        <Circle size={12} className="text-slate-300 shrink-0" />
-                                                        {p.label}
-                                                    </div>
-                                                ))}
+                                                {pendientes.map(p => {
+                                                    const commonInner = (
+                                                        <>
+                                                            <Circle size={12} className="text-slate-300 shrink-0" />
+                                                            <span>{p.label}</span>
+                                                        </>
+                                                    );
+                                                    if (p.onClick) {
+                                                        return (
+                                                            <button
+                                                                key={p.label}
+                                                                type="button"
+                                                                onClick={p.onClick}
+                                                                className="w-full flex items-center gap-2 text-sm text-slate-700 hover:text-accent-700 hover:bg-accent-50 rounded-md px-1.5 py-1 -mx-1.5 transition-colors text-left"
+                                                            >
+                                                                {commonInner}
+                                                            </button>
+                                                        );
+                                                    }
+                                                    return (
+                                                        <div key={p.label} className="flex items-center gap-2 text-sm text-slate-600 px-1.5 py-1 -mx-1.5">
+                                                            {commonInner}
+                                                        </div>
+                                                    );
+                                                })}
+                                                {fotoPerfilError && (
+                                                    <p role="alert" className="text-xs text-rose-700 pl-5">{fotoPerfilError}</p>
+                                                )}
+                                                {fotoPerfilSubiendo && (
+                                                    <p className="text-xs text-slate-500 pl-5">Subiendo foto…</p>
+                                                )}
                                             </div>
                                         )}
+                                        {/* Input hidden para subir foto de perfil
+                                            desde el ítem del checklist. Replica
+                                            del viejo FotoRecordatorioBanner. */}
+                                        <input
+                                            ref={fotoPerfilInputRef}
+                                            type="file"
+                                            accept="image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif"
+                                            capture="user"
+                                            onChange={handleFotoPerfilChange}
+                                            className="hidden"
+                                        />
                                     </div>
                                 );
                             })()}
@@ -1655,12 +1805,11 @@ export default function ProveedorDashboard() {
                                 <PrimerServicioCTA onPublish={handlePublishClick} />
                             ) : (
                                 <>
-                                    {!fotoPerfil && user?.id && (
-                                        <FotoRecordatorioBanner
-                                            userId={user.id}
-                                            onFotoSubida={(url) => setFotoPerfil(url)}
-                                        />
-                                    )}
+                                    {/* Sprint prim-serv-b B2 (2026-12-05) — el aviso
+                                        suelto FotoRecordatorioBanner fue reemplazado
+                                        por el ítem clicable "Foto de perfil" dentro
+                                        del checklist "Mejora tu ficha" (arriba). Un
+                                        solo llamado a la acción, sin competir. */}
                                 <div className="grid gap-4">
                                     {servicios.map(servicio => (
                                         <div key={servicio.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row gap-5 shadow-sm hover:shadow-md transition-shadow">
@@ -1672,12 +1821,17 @@ export default function ProveedorDashboard() {
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center text-slate-300"><ImageIcon size={32} /></div>
                                                 )}
-                                                <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm text-xs font-medium px-2 py-1 rounded-lg flex items-center gap-1.5 text-slate-700">
+                                                {/* Sprint prim-serv-b fix PO 2026-12-04 — etiqueta categoría
+                                                    sin truncar: removido `max-w-[80px]` + `truncate` para que
+                                                    "Paseo de Perros", "Cuidado y Hospedaje", "Servicios
+                                                    funerarios", etc. entren completos. `whitespace-nowrap`
+                                                    por si el contenedor padre fuerza wrap. */}
+                                                <div className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm text-xs font-medium px-2 py-1 rounded-lg flex items-center gap-1.5 text-slate-700 whitespace-nowrap">
                                                     {(() => {
                                                         const CatIcon = SLUG_ICONS[servicio.categoria?.slug] ?? Briefcase;
                                                         return <CatIcon size={12} className="text-slate-500 shrink-0" />;
                                                     })()}
-                                                    <span className="truncate max-w-[80px]">{servicio.categoria?.nombre}</span>
+                                                    <span>{servicio.categoria?.nombre}</span>
                                                 </div>
                                             </div>
 
