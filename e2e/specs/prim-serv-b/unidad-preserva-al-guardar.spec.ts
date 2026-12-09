@@ -200,13 +200,24 @@ test.describe('[prim-serv-b] ServiceFormModal unidad_precio preserva al guardar'
                 const descTa = page.locator('#servicio-descripcion');
                 await descTa.fill(`descripción probe ${unidad}`);
 
-                // Click Guardar Cambios.
+                // Click Guardar Cambios + esperar PATCH a servicios_publicados.
+                // Preview staging puede tener latencia variable (cold start Vercel +
+                // Supabase retries). Capturamos la response del endpoint antes de
+                // afirmar hide — evita flake donde el modal tarda >15s en cerrar.
                 const guardarBtn = page.getByRole('button', { name: /Guardar Cambios/i });
                 await expect(guardarBtn).toBeVisible();
+                const saveResponse = page.waitForResponse(
+                    resp =>
+                        resp.url().includes('/rest/v1/servicios_publicados') &&
+                        (resp.request().method() === 'PATCH' || resp.request().method() === 'POST') &&
+                        resp.status() >= 200 && resp.status() < 300,
+                    { timeout: 30_000 },
+                );
                 await guardarBtn.click();
+                await saveResponse;
 
-                // Esperar modal cierre.
-                await expect(unidadSelect).toBeHidden({ timeout: 15_000 });
+                // Esperar modal cierre (timeout generoso post-response ok).
+                await expect(unidadSelect).toBeHidden({ timeout: 30_000 });
 
                 // Verificar BD — unidad_precio NO cambió.
                 const { data: svcAfter } = await admin
