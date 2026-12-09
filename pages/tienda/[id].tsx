@@ -72,7 +72,7 @@ export const getStaticProps: GetStaticProps<Props> = async (context) => {
                 id, nombre_publico, foto_perfil, bio, comuna,
                 tipo_perfil, tienda_tipo, tienda_direccion, tienda_horario,
                 tienda_sitio_web, tienda_zona_despacho, tienda_lat, tienda_lng,
-                verificacion_estado
+                rut_verificado
             `)
             .eq('id', id)
             .maybeSingle();
@@ -103,7 +103,7 @@ export const getStaticProps: GetStaticProps<Props> = async (context) => {
             tienda_lat: (data.tienda_lat as number | null) ?? null,
             tienda_lng: (data.tienda_lng as number | null) ?? null,
             // categorias_tienda: pendiente de fetch (relación m2m futura)
-            verificacion_estado: (data.verificacion_estado as TiendaData['verificacion_estado']) ?? 'sin_enviar',
+            verificado: Boolean(data.rut_verificado),
         };
 
         return {

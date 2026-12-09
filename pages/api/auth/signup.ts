@@ -34,6 +34,15 @@ const signupSchema = z.object({
   tienda_direccion: z.string().max(200).optional(),
   tienda_sitio_web: z.string().max(500).optional(),
   tienda_zona_despacho: z.array(z.string().max(100)).max(50).optional(),
+  // Sprint ORIGEN-DE-REGISTROS (2026-12-08) — atribución campaña. Cinco
+  // campos opcionales capturados en el cliente desde sessionStorage
+  // (ver lib/campaignAttribution.ts). Regex coincide con la validación
+  // client-side para rechazar inputs con chars de control.
+  utm_source: z.string().max(100).regex(/^[\w\-.]+$/).optional(),
+  utm_medium: z.string().max(100).regex(/^[\w\-.]+$/).optional(),
+  utm_campaign: z.string().max(100).regex(/^[\w\-.]+$/).optional(),
+  utm_content: z.string().max(100).regex(/^[\w\-.]+$/).optional(),
+  src_interno: z.string().max(100).regex(/^[\w\-.]+$/).optional(),
 });
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -51,7 +60,22 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
   const { email, password, rol, nombre, apellido_p, apellido_m, rut,
     comuna, tipo_entidad, razon_social, rut_empresa, nombre_fantasia, giro, descripcion,
-    tipo_perfil, tienda_tipo, tienda_direccion, tienda_sitio_web, tienda_zona_despacho } = parsed.data;
+    tipo_perfil, tienda_tipo, tienda_direccion, tienda_sitio_web, tienda_zona_despacho,
+    utm_source, utm_medium, utm_campaign, utm_content, src_interno } = parsed.data;
+
+  // Sprint ORIGEN-DE-REGISTROS (2026-12-08) — helper que arma el objeto
+  // UPDATE con solo los campos atribución presentes. Si todos son
+  // undefined, retorna null (no se emite UPDATE). Compartido entre
+  // proveedores y usuarios_buscadores.
+  const buildAttributionUpdate = (): Record<string, string> | null => {
+    const upd: Record<string, string> = {};
+    if (utm_source) upd.utm_source = utm_source;
+    if (utm_medium) upd.utm_medium = utm_medium;
+    if (utm_campaign) upd.utm_campaign = utm_campaign;
+    if (utm_content) upd.utm_content = utm_content;
+    if (src_interno) upd.src_interno = src_interno;
+    return Object.keys(upd).length > 0 ? upd : null;
+  };
 
   // Use service role key server-side for admin operations
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -127,6 +151,19 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           nombre: `${nombre.trim()} ${apellido_p.trim()}${apellido_m ? ' ' + apellido_m.trim() : ''}`,
         }]);
         if (insertError) throw new Error('Error guardando datos de usuario: ' + insertError.message);
+
+        // Sprint ORIGEN-DE-REGISTROS (2026-12-08) — UPDATE con atribución
+        // post-INSERT (no-op si no hay campos). Non-blocking para el signup.
+        const attUpd = buildAttributionUpdate();
+        if (attUpd) {
+          const { error: attErr } = await supabaseAdmin
+            .from('usuarios_buscadores')
+            .update(attUpd)
+            .eq('auth_user_id', userId);
+          if (attErr) {
+            console.warn('Failed attribution UPDATE (non-blocking tutor):', attErr.message);
+          }
+        }
       } else {
         const { error: insertError } = await supabaseAdmin.rpc('registrar_proveedor', {
           p_auth_user_id: userId,
@@ -222,6 +259,20 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           // No bloqueante: el proveedor queda con estado='pendiente' (default
           // RPC) y sale del flow como antes. Logueamos para detección.
           console.warn('Failed auto-aprobar proveedor (non-blocking):', autoAprobarErr.message);
+        }
+
+        // Sprint ORIGEN-DE-REGISTROS (2026-12-08) — UPDATE atribución para
+        // proveedores. Mismo criterio no-bloqueante que las otras piezas
+        // post-RPC (bio + tienda + auto-aprobar).
+        const attUpd = buildAttributionUpdate();
+        if (attUpd) {
+          const { error: attErr } = await supabaseAdmin
+            .from('proveedores')
+            .update(attUpd)
+            .eq('auth_user_id', userId);
+          if (attErr) {
+            console.warn('Failed attribution UPDATE (non-blocking proveedor):', attErr.message);
+          }
         }
       }
     } catch (profileErr: any) {

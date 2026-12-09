@@ -146,3 +146,42 @@ export function trackRegistration(role: RegistrationRole, email?: string): void 
         doTrack();
     }
 }
+
+// Sprint eventos-pixel-cs (2026-12-07) — 3 eventos estándar Meta del
+// embudo (Contact / Schedule / Lead), solo del lado del cliente, sin
+// PII ni server-side. Gated por META_PIXEL_ENABLED + hasFbq() igual que
+// trackRegistration. Cero params identificables; solo content_category
+// discriminador útil para segmentar en Meta Business Suite.
+
+type CanalContact = 'chat' | 'whatsapp' | 'telefono' | 'email_copiado';
+
+// Evento "Contact" — user inicia un canal de contacto con un proveedor.
+// Mapea a `contacto_iniciado` del funnel GA4.
+export function trackContact(canal: CanalContact): void {
+    if (!META_PIXEL_ENABLED) return;
+    if (!hasFbq()) return;
+    window.fbq!('track', 'Contact', { content_category: canal });
+}
+
+type FamiliaReserva = 'F1' | 'F2';
+
+// Evento "Schedule" — user agenda una reserva (envío del modal de
+// solicitud, tanto F1 slots como F2 estadía). Mapea a `reserva_confirmada`
+// del funnel GA4 (en F1/F2 instant-book el envío es la confirmación).
+export function trackSchedule(familia: FamiliaReserva): void {
+    if (!META_PIXEL_ENABLED) return;
+    if (!hasFbq()) return;
+    window.fbq!('track', 'Schedule', { content_category: familia });
+}
+
+type TipoLead = 'F1' | 'F2' | 'legacy';
+
+// Evento "Lead" — user click al CTA "Reservar" sin sesión (soft intent;
+// se registra antes del login/signup requerido). Mapea a `cta_reservar_click`
+// del funnel GA4. Útil para medir top-of-funnel de interés en reservar
+// vs. completar.
+export function trackLead(tipoReserva: TipoLead): void {
+    if (!META_PIXEL_ENABLED) return;
+    if (!hasFbq()) return;
+    window.fbq!('track', 'Lead', { content_category: tipoReserva });
+}

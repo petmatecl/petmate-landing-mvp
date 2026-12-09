@@ -34,10 +34,10 @@ export default function TiendaCard({ tienda, onClick, showLink = true }: Props) 
         tienda_zona_despacho,
         tienda_sitio_web,
         categorias_tienda,
-        verificacion_estado,
+        verificado,
     } = tienda;
 
-    const esVerificada = verificacion_estado === 'aprobado';
+    const esVerificada = verificado === true;
     const esFisica = tienda_tipo === 'fisica' || tienda_tipo === 'ambas';
     const esVirtual = tienda_tipo === 'virtual' || tienda_tipo === 'ambas';
 
