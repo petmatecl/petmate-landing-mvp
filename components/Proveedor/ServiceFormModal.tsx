@@ -7,6 +7,7 @@ import { X, Upload, Loader2, Image as ImageIcon, ChevronDown, MapPin, Search, In
 import { COMUNAS_CHILE, filtrarComunasPorTermino } from '../../lib/comunas';
 import { CAMPOS_POR_CATEGORIA } from '../../lib/camposPorCategoria';
 import { getCategoriasCached, type Categoria } from '../../lib/catalogoCategorias';
+import { UNIDADES_PRECIO } from '../../lib/unidadesPrecio';
 import { useUser } from '../../contexts/UserContext';
 import FormSidebarNav, { type FormSection, type ModuloEstado } from './FormSidebarNav';
 
@@ -1753,8 +1754,12 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                             <section id="form-section-info-basica" className="pb-6 scroll-mt-4">
                                 <p className="text-xs font-medium text-slate-500 uppercase tracking-widest mb-4">Información básica</p>
                                 <div className="space-y-4">
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div className="md:col-span-1">
+                                    {/* Sprint prim-serv-b bloqueante PO (2026-12-08): grid de 5 cols
+                                        con Categoría col-span-2 — antes `md:grid-cols-3` con Categoría
+                                        en 1/3 truncaba a "Servicios funeraria…" o "Trasla…" en modal
+                                        con sidebar. */}
+                                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                                        <div className="md:col-span-2">
                                             <label htmlFor="servicio-categoria" className="block text-sm font-medium text-slate-700 mb-1.5">Categoría</label>
                                             {/*
                                               Sprint panel-prov-fixes (2026-08-27) — 3 estados observables:
@@ -1810,7 +1815,7 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                                                 </div>
                                             )}
                                         </div>
-                                        <div className="md:col-span-2">
+                                        <div className="md:col-span-3">
                                             <label htmlFor="servicio-titulo" className="block text-sm font-medium text-slate-700 mb-1.5">Título <span className="text-red-500">*</span></label>
                                             <input
                                                 id="servicio-titulo"
@@ -1903,7 +1908,10 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                             <section id="form-section-precio" className="scroll-mt-4">
                                 <p className="text-xs font-medium text-slate-500 uppercase tracking-widest mb-4">Precio y disponibilidad</p>
                                 <div className="space-y-4">
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    {/* Sprint prim-serv-b bloqueante PO (2026-12-08): grid de 4 cols para dar
+                                        col-span-2 al select "Unidad" — antes `sm:grid-cols-3` con Unidad en 1/3
+                                        truncaba el label a "por no…" en anchos de modal con sidebar. */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                         <div>
                                             <label htmlFor="servicio-precio-desde" className="block text-sm font-medium text-slate-700 mb-1.5">Desde ($) <span className="text-red-500">*</span></label>
                                             <input
@@ -1933,7 +1941,7 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                                                 className="w-full h-11 px-3 border border-slate-200 rounded-xl bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 focus:border-accent-600 focus:bg-white placeholder:text-slate-500 transition-colors"
                                             />
                                         </div>
-                                        <div>
+                                        <div className="sm:col-span-2">
                                             <label htmlFor="servicio-unidad" className="block text-sm font-medium text-slate-700 mb-1.5">Unidad</label>
                                             <select
                                                 id="servicio-unidad"
@@ -1941,13 +1949,25 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                                                 onChange={e => setUnidadPrecio(e.target.value)}
                                                 className="w-full h-11 px-3 border border-slate-200 rounded-xl bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 focus:border-accent-600 focus:bg-white transition-colors"
                                             >
-                                                <option value="por noche">por noche</option>
-                                                <option value="por hora">por hora</option>
-                                                <option value="por sesión">por sesión</option>
-                                                <option value="por paseo">por paseo</option>
-                                                <option value="por mes">por mes</option>
-                                                <option value="por visita">por visita</option>
-                                                <option value="por obra">por obra</option>
+                                                {/* Sprint prim-serv-b bloqueante PO (2026-12-08): lista
+                                                    completa desde lib/unidadesPrecio.ts (11 unidades,
+                                                    espejo del CHECK BD). Antes había 7 hardcoded que no
+                                                    incluían 'por día', 'por consulta', 'por viaje',
+                                                    'por servicio' → si un proveedor publicaba con alguna
+                                                    de esas vía wizard y luego abría este modal, el select
+                                                    mostraba la primera opción ("por noche") y, al guardar
+                                                    agregando p.ej. una foto, se persistía la unidad
+                                                    equivocada → cambio silente del precio publicado. */}
+                                                {UNIDADES_PRECIO.map(u => (
+                                                    <option key={u} value={u}>{u}</option>
+                                                ))}
+                                                {/* Defensa en profundidad: si el servicio tiene en BD
+                                                    una unidad que NO está en UNIDADES_PRECIO (ej. BD
+                                                    extendida sin bump del repo), la preservamos acá en
+                                                    vez de que el select caiga al primer item. */}
+                                                {unidadPrecio && !UNIDADES_PRECIO.includes(unidadPrecio as typeof UNIDADES_PRECIO[number]) && (
+                                                    <option key={unidadPrecio} value={unidadPrecio}>{unidadPrecio}</option>
+                                                )}
                                             </select>
                                         </div>
                                     </div>
