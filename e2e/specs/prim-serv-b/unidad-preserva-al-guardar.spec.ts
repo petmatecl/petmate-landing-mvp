@@ -35,7 +35,13 @@ import { assertBaseUrlIsNotProd } from '../../setup/guard';
 const BASE = process.env.PLAYWRIGHT_BASE_URL;
 const BYPASS = process.env.PLAYWRIGHT_BYPASS;
 const SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_SERVICE_KEY = process.env.E2E_SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+// Nota: el workflow e2e-error-audit.yml inyecta este secreto como
+// `E2E_SUPABASE_SERVICE_KEY` (sin `_ROLE_`). Mantengo los alias para
+// tolerancia a runs locales con otros nombres.
+const SUPABASE_SERVICE_KEY =
+    process.env.E2E_SUPABASE_SERVICE_KEY
+    ?? process.env.E2E_SUPABASE_SERVICE_ROLE_KEY
+    ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPABASE_ANON_KEY = process.env.E2E_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 test.describe.configure({ mode: 'serial' });
@@ -164,9 +170,17 @@ test.describe('[prim-serv-b] ServiceFormModal unidad_precio preserva al guardar'
                 await page.goto(`${BASE}/?x-vercel-protection-bypass=${BYPASS}&x-vercel-set-bypass-cookie=samesitenone`, {
                     waitUntil: 'domcontentloaded',
                 });
-                await context.addInitScript(({ key, value }) => {
-                    try { window.localStorage.setItem(key, value); } catch { /* noop */ }
-                }, { key: storageKey, value: JSON.stringify(auth) });
+                // Pre-sembrar auth token + flag de VerificationGateModal para
+                // que el gate NO aparezca sobre el dashboard (bloquea clicks).
+                // El gate se auto-abre una vez por proveedor con
+                // verificacion_estado='sin_enviar' — nuestro user efímero lo es.
+                const verifKey = `pawnecta.proveedor.verifPromptShown.${proveedorId}`;
+                await context.addInitScript(({ key, value, verifKey }) => {
+                    try {
+                        window.localStorage.setItem(key, value);
+                        window.localStorage.setItem(verifKey, String(Date.now()));
+                    } catch { /* noop */ }
+                }, { key: storageKey, value: JSON.stringify(auth), verifKey });
 
                 await page.goto(`${BASE}/proveedor?tab=servicios`, { waitUntil: 'domcontentloaded' });
 
