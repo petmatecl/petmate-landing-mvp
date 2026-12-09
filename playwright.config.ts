@@ -202,7 +202,7 @@ export default defineConfig({
             // el filename se ruteani a chromium-tutor (surface tutor: /favoritos,
             // /usuario). Lote 1 (`lote-1-proveedor-dashboard.spec.ts`) sigue
             // acá porque tiene "proveedor" en el filename.
-            testIgnore: /specs[\\/](f2-3|f2-recordatorios-cron|producto-2|conviene|visual|visits-doble|chat-open-error|incidente-usuario-fix|share-mobile|nav-mensajes|pii-chat-nombre)[\\/]|specs[\\/]error-audit[\\/]c5-.*\.spec\.ts$|specs[\\/]tipo-b[\\/].*tutor.*\.spec\.ts$/,
+            testIgnore: /specs[\\/](f2-3|f2-recordatorios-cron|producto-2|conviene|visual|visits-doble|chat-open-error|incidente-usuario-fix|share-mobile|nav-mensajes|pii-chat-nombre|pixel-adv-verif)[\\/]|specs[\\/]error-audit[\\/]c5-.*\.spec\.ts$|specs[\\/]tipo-b[\\/].*tutor.*\.spec\.ts$/,
         },
         {
             name: 'chromium-tutor',
@@ -369,6 +369,19 @@ export default defineConfig({
                 ...devices['Desktop Chrome'],
             },
             testMatch: /specs[\\/]ci-canario[\\/].*\.spec\.ts$/,
+        },
+        {
+            // Sprint PIXEL-ADV-VERIF P1 (2026-12-08) — spec self-contained
+            // que levanta HTTP server local + bootstrap idéntico a
+            // components/ConsentScripts.tsx + réplica de trackers de
+            // lib/metaPixel.ts. No requiere auth storageState porque la
+            // página servida es estática — zero PII a Meta real (se
+            // intercepta /tr y se bloquea con fulfill 200 vacío).
+            name: 'chromium-pixel-adv-verif',
+            use: {
+                ...devices['Desktop Chrome'],
+            },
+            testMatch: /specs[\\/]pixel-adv-verif[\\/].*\.spec\.ts$/,
         },
     ],
 });
