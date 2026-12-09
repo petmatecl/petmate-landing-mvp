@@ -5,12 +5,12 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { BLOG_POSTS } from "../../lib/blogData";
 import { Calendar, Clock, ArrowRight,
-    Sun, ThermometerSun, Cat, ClipboardList, Heart, Home as HomeIcon, Hotel, Footprints, Store, Dog, FileText, Book } from "lucide-react";
+    Sun, ThermometerSun, Cat, ClipboardList, Heart, Home as HomeIcon, Hotel, Footprints, Store, Dog, FileText, Book, HandCoins } from "lucide-react";
 
 // Sprint blog-img-fix (2026-11-19) — placeholder gris con ícono Lucide
 // cuando coverImage es vacío. Mapeo compartido con blog/[slug].tsx.
 const COVER_ICONS: Record<string, React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean | "true" | "false" }>> = {
-    Sun, ThermometerSun, Cat, ClipboardList, Heart, Home: HomeIcon, Hotel, Footprints, Store, Dog, FileText, Book,
+    Sun, ThermometerSun, Cat, ClipboardList, Heart, Home: HomeIcon, Hotel, Footprints, Store, Dog, FileText, Book, HandCoins,
 };
 
 export default function BlogIndex() {
