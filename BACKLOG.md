@@ -89,27 +89,7 @@ Los 5 ítems siguientes fueron aceptados al BACKLOG formal pero sin fecha de eje
   - Confirmar prioridad vs LANDING-PROVEEDORES + REGISTRO-CORTO (hoy: después de ambos). Si querés moverlo antes, ok.
   - Confirmar si entra al paso "soft" de la barra "Mejora tu ficha".
 
-- **[abierto · acción directa PO · pedido 2026-12-08 tras merge #307] SMOKE-ORIGEN-REGISTROS-PROD · PO verifica con alias del inbox del proyecto + `?src=prueba_auditor` que el origen queda guardado en BD prod** — el bloque SQL de #307 ya aplicado por el PO. Falta verificación end-to-end con registro real. **Procedimiento** (PO ejecuta):
-  1. Abrir inbox del proyecto + crear/usar alias `+prueba_auditor` (ej. `prueba+prueba_auditor@pawnecta.com` o equivalente — gmail/zoho aceptan `+` naturalmente).
-  2. Navegar a `https://www.pawnecta.com/?src=prueba_auditor` (puede combinar con `&utm_source=meta&utm_campaign=verificacion_auditor` para probar también los UTM).
-  3. Click en "Soy proveedor" → completar wizard de registro con el alias.
-  4. Post-confirmación email, verificar en Supabase prod SQL Editor con:
-     ```sql
-     SELECT id, nombre, apellido_p, utm_source, utm_medium, utm_campaign, utm_content, src_interno, created_at
-     FROM public.proveedores
-     WHERE src_interno = 'prueba_auditor'
-     ORDER BY created_at DESC LIMIT 5;
-     ```
-     **Esperado**: fila con `src_interno='prueba_auditor'` + `utm_source='meta'` + `utm_campaign='verificacion_auditor'` (si usó la URL combinada).
-  5. **SQL de limpieza** (post-verificación, borra la cuenta de prueba completa):
-     ```sql
-     BEGIN;
-     DELETE FROM public.proveedores WHERE src_interno = 'prueba_auditor' RETURNING id, nombre, auth_user_id;
-     -- Copiar el auth_user_id del RETURNING y correr:
-     DELETE FROM auth.users WHERE id = '<auth_user_id-de-arriba>';
-     COMMIT;
-     ```
-  Alternativamente si quiere dejarlo como dato real de atribución legítima, no borrar — depende de si el alias se considera cuenta real.
+- **[CERRADO 2026-12-08 PM · smoke end-to-end verificado en prod por PO] SMOKE-ORIGEN-REGISTROS-PROD · cerrado** — PO ejecutó registro real de proveedor en prod entrando por `/?src=prueba_po` y navegando hasta completar el wizard. Resultado verificado en BD prod: `src_interno='prueba_po'`, `utm_source=null` (no se usó URL con UTM — solo `src_interno`). Captura de atribución first-touch funciona end-to-end. Cuenta de prueba la borra el PO vía SQL (fuera del alcance del auditor).
 
 - **[CERRADO 2026-12-08 PM · aplicado prod por PO · tag impl. ff606e5] ORIGEN-REGISTROS prod SQL aplicado** — 10 columnas (5 × `proveedores` + 5 × `usuarios_buscadores`) + 4 índices parciales + guard `proveedores_guard_fn` actualizado (utm_* + src_interno immutable post-signup). PR #307 mergeado fast-forward `fa4820e..ff606e5`. Pendiente: SMOKE-ORIGEN-REGISTROS-PROD arriba.
 

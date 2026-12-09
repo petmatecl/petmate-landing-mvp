@@ -124,7 +124,7 @@ export default function PublicaPage({ totalProveedores }: PublicaProps) {
                             Publicar mi servicio
                             <ArrowRight className="w-5 h-5" />
                         </Link>
-                        {totalProveedores > 0 && (
+                        {totalProveedores >= 100 && (
                             <p className="mt-6 text-sm text-slate-500">
                                 Ya somos {totalProveedores.toLocaleString('es-CL')} profesionales publicados en Chile.
                             </p>
