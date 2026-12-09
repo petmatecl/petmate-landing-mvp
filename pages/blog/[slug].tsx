@@ -114,6 +114,59 @@ export default function BlogPostPage({ post, relatedPosts }: Props) {
                 <meta property="og:description" content={post.excerpt} />
                 {post.coverImage && <meta property="og:image" content={post.coverImage} />}
                 <meta property="og:type" content="article" />
+
+                {/* Structured data — sprint BLOG-GANAR-CUIDANDO 2026-12-09.
+                    Article para todos los posts (datos ya existentes).
+                    FAQPage condicional cuando post.faq está definido.
+                    Deuda: llevar FAQ al resto de posts — BACKLOG > BLOG-FAQ-JSONLD-ROLLOUT. */}
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{
+                        __html: JSON.stringify({
+                            "@context": "https://schema.org",
+                            "@type": "Article",
+                            headline: post.title,
+                            description: post.excerpt,
+                            datePublished: post.date,
+                            dateModified: post.date,
+                            author: { "@type": "Organization", name: post.author },
+                            publisher: {
+                                "@type": "Organization",
+                                name: "Pawnecta",
+                                logo: {
+                                    "@type": "ImageObject",
+                                    url: "https://www.pawnecta.com/logo.png",
+                                },
+                            },
+                            ...(post.coverImage
+                                ? { image: `https://www.pawnecta.com${post.coverImage}` }
+                                : {}),
+                            mainEntityOfPage: {
+                                "@type": "WebPage",
+                                "@id": `https://www.pawnecta.com/blog/${post.slug}`,
+                            },
+                        }),
+                    }}
+                />
+                {post.faq && post.faq.length > 0 && (
+                    <script
+                        type="application/ld+json"
+                        dangerouslySetInnerHTML={{
+                            __html: JSON.stringify({
+                                "@context": "https://schema.org",
+                                "@type": "FAQPage",
+                                mainEntity: post.faq.map(item => ({
+                                    "@type": "Question",
+                                    name: item.q,
+                                    acceptedAnswer: {
+                                        "@type": "Answer",
+                                        text: item.a,
+                                    },
+                                })),
+                            }),
+                        }}
+                    />
+                )}
             </Head>
 
             <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">

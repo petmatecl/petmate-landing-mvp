@@ -75,18 +75,17 @@ c. **Validación server-side**: `signup.ts:18` + `complete-registration.ts:43` p
 
 **Impacto**: usuarios nuevos no pueden quedar con texto libre. Sin migration (todos los valores existentes se pueden normalizar con el SQL abajo).
 
-### 3.2 SQL de normalización de los 4 casos existentes (para apply en prod por el PO)
+### 3.2 SQL de normalización — solo 2 casos (PO decidió 2026-12-09)
 
 ```sql
 BEGIN;
 SET LOCAL role = 'service_role';  -- bypass trigger proveedores_guard_fn (ver CLAUDE.md regla SQL staging/prod)
 
--- Antes
+-- Antes (evidencia)
 SELECT id, nombre_publico, comuna FROM public.proveedores
  WHERE id IN (
    '8ea78842-300c-43ca-b9e5-dcd6b2ff47c4',  -- "la Florida" → "La Florida"
-   '8779c68b-14f3-435a-91a5-4d2031df02f7',  -- "Pte alto" → "Puente Alto"
-   '614c4e77-f374-4505-aba3-e32fd3a47880'   -- "Santiago de Chile y online" → "Santiago"
+   '8779c68b-14f3-435a-91a5-4d2031df02f7'   -- "Pte alto"   → "Puente Alto"
  );
 
 -- Normalización
@@ -96,21 +95,19 @@ UPDATE public.proveedores SET comuna = 'La Florida'
 UPDATE public.proveedores SET comuna = 'Puente Alto'
  WHERE id = '8779c68b-14f3-435a-91a5-4d2031df02f7' AND comuna = 'Pte alto';
 
-UPDATE public.proveedores SET comuna = 'Santiago'
- WHERE id = '614c4e77-f374-4505-aba3-e32fd3a47880' AND comuna = 'Santiago de Chile y online';
-
 -- Verificación post
 SELECT id, nombre_publico, comuna FROM public.proveedores
  WHERE id IN (
    '8ea78842-300c-43ca-b9e5-dcd6b2ff47c4',
-   '8779c68b-14f3-435a-91a5-4d2031df02f7',
-   '614c4e77-f374-4505-aba3-e32fd3a47880'
+   '8779c68b-14f3-435a-91a5-4d2031df02f7'
  );
 
 COMMIT;
 ```
 
-**NO incluyo `47ba31f9…`** (comuna NULL, admin interno — queda NULL, correcto). Para el proveedor del 08-12 (`614c4e77…`), el PO puede querer preguntarle si cubre "Santiago" u otra comuna específica antes del normalizado; dejo "Santiago" como propuesta razonable del valor observable, pero si el PO confirma que es otro, basta cambiar el valor del UPDATE.
+**Decisión PO 2026-12-09**: los otros 2 casos quedan intactos por ahora.
+- `614c4e77…` (`"Santiago de Chile y online"`): NO se toca hasta que exista la opción "online o todo Chile" en el formulario de registro (ítem COMUNA-TEXTO-LIBRE sprint 3.1). Esa nueva opción le permitirá al proveedor marcar su cobertura real sin forzar una comuna sintética.
+- `47ba31f9…` (comuna NULL, admin interno): sigue NULL, correcto.
 
 ### 3.3 Medida defensiva mientras el sprint UI aterriza
 

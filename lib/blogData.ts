@@ -17,6 +17,11 @@ export interface BlogPost {
     tags: string[];
     /** Slug de categoría a vincular en el CTA contextual del final del artículo. Si null, CTA genérico → /explorar */
     categoriaRelacionada?: string;
+    /** Sprint BLOG-GANAR-CUIDANDO (2026-12-09). Si presente, el [slug].tsx
+     *  emite JSON-LD `FAQPage` con estas preguntas en `<Head>`. Lista de
+     *  posts que lo tienen: solo "como-ganar-dinero-cuidando-mascotas-chile".
+     *  Deuda: llevar al resto del blog (BACKLOG > BLOG-FAQ-JSONLD-ROLLOUT). */
+    faq?: { q: string; a: string }[];
 }
 
 const RAW_POSTS: BlogPost[] = [
@@ -1003,13 +1008,17 @@ const RAW_POSTS: BlogPost[] = [
         slug: "como-ganar-dinero-cuidando-mascotas-chile",
         title: "Cómo ganar dinero cuidando mascotas en Chile: guía para empezar",
         excerpt: "Qué servicios puedes ofrecer, qué necesitas para partir, cuánto se cobra en Chile y cómo conseguir tus primeros clientes cuidando mascotas.",
-        coverImage: "",
-        coverIcon: "HandCoins",
+        coverImage: "/blog/ganar-cuidando-mascotas.jpg",
         date: "2026-12-09",
         author: "Equipo Pawnecta",
         readTime: "6 min lectura",
         tags: ["Proveedores", "Cómo empezar", "Ingresos", "Paseo de perros", "Cuidado de mascotas", "Chile"],
         categoriaRelacionada: "proveedor",
+        faq: [
+            { q: "¿Necesito estudios para cuidar mascotas?", a: "Para paseo, cuidado y guardería no se exige un título, pero la experiencia y las evaluaciones marcan la diferencia. Para peluquería, adiestramiento y etología, la formación es importante." },
+            { q: "¿Puedo hacerlo solo los fines de semana?", a: "Sí. Tú defines tu disponibilidad y las comunas donde trabajas." },
+            { q: "¿Cuánto cuesta publicar en Pawnecta?", a: "Nada. Publicar es gratis y no hay comisión por reserva." },
+        ],
         content: `
             <p class="lead text-lg text-slate-600 mb-8 leading-relaxed">
                 Si te gustan los animales y tienes tiempo disponible, cuidar mascotas puede ser un ingreso extra real o incluso un trabajo de tiempo completo. Cada vez más personas en Chile buscan a alguien de confianza para pasear a su perro, cuidarlo cuando viajan o atenderlo en casa. En esta guía te contamos qué puedes ofrecer, qué necesitas y cómo empezar.
