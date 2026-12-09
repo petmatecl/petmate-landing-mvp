@@ -1,90 +1,441 @@
+// pages/publica.tsx
+// ---------------------------------------------------------------------------
+// Landing /publica — reescritura pedida por PO 2026-12-09 PM (PR #311 WIP).
+// Página de venta cálida para prestadores/profesionales. Reemplaza la
+// versión MVP anterior (4 tarjetas en grilla) por secciones alternadas
+// foto/texto, botón accent-600 protagonista, 6 beneficios con captura
+// real del producto (slots preparados; fotos aterrizan tras GO del PO
+// sobre 2 candidatas por slot), franja de confianza, FAQ, cierre y
+// barra fija inferior en móvil.
+//
+// Config:
+//   lib/landingContent.ts  → textos, orden secciones, mapping de imágenes
+//   lib/landingTokens.ts   → tamaños tipográficos, colores, espaciados,
+//                            variantes del hero
+//
+// 2 variantes hero por URL query `?hero=A` vs `?hero=B` (default A).
+// Ambas comparten copy — lo que cambia es la composición visual.
+//
+// Pixel Meta: evento `trackCustom('PublicaCTAClick')` al click del CTA,
+// gated por META_PIXEL_ENABLED + fbq presente. Solo con consentimiento
+// (hasFbq implica consent banner aceptado — la carga del script fbq se
+// condiciona al mismo gate en el proyecto).
+// ---------------------------------------------------------------------------
+
 import Head from 'next/head';
 import Link from 'next/link';
-import { GetStaticProps } from 'next';
-import { Dog, Users, Clock, BadgeCheck, CircleDollarSign, UserPlus, ListChecks, MessageSquare, ArrowRight } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
+import type { GetStaticProps } from 'next';
+import { useRouter } from 'next/router';
+import { useCallback, useMemo } from 'react';
+import { ArrowRight, BadgeCheck, Check, type LucideIcon } from 'lucide-react';
+
+import { LandingTokens } from '../lib/landingTokens';
+import {
+    Hero,
+    Beneficios,
+    Pasos,
+    Faq,
+    Cierre,
+    Seo,
+    LandingImages,
+    DEFAULT_HERO_VARIANT,
+    type HeroVariant,
+    type Beneficio,
+} from '../lib/landingContent';
+import { META_PIXEL_ENABLED } from '../lib/metaPixel';
+
+// ── Helpers ───────────────────────────────────────────────────────────
+
+/**
+ * Construye el href del CTA preservando src + utm_* actuales de la URL.
+ * El src default es "publica"; el proveedor viene con `rol=proveedor` ya
+ * seteado para saltar la pregunta de rol en el wizard.
+ */
+function buildCtaHref(query: Record<string, string | string[] | undefined>): string {
+    const params = new URLSearchParams();
+    params.set('rol', 'proveedor');
+    const src = typeof query.src === 'string' && query.src ? query.src : 'publica';
+    params.set('src', src);
+    for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const) {
+        const v = query[k];
+        if (typeof v === 'string' && v) params.set(k, v);
+    }
+    return `/register?${params.toString()}`;
+}
+
+/**
+ * Dispara el pixel evento al click. Gated por META_PIXEL_ENABLED +
+ * presencia de `window.fbq` (que solo se inyecta tras consent). Cero PII.
+ */
+function emitCtaPixel(): void {
+    if (!META_PIXEL_ENABLED) return;
+    if (typeof window === 'undefined') return;
+    const fbq = (window as unknown as { fbq?: (...a: unknown[]) => void }).fbq;
+    if (typeof fbq !== 'function') return;
+    try {
+        fbq('trackCustom', 'PublicaCTAClick');
+    } catch {
+        // Sin PII, sin estado — silencio defensivo.
+    }
+}
+
+// ── Pieza reutilizable: botón CTA ─────────────────────────────────────
+
+interface CtaButtonProps {
+    href: string;
+    label?: string;
+    size?: 'large' | 'medium' | 'mobileFull';
+    testid?: string;
+    className?: string;
+    onNavigate?: () => void;
+}
+
+function CtaButton({ href, label, size = 'large', testid, className, onNavigate }: CtaButtonProps) {
+    const sizeCls =
+        size === 'large' ? LandingTokens.cta.sizeLarge
+            : size === 'mobileFull' ? LandingTokens.cta.sizeMobileFull
+                : LandingTokens.cta.sizeMedium;
+    const text = label ?? Hero.cta;
+    return (
+        <Link
+            href={href}
+            data-testid={testid}
+            onClick={() => { emitCtaPixel(); onNavigate?.(); }}
+            className={`${LandingTokens.cta.base} ${sizeCls} ${className ?? ''}`.trim()}
+        >
+            {text}
+            <ArrowRight className="w-5 h-5" />
+        </Link>
+    );
+}
+
+// ── Pieza reutilizable: placeholder para imagen pendiente ─────────────
+
+interface LandingImageBlockProps {
+    imageKey: keyof typeof LandingImages;
+    icon?: LucideIcon;
+    className?: string;
+}
+
+function LandingImageBlock({ imageKey, icon: Icon, className }: LandingImageBlockProps) {
+    const img = LandingImages[imageKey];
+    if (img.src) {
+        return (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+                src={img.src}
+                alt={img.alt}
+                className={`w-full h-full object-cover ${className ?? ''}`.trim()}
+                loading="lazy"
+                width={1200}
+                height={900}
+            />
+        );
+    }
+    // Placeholder: gradiente sobrio + ícono + leyenda del alt como pista.
+    return (
+        <div
+            role="img"
+            aria-label={img.alt}
+            className={`w-full h-full bg-gradient-to-br from-accent-100 to-accent-50 flex flex-col items-center justify-center text-accent-700 p-6 ${className ?? ''}`.trim()}
+        >
+            {Icon && <Icon className="w-10 h-10 mb-3 text-accent-500" />}
+            <span className="text-xs text-accent-700 text-center max-w-[20ch] opacity-70">
+                {img.alt}
+            </span>
+        </div>
+    );
+}
+
+// ── Hero variante A: foto de fondo + texto centrado ───────────────────
+
+function HeroVariantA({ ctaHref }: { ctaHref: string }) {
+    const t = LandingTokens.hero.variantA;
+    return (
+        <section className={t.section}>
+            <div className="absolute inset-0">
+                <LandingImageBlock imageKey="heroA" />
+            </div>
+            <div className={t.overlay} aria-hidden="true" />
+            <div className={t.content}>
+                <p className={`${LandingTokens.typography.eyebrow} text-white/80 mb-4`}>
+                    {Hero.eyebrow}
+                </p>
+                <h1 className={`${LandingTokens.typography.h1} mb-5`}>
+                    {Hero.h1Pre}{' '}
+                    <span className={LandingTokens.typography.destacadoSobreFoto}>
+                        {Hero.h1Destacado}
+                    </span>
+                </h1>
+                <p className={`${LandingTokens.typography.bajada} text-white/90 mb-8 max-w-2xl mx-auto`}>
+                    {Hero.bajada}
+                </p>
+                <CtaButton
+                    href={ctaHref}
+                    testid="publica-cta-hero"
+                    size="large"
+                    label={Hero.cta}
+                />
+            </div>
+        </section>
+    );
+}
+
+// ── Hero variante B: foto a un lado + texto al otro ───────────────────
+
+function HeroVariantB({ ctaHref }: { ctaHref: string }) {
+    const t = LandingTokens.hero.variantB;
+    return (
+        <section className={t.section}>
+            <div className={t.wrapper}>
+                <div className={t.textCol}>
+                    <p className={`${LandingTokens.typography.eyebrow} text-accent-700 mb-4`}>
+                        {Hero.eyebrow}
+                    </p>
+                    <h1 className={`${LandingTokens.typography.h1} ${LandingTokens.text.primary} mb-5`}>
+                        {Hero.h1Pre}{' '}
+                        <span className={LandingTokens.typography.destacado}>{Hero.h1Destacado}</span>
+                    </h1>
+                    <p className={`${LandingTokens.typography.bajada} ${LandingTokens.text.secondary} mb-8`}>
+                        {Hero.bajada}
+                    </p>
+                    <CtaButton
+                        href={ctaHref}
+                        testid="publica-cta-hero"
+                        size="large"
+                        label={Hero.cta}
+                    />
+                </div>
+                <div className={t.imageWrapper}>
+                    <LandingImageBlock imageKey="heroB" />
+                </div>
+            </div>
+        </section>
+    );
+}
+
+// ── Franja de confianza (3 chips) ─────────────────────────────────────
+
+function TrustBar() {
+    return (
+        <div className={LandingTokens.trustBar.container}>
+            <div className={LandingTokens.trustBar.inner}>
+                {Hero.trustChips.map((chip) => (
+                    <span key={chip} className="inline-flex items-center gap-1.5">
+                        <Check className="w-4 h-4 text-accent-600" />
+                        {chip}
+                    </span>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+// ── Fila beneficio foto/texto alternado ───────────────────────────────
+
+function BenefitRow({ beneficio, index, ctaHref }: { beneficio: Beneficio; index: number; ctaHref: string }) {
+    const t = LandingTokens.benefitRow;
+    const Icon = beneficio.icon;
+    const invert = index % 2 === 1; // par: img izq / impar: img der
+    const bgCls = index % 2 === 0 ? LandingTokens.bg.base : LandingTokens.bg.soft;
+    return (
+        <section className={`${bgCls} ${LandingTokens.section.pad}`}>
+            <div className={LandingTokens.section.container}>
+                <div className={t.wrapper}>
+                    <div className={invert ? 'md:order-2' : ''}>
+                        <div className={t.imageWrapper}>
+                            <LandingImageBlock imageKey={beneficio.imageKey} icon={Icon} />
+                        </div>
+                    </div>
+                    <div className={invert ? 'md:order-1' : ''}>
+                        <div className={t.iconChip}>
+                            <Icon className="w-5 h-5" />
+                        </div>
+                        <h2 className={`${LandingTokens.typography.h2} ${LandingTokens.text.primary} mb-4`}>
+                            {beneficio.title}
+                        </h2>
+                        <p className={`${LandingTokens.typography.body} ${LandingTokens.text.secondary} mb-6`}>
+                            {beneficio.body}
+                        </p>
+                        {/* Cada sección repite el CTA (regla PO). En móvil, el fixed-bottom
+                            ya está siempre visible — acá se repite para desktop. */}
+                        <div className="hidden md:block">
+                            <CtaButton
+                                href={ctaHref}
+                                testid={`publica-cta-benefit-${index + 1}`}
+                                size="medium"
+                                label={Hero.cta}
+                            />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+// ── Sección Cómo funciona (3 pasos) ───────────────────────────────────
+
+function ComoFunciona() {
+    return (
+        <section className={`${LandingTokens.bg.soft} ${LandingTokens.section.pad}`}>
+            <div className={LandingTokens.section.container}>
+                <h2 className={`${LandingTokens.typography.h2} ${LandingTokens.text.primary} text-center mb-12`}>
+                    Cómo funciona
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+                    {Pasos.map((p) => {
+                        const Icon = p.icon;
+                        return (
+                            <div key={p.n} className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                                <div className="aspect-[4/3] bg-slate-100">
+                                    <LandingImageBlock imageKey={p.imageKey} icon={Icon} />
+                                </div>
+                                <div className="p-6">
+                                    <div className="flex items-center gap-3 mb-3">
+                                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-accent-600 text-white font-bold text-sm">
+                                            {p.n}
+                                        </span>
+                                        <h3 className={`${LandingTokens.typography.h3} ${LandingTokens.text.primary}`}>
+                                            {p.title}
+                                        </h3>
+                                    </div>
+                                    <p className={`${LandingTokens.typography.bodySmall} ${LandingTokens.text.secondary}`}>
+                                        {p.body}
+                                    </p>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        </section>
+    );
+}
+
+// ── FAQ ───────────────────────────────────────────────────────────────
+
+function FaqSection() {
+    return (
+        <section className={`${LandingTokens.bg.base} ${LandingTokens.section.pad}`}>
+            <div className={LandingTokens.section.containerNarrow}>
+                <h2 className={`${LandingTokens.typography.h2} ${LandingTokens.text.primary} text-center mb-10`}>
+                    Preguntas frecuentes
+                </h2>
+                <div className="space-y-4">
+                    {Faq.map((item) => (
+                        <details
+                            key={item.q}
+                            className="group border border-slate-200 rounded-2xl bg-white shadow-sm overflow-hidden"
+                        >
+                            <summary className="flex items-center justify-between p-5 md:p-6 cursor-pointer list-none">
+                                <span className={`${LandingTokens.typography.h3} ${LandingTokens.text.primary}`}>
+                                    {item.q}
+                                </span>
+                                <span className="text-accent-600 group-open:rotate-180 transition-transform">
+                                    <ArrowRight className="w-5 h-5 rotate-90" />
+                                </span>
+                            </summary>
+                            <div className="px-5 md:px-6 pb-5 md:pb-6">
+                                <p className={`${LandingTokens.typography.body} ${LandingTokens.text.secondary}`}>
+                                    {item.a}
+                                </p>
+                            </div>
+                        </details>
+                    ))}
+                </div>
+            </div>
+        </section>
+    );
+}
+
+// ── Cierre ────────────────────────────────────────────────────────────
+
+function CierreSection({ ctaHref }: { ctaHref: string }) {
+    return (
+        <section className={`${LandingTokens.bg.deep} ${LandingTokens.section.padLarge}`}>
+            <div className={`${LandingTokens.section.containerNarrow} text-center`}>
+                <BadgeCheck className="w-10 h-10 text-accent-400 mx-auto mb-5" />
+                <h2 className={`${LandingTokens.typography.h2} mb-3`}>
+                    {Cierre.h2}{' '}
+                    <span className={LandingTokens.typography.destacadoSobreFoto}>
+                        {Cierre.h2Destacado}
+                    </span>
+                </h2>
+                <p className={`${LandingTokens.typography.bajada} text-white/80 mb-8 max-w-xl mx-auto`}>
+                    {Hero.bajada}
+                </p>
+                <CtaButton
+                    href={ctaHref}
+                    testid="publica-cta-cierre"
+                    size="large"
+                    label={Cierre.cta}
+                />
+            </div>
+        </section>
+    );
+}
+
+// ── Barra fija móvil con CTA ──────────────────────────────────────────
+
+function StickyMobileCta({ ctaHref }: { ctaHref: string }) {
+    return (
+        <div className={LandingTokens.stickyMobile.wrapper}>
+            <CtaButton
+                href={ctaHref}
+                testid="publica-cta-sticky-mobile"
+                size="mobileFull"
+                label={Hero.cta}
+            />
+        </div>
+    );
+}
+
+// ── Page ──────────────────────────────────────────────────────────────
 
 interface PublicaProps {
     totalProveedores: number;
 }
 
-const BENEFICIOS = [
-    {
-        icon: Users,
-        title: 'Visibilidad local',
-        body: 'Apareces en las búsquedas de tutoras en tu comuna. Hoy Pawnecta cubre comunas de la RM y Valparaíso.',
-    },
-    {
-        icon: Clock,
-        title: 'Agenda sin fricción',
-        body: 'Configuras tus horarios una vez y las tutoras reservan directo. Cero chat para coordinar hora y día.',
-    },
-    {
-        icon: BadgeCheck,
-        title: 'Perfil verificado',
-        body: 'Subes tu carnet y obtienes el badge de identidad verificada. Más confianza para el tutor significa más reservas.',
-    },
-    {
-        icon: CircleDollarSign,
-        title: 'Sin comisiones por ahora',
-        body: 'No cobramos comisión en el lanzamiento. Las transacciones las coordinas directo con la tutora por chat o WhatsApp.',
-    },
-];
+export default function PublicaPage({ totalProveedores: _total }: PublicaProps) {
+    const router = useRouter();
 
-const PASOS = [
-    {
-        icon: UserPlus,
-        n: 1,
-        title: 'Regístrate',
-        body: 'Email y contraseña, más un wizard corto con tus datos básicos. Toma un par de minutos.',
-    },
-    {
-        icon: ListChecks,
-        n: 2,
-        title: 'Publica tu servicio',
-        body: 'Eliges categoría, subes fotos, pones precio y describes. Tu ficha queda activa inmediatamente.',
-    },
-    {
-        icon: MessageSquare,
-        n: 3,
-        title: 'Recibe reservas',
-        body: 'La tutora encuentra tu ficha, reserva en tu agenda y te notificamos por email. Coordinas el detalle por chat o WhatsApp.',
-    },
-];
+    // Hero variant por query `?hero=A|B` — default A.
+    const heroVariant: HeroVariant = useMemo(() => {
+        const q = router.query.hero;
+        if (typeof q === 'string' && (q === 'A' || q === 'B')) return q;
+        return DEFAULT_HERO_VARIANT;
+    }, [router.query.hero]);
 
-export const getStaticProps: GetStaticProps<PublicaProps> = async () => {
-    const { count } = await supabase
-        .from('proveedores_publicos')
-        .select('id', { count: 'exact', head: true });
+    const ctaHref = useMemo(() => buildCtaHref(router.query), [router.query]);
 
-    return {
-        props: { totalProveedores: count ?? 0 },
-        revalidate: 3600,
-    };
-};
+    const HeroComponent = heroVariant === 'B' ? HeroVariantB : HeroVariantA;
 
-export default function PublicaPage({ totalProveedores }: PublicaProps) {
-    const pageTitle = 'Publica tu servicio para mascotas en Pawnecta';
-    const pageDescription = 'Súmate a la red chilena de cuidadoras, paseadoras, groomers, veterinarias y adiestradoras de mascotas. Gratis mientras creces. Publica tu servicio en minutos.';
-    const pageUrl = 'https://www.pawnecta.com/publica';
-    const ctaHref = '/register?rol=proveedor&src=publica';
+    // Mantenemos el totalProveedores en getStaticProps por si el PO
+    // quiere reactivar el chip ≥100 en el futuro; hoy no se renderiza
+    // (decisión PO: oculto hasta N≥100, y además la landing no debería
+    // depender de un contador que puede confundir si baja).
+    const _unused = _total;
+
+    const noIndex = useCallback(() => false, []);
+    noIndex();
 
     return (
-        <div className="min-h-screen bg-white flex flex-col">
+        <div className={`min-h-screen flex flex-col ${LandingTokens.bg.base} ${LandingTokens.stickyMobile.bodyPadding}`}>
             <Head>
-                <title>{pageTitle}</title>
-                <meta name="description" content={pageDescription} />
-                <link rel="canonical" href={pageUrl} />
+                <title>{Seo.title}</title>
+                <meta name="description" content={Seo.description} />
+                <link rel="canonical" href={Seo.url} />
                 <meta property="og:type" content="website" />
-                <meta property="og:url" content={pageUrl} />
-                <meta property="og:title" content={pageTitle} />
-                <meta property="og:description" content="Comparte lo que haces. Encuentra tus próximos clientes." />
+                <meta property="og:url" content={Seo.url} />
+                <meta property="og:title" content={Seo.title} />
+                <meta property="og:description" content={Seo.ogDescription} />
                 <meta property="og:image" content="https://www.pawnecta.com/og-image.jpg" />
                 <meta property="og:locale" content="es_CL" />
                 <meta property="og:site_name" content="Pawnecta" />
                 <meta name="twitter:card" content="summary_large_image" />
-                <meta name="twitter:title" content={pageTitle} />
-                <meta name="twitter:description" content="Comparte lo que haces. Encuentra tus próximos clientes." />
+                <meta name="twitter:title" content={Seo.title} />
+                <meta name="twitter:description" content={Seo.ogDescription} />
                 <meta name="twitter:image" content="https://www.pawnecta.com/og-image.jpg" />
                 <script
                     type="application/ld+json"
@@ -92,9 +443,9 @@ export default function PublicaPage({ totalProveedores }: PublicaProps) {
                         __html: JSON.stringify({
                             '@context': 'https://schema.org',
                             '@type': 'WebPage',
-                            name: pageTitle,
-                            description: pageDescription,
-                            url: pageUrl,
+                            name: Seo.title,
+                            description: Seo.description,
+                            url: Seo.url,
                             inLanguage: 'es-CL',
                         }),
                     }}
@@ -102,108 +453,32 @@ export default function PublicaPage({ totalProveedores }: PublicaProps) {
             </Head>
 
             <main className="flex-1">
-                <section className="bg-gradient-to-b from-orange-50 to-white">
-                    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center">
-                        <div className="inline-flex items-center gap-2 text-orange-700 bg-orange-100 rounded-full px-4 py-1.5 text-sm font-medium mb-6">
-                            <Dog className="w-4 h-4" />
-                            <span>Para profesionales del cuidado de mascotas</span>
-                        </div>
-                        <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-6 leading-tight">
-                            Comparte lo que haces.<br />
-                            <span className="text-orange-600">Encuentra tus próximos clientes.</span>
-                        </h1>
-                        <p className="text-lg sm:text-xl text-slate-700 mb-10 max-w-2xl mx-auto">
-                            Súmate a la red chilena de cuidadoras, paseadoras, groomers, veterinarias y adiestradoras.
-                            Publica tu servicio en minutos y recibe reservas directo en tu agenda.
-                        </p>
-                        <Link
-                            href={ctaHref}
-                            data-testid="publica-cta-hero"
-                            className="inline-flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold px-8 py-4 rounded-xl text-lg shadow-sm transition-colors"
-                        >
-                            Publicar mi servicio
-                            <ArrowRight className="w-5 h-5" />
-                        </Link>
-                        {totalProveedores >= 100 && (
-                            <p className="mt-6 text-sm text-slate-500">
-                                Ya somos {totalProveedores.toLocaleString('es-CL')} profesionales publicados en Chile.
-                            </p>
-                        )}
-                    </div>
-                </section>
+                <HeroComponent ctaHref={ctaHref} />
+                <TrustBar />
 
-                <section className="py-16 sm:py-20">
-                    <div className="max-w-5xl mx-auto px-4 sm:px-6">
-                        <h2 className="text-3xl font-bold text-slate-900 text-center mb-12">
-                            Por qué publicar en Pawnecta
-                        </h2>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                            {BENEFICIOS.map((b) => {
-                                const Icon = b.icon;
-                                return (
-                                    <div key={b.title} className="bg-slate-50 border border-slate-200 rounded-2xl p-6">
-                                        <div className="inline-flex items-center justify-center w-12 h-12 bg-white rounded-xl border border-slate-200 mb-4">
-                                            <Icon className="w-6 h-6 text-orange-600" />
-                                        </div>
-                                        <h3 className="text-lg font-semibold text-slate-900 mb-2">{b.title}</h3>
-                                        <p className="text-slate-700 text-sm leading-relaxed">{b.body}</p>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-                </section>
+                {Beneficios.map((b, i) => (
+                    <BenefitRow key={b.title} beneficio={b} index={i} ctaHref={ctaHref} />
+                ))}
 
-                <section className="py-16 sm:py-20 bg-slate-50 border-y border-slate-200">
-                    <div className="max-w-5xl mx-auto px-4 sm:px-6">
-                        <h2 className="text-3xl font-bold text-slate-900 text-center mb-12">
-                            Cómo funciona
-                        </h2>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                            {PASOS.map((p) => {
-                                const Icon = p.icon;
-                                return (
-                                    <div key={p.n} className="bg-white border border-slate-200 rounded-2xl p-6">
-                                        <div className="flex items-center gap-3 mb-4">
-                                            <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-orange-600 text-white font-bold text-sm">
-                                                {p.n}
-                                            </span>
-                                            <Icon className="w-5 h-5 text-slate-500" />
-                                        </div>
-                                        <h3 className="text-lg font-semibold text-slate-900 mb-2">{p.title}</h3>
-                                        <p className="text-slate-700 text-sm leading-relaxed">{p.body}</p>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-                </section>
-
-                <section className="py-16 sm:py-20">
-                    <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
-                        <h2 className="text-3xl font-bold text-slate-900 mb-4">
-                            ¿Lista para empezar?
-                        </h2>
-                        <p className="text-lg text-slate-700 mb-8">
-                            Crear tu cuenta y publicar tu primer servicio toma solo unos minutos.
-                        </p>
-                        <Link
-                            href={ctaHref}
-                            data-testid="publica-cta-final"
-                            className="inline-flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold px-8 py-4 rounded-xl text-lg shadow-sm transition-colors"
-                        >
-                            Publica tu servicio
-                            <ArrowRight className="w-5 h-5" />
-                        </Link>
-                        <p className="mt-8 text-sm text-slate-500">
-                            ¿Eres tutora buscando servicios?{' '}
-                            <Link href="/explorar" className="text-orange-600 hover:underline font-medium">
-                                Explora Pawnecta
-                            </Link>
-                        </p>
-                    </div>
-                </section>
+                <ComoFunciona />
+                <FaqSection />
+                <CierreSection ctaHref={ctaHref} />
             </main>
+
+            <StickyMobileCta ctaHref={ctaHref} />
         </div>
     );
 }
+
+export const getStaticProps: GetStaticProps<PublicaProps> = async () => {
+    // Mantener el conteo para futuro chip ≥100. Hoy no se renderiza.
+    try {
+        const { supabase } = await import('../lib/supabaseClient');
+        const { count } = await supabase
+            .from('proveedores_publicos')
+            .select('id', { count: 'exact', head: true });
+        return { props: { totalProveedores: count ?? 0 }, revalidate: 3600 };
+    } catch {
+        return { props: { totalProveedores: 0 }, revalidate: 3600 };
+    }
+};

@@ -1,0 +1,222 @@
+// lib/landingContent.ts
+// ---------------------------------------------------------------------------
+// Contenido completo de /publica: textos, 6 beneficios con captura real,
+// 3 pasos, FAQ, cierre, 2 variantes hero. Centralizado acá para que ajustes
+// de copy puedan iterarse en minutos sin tocar el componente page.
+//
+// Reglas pedidas por PO 2026-12-09 PM:
+//   1. Cada beneficio corresponde a una función que existe y funciona hoy
+//      en prod para todos los proveedores aprobados (verificado por el
+//      auditor en el backlog). Si una queda discontinuada, remover la
+//      fila entera, no promesa a medias.
+//   2. Cero "gratis para siempre". Cero testimonios. Cero cifras inventadas.
+//   3. Botón repetido al final de cada sección + fijo abajo móvil.
+//
+// Imágenes: paths en `public/landing/*`. Antes de pin cada slot, el PO
+// recibe 2 candidatas (ver `public/landing/CREDITS.md`). Mientras los
+// slots siguen sin foto aprobada, el componente renderiza un placeholder
+// (gradiente + ícono Lucide) que NO quiebra el layout.
+// ---------------------------------------------------------------------------
+
+import type { LucideIcon } from 'lucide-react';
+import {
+    Megaphone, CalendarCheck2, MessageSquare, LineChart, Star, Share2,
+    UserPlus, ListChecks, Inbox,
+} from 'lucide-react';
+
+export type HeroVariant = 'A' | 'B';
+
+export const DEFAULT_HERO_VARIANT: HeroVariant = 'A';
+
+// ── Imágenes ─────────────────────────────────────────────────────────
+// Cada slot espera `src` del archivo final en `public/landing/*` + `alt`
+// descriptivo (tuteo, sin emojis). Mientras `src` sea `null`, el componente
+// renderiza un placeholder genérico — el PO decide qué foto va con las
+// candidatas en `public/landing/CREDITS.md`.
+export interface LandingImage {
+    src: string | null;
+    alt: string;
+    // Fuente + licencia para el archivo de créditos. Visible solo en
+    // `public/landing/CREDITS.md`, no en la página.
+    fuente?: string;
+    licencia?: string;
+}
+
+export const LandingImages: Record<string, LandingImage> = {
+    heroA: {
+        src: null,
+        alt: 'Paseadora con un perro en una plaza de barrio',
+    },
+    heroB: {
+        src: null,
+        alt: 'Cuidadora recibiendo a un perro en su casa',
+    },
+    seccion1: {
+        src: null,
+        alt: 'Mapa con comunas destacadas donde Pawnecta conecta tutores con proveedores',
+    },
+    seccion2_agenda: {
+        src: null,
+        alt: 'Captura real del panel de agenda del proveedor con horarios configurados',
+    },
+    seccion3_chat: {
+        src: null,
+        alt: 'Captura real del chat interno entre proveedor y tutor coordinando una reserva',
+    },
+    seccion4_stats: {
+        src: null,
+        alt: 'Captura real de estadísticas de la ficha: visitas y contactos recibidos',
+    },
+    seccion5_resenas: {
+        src: null,
+        alt: 'Captura real de reseñas publicadas en una ficha de proveedor',
+    },
+    seccion6_perfil: {
+        src: null,
+        alt: 'Captura real de un perfil público compartible del proveedor',
+    },
+    paso1: {
+        src: null,
+        alt: 'Captura del formulario de registro corto',
+    },
+    paso2: {
+        src: null,
+        alt: 'Captura del wizard de publicación de servicio',
+    },
+    paso3: {
+        src: null,
+        alt: 'Captura de la bandeja de solicitudes del proveedor',
+    },
+};
+
+// ── Hero ─────────────────────────────────────────────────────────────
+export const Hero = {
+    eyebrow: 'Para profesionales del cuidado animal',
+    h1Pre: 'Consigue más clientes para tu servicio de mascotas.',
+    h1Destacado: 'Gratis.',
+    bajada:
+        'Publica tu servicio en minutos y recibe solicitudes de tutores de tu comuna. Sin costo de inscripción y sin comisión: lo que cobras es tuyo.',
+    cta: 'Publicar mi servicio gratis',
+    trustChips: ['Gratis', 'Sin comisión', 'Publicas en minutos'],
+} as const;
+
+// ── 6 Beneficios con captura real ────────────────────────────────────
+export interface Beneficio {
+    icon: LucideIcon;
+    title: string;
+    body: string;
+    imageKey: keyof typeof LandingImages;
+}
+
+export const Beneficios: Beneficio[] = [
+    {
+        icon: Megaphone,
+        title: 'Clientes sin pagar publicidad',
+        body: 'Los tutores te encuentran por categoría y comuna. Nosotros traemos la demanda.',
+        imageKey: 'seccion1',
+    },
+    {
+        icon: CalendarCheck2,
+        title: 'Agenda incluida',
+        body: 'Define tus horarios y recibe reservas en línea, por hora o por noche, con recordatorio automático al tutor.',
+        imageKey: 'seccion2_agenda',
+    },
+    {
+        icon: MessageSquare,
+        title: 'Chat con tus clientes',
+        body: 'Responde consultas y coordina sin dar tu número si no quieres.',
+        imageKey: 'seccion3_chat',
+    },
+    {
+        icon: LineChart,
+        title: 'Estadísticas de tu ficha',
+        body: 'Mira cuántas personas vieron tu servicio y cuántas te contactaron.',
+        imageKey: 'seccion4_stats',
+    },
+    {
+        icon: Star,
+        title: 'Reseñas que te recomiendan',
+        body: 'Cada cliente puede evaluarte, y esas notas trabajan por ti.',
+        imageKey: 'seccion5_resenas',
+    },
+    {
+        icon: Share2,
+        title: 'Perfil propio para compartir',
+        body: 'Un link con tus servicios, fotos y redes para WhatsApp e Instagram, con sello de identidad verificada si lo pides.',
+        imageKey: 'seccion6_perfil',
+    },
+];
+
+// ── Cómo funciona (3 pasos) ──────────────────────────────────────────
+export interface Paso {
+    icon: LucideIcon;
+    n: number;
+    title: string;
+    body: string;
+    imageKey: keyof typeof LandingImages;
+}
+
+export const Pasos: Paso[] = [
+    {
+        icon: UserPlus,
+        n: 1,
+        title: 'Te registras',
+        body: 'Correo y datos básicos. Toma un par de minutos.',
+        imageKey: 'paso1',
+    },
+    {
+        icon: ListChecks,
+        n: 2,
+        title: 'Publicas tu servicio',
+        body: 'Eliges categoría, pones precio y comunas donde trabajas. Tu ficha queda activa inmediatamente.',
+        imageKey: 'paso2',
+    },
+    {
+        icon: Inbox,
+        n: 3,
+        title: 'Recibes solicitudes',
+        body: 'Los tutores te encuentran, reservan en tu agenda o te escriben al chat. Tú coordinas el detalle.',
+        imageKey: 'paso3',
+    },
+];
+
+// ── FAQ ──────────────────────────────────────────────────────────────
+export interface FaqItem {
+    q: string;
+    a: string;
+}
+
+export const Faq: FaqItem[] = [
+    {
+        q: '¿De verdad es gratis?',
+        a: 'Sí. Publicar no tiene costo y no cobramos comisión por reserva.',
+    },
+    {
+        q: '¿Cómo me pagan?',
+        a: 'Directo, entre tú y el tutor. Pawnecta no interviene en el pago.',
+    },
+    {
+        q: '¿Qué necesito para partir?',
+        a: 'Un correo y los datos básicos de tu servicio. Las fotos y los detalles los puedes agregar después.',
+    },
+    {
+        q: '¿Puedo ofrecer más de un servicio?',
+        a: 'Sí, los que quieras.',
+    },
+];
+
+// ── Cierre ───────────────────────────────────────────────────────────
+export const Cierre = {
+    h2: 'Tu próximo cliente ya está buscando.',
+    h2Destacado: 'Publica gratis hoy.',
+    cta: 'Publicar mi servicio gratis',
+} as const;
+
+// ── SEO ──────────────────────────────────────────────────────────────
+export const Seo = {
+    title: 'Publica tu servicio para mascotas gratis — Pawnecta',
+    description:
+        'Consigue más clientes para tu servicio de mascotas sin pagar publicidad ni comisión. Publica en minutos y recibe reservas en tu comuna.',
+    url: 'https://www.pawnecta.com/publica',
+    ogDescription: 'Gratis, sin comisión, publicas en minutos.',
+} as const;
