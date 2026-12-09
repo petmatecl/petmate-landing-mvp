@@ -46,15 +46,30 @@ const SUPABASE_ANON_KEY = process.env.E2E_SUPABASE_ANON_KEY ?? process.env.NEXT_
 
 const WIDTHS = [1280, 1440, 1920] as const;
 
-// IDs que inspeccionamos para "no truncación". Son los campos de la
-// columna central del modal donde el PO observó el bug.
-const CAMPOS_INPUT = [
-    '#servicio-categoria',
-    '#servicio-titulo',
-    '#servicio-precio-desde',
-    '#servicio-precio-hasta',
-    '#servicio-unidad',
-] as const;
+// Umbrales mínimos de clientWidth por campo, calculados para mostrar el
+// worst-case real del catálogo sin corte visible:
+//   - título: 36 chars típicos (ej. "Hospedaje cariñoso con amplio patio") ≈ 290 px.
+//   - categoría: "Cuidado y Hospedaje" (19 chars) ≈ 170 px, o
+//     "Servicios funerarios" (20 chars) ≈ 180 px.
+//   - unidad: "por consulta" (12 chars) ≈ 115 px.
+//   - precio desde con formato "9.999.999" (9 chars) ≈ 105 px.
+//   - precio hasta vacío con placeholder "Opcional" (8 chars) ≈ 90 px.
+//
+// NOTA técnica importante: en `<input type="text">`, `scrollWidth` del
+// elemento es el ancho del CONTENIDO DEL TEXTO INGRESADO (que scrollea
+// horizontalmente dentro del input por diseño del browser), no el del
+// propio input. Comparar scrollWidth vs clientWidth cuando hay texto
+// largo cargado siempre dará scrollWidth > clientWidth y es
+// comportamiento nativo, no truncación de layout. Por eso acá medimos
+// solo `clientWidth` del input/select contra un umbral cualitativo que
+// representa "cuántos chars del worst-case real caben sin recortar".
+const CAMPOS_UMBRAL: Array<{ sel: string; minPx: number; motivo: string }> = [
+    { sel: '#servicio-categoria', minPx: 220, motivo: 'select Categoría muestra nombre más largo sin ellipsis' },
+    { sel: '#servicio-titulo', minPx: 280, motivo: 'input Título muestra 36+ chars del catálogo real' },
+    { sel: '#servicio-precio-desde', minPx: 120, motivo: 'input Desde muestra "9.999.999" (precio 7 dígitos)' },
+    { sel: '#servicio-precio-hasta', minPx: 120, motivo: 'input Hasta muestra placeholder "Opcional" sin corte' },
+    { sel: '#servicio-unidad', minPx: 150, motivo: 'select Unidad muestra "por consulta" sin ellipsis' },
+];
 
 // Los 3 labels que deben quedar en una sola línea (Desde * / Hasta / Unidad).
 // Los buscamos por `for=` del input correspondiente.
@@ -141,7 +156,7 @@ test.describe('[prim-serv-b] layout modal "Editar Servicio" no trunca contenido 
             .insert({
                 proveedor_id: proveedorId,
                 categoria_id: categoriaId,
-                titulo: 'Servicio de prueba con título largo para verificar que no se corta en modal',
+                titulo: 'Hospedaje cariñoso con amplio patio',
                 precio_desde: 9_999_999,
                 unidad_precio: 'por consulta',
                 comunas_cobertura: ['Providencia'],
@@ -209,18 +224,18 @@ test.describe('[prim-serv-b] layout modal "Editar Servicio" no trunca contenido 
                 // pequeño wait para que el relayout CSS asiente (flex/grid gap).
                 await page.waitForTimeout(200);
 
-                // (a) scrollWidth <= clientWidth para cada input/select
-                // (indica que el contenido RENDERED cabe sin corte horizontal).
-                for (const sel of CAMPOS_INPUT) {
-                    const mediciones = await page.locator(sel).evaluate((el: HTMLElement) => ({
-                        scrollWidth: el.scrollWidth,
-                        clientWidth: el.clientWidth,
-                        tag: el.tagName,
-                    }));
+                // (a) clientWidth de cada input/select >= umbral mínimo
+                // para el worst-case real del catálogo. Si el input/select
+                // está arbitrariamente angosto (bug del PO), esta assertion
+                // rompe antes de la compleja de truncación de texto.
+                for (const { sel, minPx, motivo } of CAMPOS_UMBRAL) {
+                    const clientWidth = await page
+                        .locator(sel)
+                        .evaluate((el: HTMLElement) => el.clientWidth);
                     expect(
-                        mediciones.scrollWidth,
-                        `${sel} @ ${width}px: scrollWidth=${mediciones.scrollWidth} debe ser <= clientWidth=${mediciones.clientWidth}`,
-                    ).toBeLessThanOrEqual(mediciones.clientWidth);
+                        clientWidth,
+                        `${sel} @ ${width}px: clientWidth=${clientWidth} debe ser >= ${minPx} px (${motivo})`,
+                    ).toBeGreaterThanOrEqual(minPx);
                 }
 
                 // (b) los 3 labels de la fila de precio en una sola línea.

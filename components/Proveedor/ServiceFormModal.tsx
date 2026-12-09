@@ -1704,7 +1704,12 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                 aria-labelledby={titleId}
                 /* Sprint cb-mob-3 fix (2026-12-03) — max-h respeta
                    --cookie-banner-h (mismo bug que SolicitarAgendamientoModal). */
-                className="bg-white rounded-3xl w-full max-w-4xl flex flex-col shadow-2xl relative my-auto"
+                /* Sprint prim-serv-b fix PO (2026-12-09): max-w-4xl (896 px) a 1280 con
+                   sidebar 256 + preview 288 = form 352 → clientWidth input 277 → textos
+                   de 30+ chars quedaban cortados. max-w-5xl (1024 px) da 480 px al form
+                   → ~55 chars visibles en el input sin truncación, suficiente para
+                   títulos y categorías del catálogo real. */
+                className="bg-white rounded-3xl w-full max-w-5xl flex flex-col shadow-2xl relative my-auto"
                 style={{ maxHeight: 'calc(92vh - var(--cookie-banner-h, 0px))' }}
             >
                 {/* Header */}
