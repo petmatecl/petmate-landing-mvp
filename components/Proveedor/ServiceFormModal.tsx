@@ -1754,13 +1754,13 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                             <section id="form-section-info-basica" className="pb-6 scroll-mt-4">
                                 <p className="text-xs font-medium text-slate-500 uppercase tracking-widest mb-4">Información básica</p>
                                 <div className="space-y-4">
-                                    {/* Sprint prim-serv-b bloqueante PO (2026-12-08): grid de 5 cols
-                                        con Categoría col-span-2 — antes `md:grid-cols-3` con Categoría
-                                        en 1/3 truncaba a "Servicios funeraria…" o "Trasla…" en modal
-                                        con sidebar. */}
-                                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                                        <div className="md:col-span-2">
-                                            <label htmlFor="servicio-categoria" className="block text-sm font-medium text-slate-700 mb-1.5">Categoría</label>
+                                    {/* Sprint prim-serv-b fix PO (2026-12-09): Categoría + Título
+                                        pasan a filas propias — la versión previa con md:grid-cols-5
+                                        todavía truncaba a "Servicios ·" y "servicios funerarios de"
+                                        en el ancho real del modal con sidebar a 1280/1440 px. Nada
+                                        compite por ancho ahora. */}
+                                    <div>
+                                        <label htmlFor="servicio-categoria" className="block text-sm font-medium text-slate-700 mb-1.5">Categoría</label>
                                             {/*
                                               Sprint panel-prov-fixes (2026-08-27) — 3 estados observables:
                                               (a) 'loading' → select disabled con "Cargando categorías…"
@@ -1814,23 +1814,22 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                                                     </button>
                                                 </div>
                                             )}
-                                        </div>
-                                        <div className="md:col-span-3">
-                                            <label htmlFor="servicio-titulo" className="block text-sm font-medium text-slate-700 mb-1.5">Título <span className="text-red-500">*</span></label>
-                                            <input
-                                                id="servicio-titulo"
-                                                name="servicio-titulo"
-                                                autoComplete="off"
-                                                type="text"
-                                                value={titulo}
-                                                onChange={e => setTitulo(e.target.value)}
-                                                maxLength={80}
-                                                required
-                                                placeholder="Ej: Hospedaje cariñoso con amplio patio"
-                                                className="w-full h-11 px-3 border border-slate-200 rounded-xl bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 focus:border-accent-600 focus:bg-white placeholder:text-slate-500 transition-colors"
-                                            />
-                                            <div className="text-right text-xs text-slate-500 mt-1">{titulo.length}/80</div>
-                                        </div>
+                                    </div>
+                                    <div>
+                                        <label htmlFor="servicio-titulo" className="block text-sm font-medium text-slate-700 mb-1.5">Título <span className="text-red-500">*</span></label>
+                                        <input
+                                            id="servicio-titulo"
+                                            name="servicio-titulo"
+                                            autoComplete="off"
+                                            type="text"
+                                            value={titulo}
+                                            onChange={e => setTitulo(e.target.value)}
+                                            maxLength={80}
+                                            required
+                                            placeholder="Ej: Hospedaje cariñoso con amplio patio"
+                                            className="w-full h-11 px-3 border border-slate-200 rounded-xl bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 focus:border-accent-600 focus:bg-white placeholder:text-slate-500 transition-colors"
+                                        />
+                                        <div className="text-right text-xs text-slate-500 mt-1">{titulo.length}/80</div>
                                     </div>
 
                                     <div>
@@ -1908,12 +1907,15 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                             <section id="form-section-precio" className="scroll-mt-4">
                                 <p className="text-xs font-medium text-slate-500 uppercase tracking-widest mb-4">Precio y disponibilidad</p>
                                 <div className="space-y-4">
-                                    {/* Sprint prim-serv-b bloqueante PO (2026-12-08): grid de 4 cols para dar
-                                        col-span-2 al select "Unidad" — antes `sm:grid-cols-3` con Unidad en 1/3
-                                        truncaba el label a "por no…" en anchos de modal con sidebar. */}
-                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                                    {/* Sprint prim-serv-b fix PO (2026-12-09): Desde+Hasta en fila
+                                        propia (2 cols) + Unidad en fila propia (full width). El
+                                        layout anterior sm:grid-cols-4 todavía cortaba "399.99" y
+                                        "Opcio" en anchos reales del modal con sidebar, y el
+                                        asterisco de "Desde *" saltaba a la segunda línea. Labels
+                                        con whitespace-nowrap para proteger los rótulos. */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div>
-                                            <label htmlFor="servicio-precio-desde" className="block text-sm font-medium text-slate-700 mb-1.5">Desde ($) <span className="text-red-500">*</span></label>
+                                            <label htmlFor="servicio-precio-desde" className="block text-sm font-medium text-slate-700 mb-1.5 whitespace-nowrap">Desde ($) <span className="text-red-500">*</span></label>
                                             <input
                                                 id="servicio-precio-desde"
                                                 name="servicio-precio-desde"
@@ -1928,7 +1930,7 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                                             />
                                         </div>
                                         <div>
-                                            <label htmlFor="servicio-precio-hasta" className="block text-sm font-medium text-slate-700 mb-1.5">Hasta ($)</label>
+                                            <label htmlFor="servicio-precio-hasta" className="block text-sm font-medium text-slate-700 mb-1.5 whitespace-nowrap">Hasta ($)</label>
                                             <input
                                                 id="servicio-precio-hasta"
                                                 name="servicio-precio-hasta"
@@ -1941,8 +1943,9 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                                                 className="w-full h-11 px-3 border border-slate-200 rounded-xl bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 focus:border-accent-600 focus:bg-white placeholder:text-slate-500 transition-colors"
                                             />
                                         </div>
-                                        <div className="sm:col-span-2">
-                                            <label htmlFor="servicio-unidad" className="block text-sm font-medium text-slate-700 mb-1.5">Unidad</label>
+                                    </div>
+                                    <div>
+                                        <label htmlFor="servicio-unidad" className="block text-sm font-medium text-slate-700 mb-1.5 whitespace-nowrap">Unidad</label>
                                             <select
                                                 id="servicio-unidad"
                                                 value={unidadPrecio}
@@ -1969,7 +1972,6 @@ export default function ServiceFormModal({ isOpen, onClose, proveedorId, existin
                                                     <option key={unidadPrecio} value={unidadPrecio}>{unidadPrecio}</option>
                                                 )}
                                             </select>
-                                        </div>
                                     </div>
 
                                     {/* F1 + F2 agenda: el editor legacy (7 dias × 1
