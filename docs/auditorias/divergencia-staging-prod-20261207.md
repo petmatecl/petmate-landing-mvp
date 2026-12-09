@@ -100,4 +100,31 @@ Un audit más profundo requiere ~15-30 queries adicionales y un sprint dedicado.
 
 ---
 
+## Actualización 2026-12-09 — divergencia `categorias_servicio`
+
+**Detectada en**: contexto audit HOME-MOVIL-V2. El PO señaló que el asistente de servicios en staging muestra 11 categorías, pero prod publica 10.
+
+**Verificación** vía MCP (ambos `activa = true`):
+
+| Entorno | Categorías activas | Delta |
+|---|---|---|
+| Prod | 10 (`cuidado, paseos, guarderia, veterinario, retratos, traslado, adiestramiento, fotografia, peluqueria, servicios-funerarios`) | — |
+| Staging | 11 (todas las de prod + `etologia` "Etología y Conducta" `orden=45`) | **+1 staging** |
+
+**Query de contraste**:
+
+```sql
+-- prod-ro: SELECT slug FROM public.categorias_servicio WHERE slug='etologia' OR nombre ILIKE '%etolog%';
+-- → [] (vacío)
+-- staging-rw: idem → [{"slug":"etologia","nombre":"Etología y Conducta","activa":true,"orden":45}]
+```
+
+**Decisión PO**: **NO activar `etologia` en prod** por ahora. La maqueta HOME-MOVIL-V2 usa las 10 de prod. El wizard corto de registro sigue consumiendo `categorias_servicio` directo, por lo que el proveedor que hoy se registra en staging ve la opción Etología y en prod no — comportamiento esperado dado el delta.
+
+**Deuda registrada**: decidir si etología se activa en prod con la landing de proveedores (sprint PROVEEDOR-FUNNEL) o si queda apagada hasta tener servicios reales de esa categoría (gallina/huevo). No bloquea nada hoy; levantar cuando el PO quiera decidir.
+
+**Co-auditado con**: `supabase-prod-ro` (read-only), `supabase-staging-rw` (zero escrituras).
+
+---
+
 **Co-auditado con**: `supabase-prod-ro` (read-only, project `ouezpeeiwjwawauidrqq`), `supabase-staging-rw` (project `jmtadvdkicyylcwjcmcl`, cero escrituras durante esta auditoría).

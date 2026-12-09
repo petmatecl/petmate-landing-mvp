@@ -43,6 +43,62 @@ Los 5 ítems siguientes fueron aceptados al BACKLOG formal pero sin fecha de eje
 
 **Convención**: todo pedido explícito de Aldo (verbal en chat, en actas, en instrucciones de sprint) vive acá con su fecha de pedido, estado, y referencia técnica al ítem original en secciones más profundas del backlog. Esta sección se lee **PRIMERO** al armar cualquier menú de "¿con qué seguimos?" o alcance de sprint/sweep — ver también la práctica operativa nueva en `CLAUDE.md > Workflow`.
 
+- **[abierto · pedido PO 2026-12-09 PM · maqueta artifact RECHAZADA · pasa a implementación en rama `home-movil-v2` con flag] HOME-MOVIL-V2 · Home móvil estilo Airbnb (replica estructura, no marca)** — prioridad: después de #288 (en merge) y antes de LANDING-PROVEEDORES. Reemplaza los ítems previos HOME-CARDS-MOVIL + CARDS-MOVIL-V2.
+
+  **Alcance pedido** (verbatim resumido): buscador píldora arriba abriendo comuna+servicio · filtros píldora Todo/Perros/Gatos (preparado para Tiendas detrás de flag) · slider categorías cuadrados-redondeados con foto real + nombre (hasta 2 líneas, asoma siguiente) · filas de servicios "Nuevos en Pawnecta" + 1 por categoría (solo si ≥3 servicios activos) · card sin caja con corazón sobre foto + badge "Identidad verificada" + título 2 líneas + "Categoría · Comuna" + "Desde $X / unidad" + rating o "Nuevo" · ficha móvil foto a sangre (hoy franja blanca derecha a ~390 px) + migas una línea + "1/N" · botón flotante feedback no tapa contenido.
+
+  **Feedback del PO 2026-12-09 PM sobre la maqueta artifact v2** (razones de rechazo):
+  1. No muestra ninguna foto — todos los tiles y tarjetas eran color + ícono. El objetivo del rediseño es mostrar fotos.
+  2. Usó naranjo en logo y botón "Contactar" — no es la paleta de Pawnecta.
+  3. Datos inventados presentados como reales: notas y cantidad de reseñas ("4,8 · 12 reseñas"), proveedora "Ana Martínez" ficticia. Se había dicho "datos reales de prod".
+
+  **Nuevo entregable (reemplaza la maqueta artifact)**:
+  a. Rama `home-movil-v2` con home móvil implementado **sobre los componentes reales, paleta y tipografía reales**, detrás de un parámetro o flag para que no afecte nada en prod. Preview Vercel abrible desde celular.
+  b. Las 7 fotos de categoría candidatas **descargadas, recortadas cuadradas y optimizadas dentro del repo** (con fuente y licencia en archivo de créditos). Las 3 sin foto (retratos / adiestramiento / funerarios), con ícono sobre color tenue.
+  c. Las tarjetas con los **servicios reales de staging + sus fotos reales**. Reseñas reales: si no hay, "Nuevo".
+  d. La ficha móvil corregida: foto a sangre, migas en una línea, contador de fotos.
+  e. Capturas a 360 y 390 px adjuntas + link del preview en "Pendiente del PO".
+
+  **Aprobado del alcance**: la estructura propuesta de la maqueta (píldora buscador, filtros, slider, 3 filas, tarjetas sin caja) **está aprobada como punto de partida**. Lo que queda por corregir es la ejecución (paleta, datos reales, fotos reales).
+
+  **Data audit prod 2026-12-09 (vía MCP ro, 10 categorías activas, no 11 — levantar con PO)**: categorías con ≥3 servicios activos hoy = **paseos (9) + cuidado (6)**. Guardería 2 · Veterinario 2 · Retratos 1 · Traslado 1 · Adiestramiento 0 · Fotografía 0 · Peluquería 0 · Servicios funerarios 0. Fila "Nuevos en Pawnecta" viable (12 servicios activos en últimas 8 semanas). Las 8 categorías bajo umbral quedan sin fila propia hasta que crezcan.
+
+- **[abierto · pedido PO 2026-12-08 · PENDIENTE GO TABLA DATOS + GO PREVIEW · artículo pre-escrito por PO] BLOG-GANAR-CUIDANDO · Publicar artículo "Cómo ganar dinero cuidando mascotas en Chile"** — prioridad: **después** de LANDING-PROVEEDORES y REGISTRO-CORTO. No interrumpe bloqueantes ni HOME-MOVIL-V2.
+
+  **Alcance pedido**: publicar en `lib/blogData.ts` respetando reglas (banco gratuito o coverIcon, sin IA, sin emojis, tuteo) · reemplazar `[RANGO: ...]` con min/mediana/max por categoría+unidad de servicios activos reales · quitar categoría si <3 servicios · botón final a `/publica?src=blog` (o `/register?rol=proveedor&src=blog` si landing aún no existe) · enlazar a landings de categoría existentes + footer link al artículo · structured data si ya se usa en otros posts · preview antes de merge.
+
+  **Tabla de rangos prod 2026-12-09 (vía MCP ro, solo servicios activos de proveedores aprobados no-ejemplo)**:
+  | Categoría | Unidad | n | Min | Mediana | Max | Publicar |
+  |-----------|--------|---|-----|---------|-----|----------|
+  | paseos | por hora | 6 | $1.500 | $4.500 | $8.500 | ✅ |
+  | paseos | por paseo | 2 | $8.000 | $9.000 | $10.000 | ❌ <3 |
+  | cuidado | por noche | 4 | $8.000 | $9.000 | $25.000 | ✅ |
+  | guarderia | por hora | 1 | — | — | — | ❌ <3 |
+  | guarderia | por visita | 1 | — | — | — | ❌ <3 |
+  | peluqueria | — | 0 | — | — | — | ❌ sin servicios |
+  | adiestramiento | — | 0 | — | — | — | ❌ sin servicios |
+
+  **Nota del auditor sobre criterio PO**: el artículo propone "paseos / por paseo" pero prod tiene mayoría "por hora" (6 vs 2). Recomendación: usar "por hora" en el bullet. Guardería, peluquería y adiestramiento quedan sin bullet (criterio del PO cumplido: quitar si <3).
+
+- **[abierto · pedido PO 2026-12-09 PM · prioridad: DESPUÉS de HOME-MOVIL-V2 + REGISTRO-CORTO] FOTO-CALIDAD-AVISO · Avisar al proveedor cuando sube una foto muy chica o muy alargada** — motivado por smoke visual del PO al #288: subió foto chica + alargada al servicio funerario, la ficha quedó pixelada sin que nadie le avisara. No es defecto del sitio — es defecto del flujo de upload (silencio ante foto inservible).
+
+  **Alcance propuesto** (verbatim del PO 2026-12-09):
+  a. Al subir (servicio, galería y foto de perfil), validar dimensiones y proporción en el navegador.
+  b. Foto bajo el mínimo recomendado (propón el número según lo que pide la ficha en escritorio; referencia **1200 px en el lado mayor**): aviso claro y dejar continuar.
+  c. Foto inservible (propón umbral; referencia **menos de 400 px**): rechazar con mensaje que explique qué subir.
+  d. Proporción muy distinta a la de la ficha: ofrecer recorte en el mismo paso.
+  e. Texto de ayuda junto al botón de subir, en tuteo y sin emojis.
+  f. En "Mejora tu ficha", un pendiente **suave** cuando la foto principal está bajo el mínimo.
+
+  **Evidencia pedida**: comportamiento con fotos generadas por el spec (una buena, una chica, una alargada y una inservible).
+
+  **Lectura de prod 2026-12-09 (vía MCP ro, antes de implementar)**: **21 servicios activos** (proveedores aprobados no-ejemplo), **100 % con ≥1 foto principal** (cero "sin foto"). Distribución: paseos 9, cuidado 6, guardería 2, veterinario 2, retratos 1, traslado 1. **Dimensión real de cada foto NO vive en BD** — vive en el binario de Supabase Storage. Para saber "cuántas están bajo 1200 px" hace falta un script client-side que fetchee cada URL + lea width/height del header de la imagen (p.ej. `probe-image-size`). Pendiente de agendar como paso previo al diseño del umbral — toma ~5 min de script + run. Se entrega antes de definir el umbral final.
+
+  **Decisiones pendientes del PO antes de implementar**:
+  - Confirmar umbrales (1200 px / 400 px) o ajustar tras ver el reporte real de las 21 fotos.
+  - Confirmar si el aviso "bajo el mínimo" en "Mejora tu ficha" entra al cálculo de `perfil_completo` (hoy la recomendación es **soft**: aviso visible, cero penalización en el score).
+  - Decidir si el recorte 1:1 / 4:3 forzado está dentro de alcance del sprint o queda como follow-up.
+
 - **[abierto · pedido PO 2026-12-08 PM · PENDIENTE DECISIÓN PO · propuesta corta abajo] PERFIL-WEB-RRSS · Proveedor puede ingresar sitio web + Instagram + TikTok + Facebook + YouTube en su perfil; se muestran en perfil público + ficha del servicio con íconos + link** — todos opcionales. Prioridad PO: **después de LANDING-PROVEEDORES + REGISTRO-CORTO**, salvo instrucción contraria.
 
   **Propuesta corta (pendiente de GO del PO antes de implementar)** — basada en estado real verificado 2026-12-08 PM:
@@ -95,18 +151,13 @@ Los 5 ítems siguientes fueron aceptados al BACKLOG formal pero sin fecha de eje
 
 - **[CERRADO 2026-12-08 PM · aplicado prod por PO] RLS-HARDENING-SEARCH-PATH prod SQL aplicado** — 8 `ALTER FUNCTION ... SET search_path` prod (sintaxis sin comillas). Verificado auditor vía MCP prod-ro: 9/9 funciones (las 8 + admin_listar_proveedores ya correcta pre-sprint) con `proconfig=["search_path=public"]` o `["search_path=public, auth"]`. Cero funciones SECURITY DEFINER en `public.*` quedan sin search_path o con formato con comillas dobles (SELECT final `[]`). PR #306 push corregido como `590d650` listo para merge post CI verde — GO PO ya dado.
 
-- **[abierto · PENDIENTE DECISIÓN PO · criterio corregido 2026-12-08 PM] FIX-B-REACTIVACION criterio del correo "solo falta tu servicio"** — PO identificó que el filtro `last_sign_in_at<now()-30d` dejaba fuera a proveedores que entraron pero no publicaron. Reemplazado por criterio basado en antigüedad de cuenta + cero servicios activos. **Universo prod sin filtro ingreso** (excluyendo prueba + equipo): **13 proveedores aprobados con 0 servicios activos**.
-  - **Listado detallado** entregado al PO en turno 2026-12-08 PM. Incluye: Jessica Caceres (14d), Martina Zúñiga (17d), Constanza Catrifil (25d, nunca ingresó), Jorge Palominos (35d, ingresó hace 2d), Juan Bou, Nicole Novion, Veronica Gonzalez, Eduardo Cano (único con 3 servicios inactivos — tuvo servicios + apellido coincide con PO, caso borde), Ignacia Mellado, Isidora Maciel, Francisca Orellana, Laura Criado, Fernanda Hamasaki.
-  - **Opciones de criterio** (todas con `estado='aprobado' + cero servicios activos + exclusión prueba/equipo`):
-    - Cuenta ≥14d (propuesta PO): 13.
-    - Cuenta ≥30d: 10.
-    - Cuenta ≥14d + al menos 1 ingreso: **6** (segmento "entró y no publicó").
-    - Cuenta ≥14d + nunca ingresaron: **7** (segmento "nunca completó el primer login").
-  - **Recomendación auditor**: sub-segmentar en 2 correos (copy distinto por segmento). O criterio único ≥14d → 12 excluyendo Eduardo.
-  - **Decisión pendiente del PO**: (a) criterio final (14d / 30d / sub-segmentar / excluir Eduardo); (b) añadir REVOKE para `registrar_proveedor` al mismo bloque (ver ítem siguiente).
-  - PR #296 push pendiente hasta (a) + (b). SQL se reescribirá post-decisión.
+- **[asignado a doc Pendiente del PO · 2026-12-09 · espera GO del PO pre-envío] FIX-B-REACTIVACION criterio del correo "solo falta tu servicio"** — decisión del PO 2026-12-09 cerrada: criterio ≥14d + 0 servicios + sin filtro ingreso; sub-segmentar en 2 copys (A ingresó alguna vez / B nunca ingresó, add-on recuperación clave); excluir Eduardo Cano explícito; REVOKE registrar_proveedor **separado** (no al mismo bloque).
+  - **Doc Pendiente del PO**: [docs/sprints/fix-b-296-envio-20261209.md](docs/sprints/fix-b-296-envio-20261209.md).
+  - **Listado nominal 2026-12-09**: 14 destinatarios = 7 A (Jessica Caceres, Martina Zúñiga, Pedro Ruminot, Jorge Palominos, Juan Bou, Veronica Gonzalez, **Admin Pawnecta ← revisar antes de enviar**) + 7 B (Constanza Catrifil, Nicole Novion, Ignacia Mellado, Isidora Maciel, Francisca Orellana, Laura Criado, Fernanda Hamasaki).
+  - **Pre-condición**: (1) #288 mergeada a prod · (2) PO confirma listas (en particular ¿excluir Admin Pawnecta?).
+  - **Envío**: manual, `node scratchpad/fix-b-296-envio.mjs --dryRun` primero → `--send` con GO.
 
-- **[abierto · HALLAZGO AUDITORÍA 2e · pedido PO 2026-12-08 PM] REVOKE-REGISTRAR-PROVEEDOR · `public.registrar_proveedor(...)` ejecutable por anon sin necesitarlo** — grep del codebase 2026-12-08 PM: 3 callers productivos, los 3 usan `supabaseAdmin.rpc(...)` con service_role (`pages/api/auth/signup.ts:168`, `pages/api/auth/complete-registration.ts:122`, e2e test). Ningún caller legítimo usa anon ni authenticated. GRANT es residuo histórico (RPC migró a server-side, GRANT antiguo no se cerró). **Vector abierto**: atacante anónimo puede llamar `supabase.rpc('registrar_proveedor', {...})` desde cliente creando fila en `proveedores` sin `auth.users` matching + sin rate limit + sin Zod + sin email bienvenida → datos orfan en catálogo. Severidad media. **Fix propuesto** (entra al bloque SQL prod de #296 o sprint aparte, decisión PO): `REVOKE EXECUTE ON FUNCTION public.registrar_proveedor(uuid, text, text, text, text, text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;` (postgres + service_role conservan). Pre-requisito antes de ejecutar: smoke staging confirmando que signup real desde endpoint sigue funcionando.
+- **[asignado a doc Pendiente del PO · 2026-12-09 · espera GO del PO pre-apply] REVOKE-REGISTRAR-PROVEEDOR · `public.registrar_proveedor(...)` ejecutable por anon sin necesitarlo** — decisión PO 2026-12-09: SQL aparte del envío FIX-B, con P6.3, pendiente GO. **Doc Pendiente del PO**: [docs/sprints/revoke-registrar-proveedor-20261209.md](docs/sprints/revoke-registrar-proveedor-20261209.md). Signature exacta (11 args) + bloque SQL prod + rollback + smoke post-apply. Hallazgo P6.3b documentado: prod tiene `GRANT EXECUTE TO PUBLIC` (`=X/postgres`) que staging no tiene → el REVOKE prod cubre `PUBLIC + anon + authenticated`, el REVOKE staging solo `anon + authenticated`.
   - **`registrar_visita` descartado**: justificado anon (caller `lib/visitTracking.ts:60` es client-side desde navegador para visitantes anónimos). No tocar.
 
 **Estados posibles**: `abierto` · `asignado a <sprint/sweep>` · `en curso <sha>` · `cerrado <fecha> <sha>`.
@@ -117,7 +168,43 @@ Los 5 ítems siguientes fueron aceptados al BACKLOG formal pero sin fecha de eje
 
 Historia de por qué existe esta sección: durante el ciclo de 2 semanas de trabajo (producto-1 + zonab-1 + producto-2 + prelaunch-1 + auditoría + sweep #1), un pedido textual del PO del 31-jul quedó enterrado en la sección técnica de deuda P3 y no llegó a ejecutarse pese a 4 sprints + auditoría + sweep intermedios. La sección es el fix estructural para que eso no vuelva a pasar — pedidos del PO son prioridad por defecto sobre deuda técnica equivalente. La cláusula + verificación simétrica de arriba se agregaron tras la auditoría del 2026-08-18 que reveló 10 ítems adicionales con estado obsoleto (además de B1) — la sección al tope no sirve si sus estados mienten.
 
-- **[abierto · PENDIENTE GO PO · cola Bloque D item 8 · propuesta redactada 2026-12-07] LANDING-PROVEEDORES · Página `/publica` como landing dedicada a proveedores (destino de ads Meta/Google)** — hoy los ads aterrizan en home (habla a tutores) o `/register?rol=proveedor` (wizard sin contexto). Gap: landing propia con hero + beneficios + cómo funciona + FAQ + CTA al wizard con `?src=publica` para atribución. Propuesta completa en [docs/sprints/landing-proveedores-propuesta-20261207.md](docs/sprints/landing-proveedores-propuesta-20261207.md) con 7 secciones + SEO + OG tags + GA4/Pixel + estimación 1.5-2 días + opción de 3 fases (MVP sin FAQ/pixel → FAQ+pixel+OG → atribución post item 9 ORIGEN-REGISTROS). Decisión pendiente PO: GO scope completo o MVP fase 1; copy final; imagen hero; timing pre/post lanzamiento ads; interacción con item 9. Sin GO no se escribe código.
+- **[abierto · PR #311 vivo SIN GO · copy nuevo + diseño pedido PO 2026-12-09 PM] LANDING-PROVEEDORES · reescritura de `/publica` como landing de venta** — PR #311 (`publica-1`) hoy tiene hero + 4 beneficios + 3 pasos. El PO rechazó la versión actual: "poco vendedora, no destaca que es gratis ni lo que el proveedor recibe". Copy nuevo completo + diseño de página de venta cálida entregado en el mismo turno.
+
+  **Copy del PO (verbatim)**:
+  - **Hero** · H1: "Consigue más clientes para tu servicio de mascotas. Gratis." · Bajada: "Publica tu servicio en minutos y recibe solicitudes de tutores de tu comuna. Sin costo de inscripción y sin comisión: lo que cobras es tuyo." · Botón: "Publicar mi servicio gratis" · Franja: "Gratis · Sin comisión · Publicas en minutos" · Imagen: captura real del panel del proveedor (agenda/estadísticas) o de una ficha real, no ilustración genérica.
+  - **6 beneficios** (ícono Lucide + copy): (1) Clientes sin pagar publicidad (2) Agenda incluida (3) Chat con tus clientes (4) Estadísticas de tu ficha (5) Reseñas que te recomiendan (6) Perfil propio para compartir.
+  - **Cómo funciona**: mantener los 3 pasos (te registras / publicas / recibes), cada uno con **captura real** pequeña.
+  - **FAQ 4**: ¿gratis? / ¿cómo pagan? / ¿qué necesito? / ¿más de un servicio?
+  - **Cierre**: "Tu próximo cliente ya está buscando. Publica gratis hoy." + mismo botón.
+
+  **Diseño de venta (verbatim PO)**: hero con foto real grande (persona + mascota en situación de trabajo) + texto encima o al lado · 2-3 fotos intercaladas en la página de servicios distintos · capturas reales del producto en los beneficios (agenda/chat/estadísticas) desde cuenta QA staging sin PII · fotos banco gratuito con licencia (o proveedores con permiso escrito), sin IA, preferible persona no frontal, optimizadas, con alt, sin CLS, archivo de créditos · **2 candidatas por foto** antes de fijar · jerarquía tipográfica marcada (H1 grande, "Gratis" en color, bajada mediana, cuerpo cómodo móvil; propón escala móvil + escritorio) · secciones alternadas foto/texto con respiro, no grilla de tarjetas · botón principal grande color fuerte paleta, estado hover/active, repetido al final de cada sección, fijo abajo en móvil · franja confianza bajo hero (3 datos: Gratis · Sin comisión · Publicas en minutos).
+
+  **Iterable rápido (verbatim PO)**:
+  - Todo el contenido (textos + fotos + orden de secciones) en 1 archivo de configuración.
+  - Estilos clave (tamaños título, color/forma botón, espaciados) como variables en 1 solo lugar.
+  - PO va a pedir ajustes de fuentes/tamaños/botones → debe poder cambiarse en minutos sin tocar estructura.
+  - Entregar **2 variantes del hero** para elegir (foto de fondo con texto encima vs foto a un lado con texto al otro).
+
+  **Reglas (verbatim PO)**:
+  1. Antes de publicar cada beneficio, **verificar que la función existe y funciona hoy en prod** (chat, agenda por hora y por noche, recordatorio, estadísticas de visitas y contactos, reseñas, link para compartir, sello). Si alguna no está disponible para todos los proveedores → avisar + no prometerla.
+  2. No escribir "gratis para siempre". Sin testimonios ni cifras inventadas. Contador de profesionales sigue oculto.
+  3. Botón fijo abajo en móvil. Todos los botones llevan al registro de proveedor conservando `src` y utm.
+  4. Evento del pixel al tocar el botón, **solo con consentimiento**.
+  5. Preview en "Pendiente del PO", capturas 390 px + escritorio.
+
+  **Evidencia pedida**: preview abrible desde celular + capturas 390 px + capturas 1440 px + **Lighthouse móvil** de la página. A "Pendiente del PO".
+
+  **Pre-análisis auditor — verificación de los 6 beneficios (vive en prod HOY para todos los proveedores aprobados)**:
+  1. "Clientes sin pagar publicidad" → OK (RPC `buscar_servicios` + landings categoría + /explorar). ✅
+  2. "Agenda incluida (hora + noche + recordatorio)" → F1 (slots por hora) EN PROD + F2 (estadía por noche) EN PROD + cron recordatorio 24h EN PROD. ✅
+  3. "Chat con tus clientes" → `conversations` + `messages` EN PROD. ✅
+  4. "Estadísticas de tu ficha (visitas + contactos)" → verificar que esté habilitado para TODOS los proveedores aprobados (el panel hoy muestra métricas en dashboard proveedor). ✅ hoy, verificar antes de publicar landing.
+  5. "Reseñas que te recomiendan" → `evaluaciones` EN PROD con flow tutor post-servicio. ✅
+  6. "Perfil propio para compartir + sello Identidad verificada" → `/proveedor/[id]` EN PROD. Sello `verificacion_estado='aprobado'` activo. ✅
+
+  **Estado del PR #311**: push de contador oculto (`5e2ebd1`) aterrizado. La reescritura completa vuelve a aterrizar sobre `publica-1` en commits separados.
+
+  **Propuesta previa 2026-12-07** en [docs/sprints/landing-proveedores-propuesta-20261207.md](docs/sprints/landing-proveedores-propuesta-20261207.md) queda SUPERADA por este pedido nuevo del 2026-12-09 PM.
 
 - **[CERRADO 2026-11-10 · resuelto por watchdog fix #85 · ventana observación 5 días cero usuarios reales desconocidos] CUE-1 · Estado 2026-11-10 (prevalece sobre estados 2026-11-05 y 2026-09-25)**
   - **Sweep final de la ventana jueves 2026-11-05 15:40 CLT (deploy `72afefb`) → martes 2026-11-10**: 6 events `JAVASCRIPT-NEXTJS-7` (user_context_stuck) **todos `(no user)` anónimos** (navegación crawler/público) + 0 events `JAVASCRIPT-NEXTJS-5` (hydrate_exhausted). Buckets: 0 PO (aff2a90d/0c2ab509), 0 E2E, **0 usuarios reales desconocidos**. Método validado con positivo conocido (ventana 2026-11-03 → 2026-11-04 devuelve 6 events con `aada8faa` y otros — el 0 es real, no ausencia de medición).
