@@ -39,8 +39,6 @@ import {
     Cierre,
     Seo,
     LandingImages,
-    DEFAULT_HERO_VARIANT,
-    type HeroVariant,
     type Beneficio,
 } from '../lib/landingContent';
 import { META_PIXEL_ENABLED } from '../lib/metaPixel';
@@ -443,16 +441,14 @@ interface PublicaProps {
 export default function PublicaPage({ totalProveedores: _total }: PublicaProps) {
     const router = useRouter();
 
-    // Hero variant por query `?hero=A|B` — default A.
-    const heroVariant: HeroVariant = useMemo(() => {
-        const q = router.query.hero;
-        if (typeof q === 'string' && (q === 'A' || q === 'B')) return q;
-        return DEFAULT_HERO_VARIANT;
-    }, [router.query.hero]);
+    // Sprint hero-b-only (2026-12-10) — PO eligió hero B como único.
+    // HeroVariantA queda en el archivo como respaldo (función definida +
+    // import LandingImages.heroA sigue válido), pero cero render. Si el
+    // PO decide recuperarla, reactivar aquí con la lógica previa de
+    // query `?hero=A|B`.
+    const HeroComponent = HeroVariantB;
 
     const ctaHref = useMemo(() => buildCtaHref(router.query), [router.query]);
-
-    const HeroComponent = heroVariant === 'B' ? HeroVariantB : HeroVariantA;
 
     // Mantenemos el totalProveedores en getStaticProps por si el PO
     // quiere reactivar el chip ≥100 en el futuro; hoy no se renderiza
