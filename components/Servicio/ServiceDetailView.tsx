@@ -1026,6 +1026,15 @@ export default function ServiceDetailView({
                                     <MapPin size={14} className="text-slate-500" />
                                     {proveedor.comuna}
                                 </span>
+                                {/* Sprint COMUNA-ONLINE-FLAG (2026-12-10) —
+                                    chip etiqueta en la ficha del servicio
+                                    cuando el proveedor marcó atiende_online. */}
+                                {proveedor.atiende_online === true && (
+                                    <span className="inline-flex items-center gap-1.5 bg-accent-50 border border-accent-200 text-accent-700 font-medium px-2.5 py-0.5 rounded-full text-xs">
+                                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                                        Atiendo online o en todo Chile
+                                    </span>
+                                )}
                                 {totalReviews > 0 && (
                                     <span className="inline-flex items-center gap-1 text-slate-600">
                                         <Star size={14} className="text-accent-600 fill-accent-600" />
