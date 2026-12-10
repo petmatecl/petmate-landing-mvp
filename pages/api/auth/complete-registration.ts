@@ -4,6 +4,15 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { authLimiter } from '../../../lib/rateLimit';
 import { verifySession, maskUid } from '../../../lib/apiAuth';
+import { COMUNAS_CHILE } from '../../../lib/comunas';
+
+// Sprint COMUNA-STRICT (2026-12-10) — mismo refine que /api/auth/signup.
+// Comuna del proveedor debe ser miembro exacto de COMUNAS_CHILE. Vacío OK
+// (compat con cobertura nacional futura).
+const comunaStrictRefine = z.string().refine(
+    (v) => v === '' || COMUNAS_CHILE.includes(v),
+    { message: 'Comuna no válida: debe ser una comuna oficial de Chile.' }
+);
 
 /**
  * Sprint orphan-fix (2026-08-18) — endpoint idempotente para completar el
@@ -40,7 +49,7 @@ const completeSchema = z.discriminatedUnion('rol', [
         apellido_p: z.string().min(1).max(100),
         apellido_m: z.string().max(100).optional(),
         rut: z.string().min(3).max(12).optional(),
-        comuna: z.string().max(100).optional(),
+        comuna: comunaStrictRefine.optional(),
         tipo_entidad: z.enum(['persona_natural', 'empresa']).optional(),
         razon_social: z.string().max(200).optional(),
         rut_empresa: z.string().max(12).optional(),

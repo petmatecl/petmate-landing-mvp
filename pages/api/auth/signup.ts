@@ -5,6 +5,17 @@ import * as Sentry from '@sentry/nextjs';
 import { authLimiter } from '../../../lib/rateLimit';
 import { buildProtectionBypassHeaders } from '../../../lib/withProtectionBypass';
 import { z } from 'zod';
+import { COMUNAS_CHILE } from '../../../lib/comunas';
+
+// Sprint COMUNA-STRICT (2026-12-10) — comuna del proveedor debe ser miembro
+// exacto de COMUNAS_CHILE. Se preserva `optional()` para compat con rol=usuario
+// (donde comuna no aplica) y con el sprint futuro COMUNA-ONLINE-FLAG donde un
+// proveedor con cobertura nacional guardará `comuna=null`. Valores "texto libre"
+// como "Pte alto", "Santiago de Chile y online" son rechazados hard por Zod.
+const comunaStrictRefine = z.string().refine(
+  (v) => v === '' || COMUNAS_CHILE.includes(v),
+  { message: 'Comuna no válida: debe ser una comuna oficial de Chile.' }
+);
 
 const signupSchema = z.object({
   email: z.string().email().max(254),
@@ -15,7 +26,7 @@ const signupSchema = z.object({
   apellido_m: z.string().max(100).optional(),
   rut: z.string().min(3).max(12).optional(),
   // Provider-specific (optional)
-  comuna: z.string().max(100).optional(),
+  comuna: comunaStrictRefine.optional(),
   tipo_entidad: z.enum(['persona_natural', 'empresa']).optional(),
   razon_social: z.string().max(200).optional(),
   rut_empresa: z.string().max(12).optional(),
