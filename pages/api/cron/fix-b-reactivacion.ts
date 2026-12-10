@@ -9,70 +9,34 @@ import { render } from '@react-email/render';
 import { ReactivacionEmail } from '../../../components/Emails/ReactivacionEmail';
 
 /**
- * Sprint Fix B — correo de reactivación (2026-12-07, cola activa C3).
+ * Sprint Fix B — correo de reactivación. Actualizado 2026-12-09 al copy
+ * aprobado por PO (dispatch vespertino) con segmentación A/B.
  *
  * Diseño:
- *   - Query: proveedores con estado='aprobado' + auth.users.last_sign_in_at
- *     < now() - 30 días + proveedores.email_reactivacion_at IS NULL.
- *   - Idempotencia: por proveedor el email sale UNA sola vez (flag
- *     email_reactivacion_at al enviar). Re-envíos futuros requieren
- *     otra pieza del journey (sprint aparte).
- *   - Feature flag: `FIX_B_ENABLED` (server-only, NO prefijo
- *     NEXT_PUBLIC_ — el flag no debe quedar expuesto al bundle del
- *     cliente). Default 'false'. Mientras 'false': el endpoint
- *     responde `flag_off` sin tocar BD ni enviar. El PO lo pone
- *     'true' en Vercel env vars (scope Production) tras GO explícito
- *     post-review.
- *   - dryRun mode (?dryRun=1 default): corre SELECTs idénticos al modo
- *     real + retorna lista de candidatos enmascarados + count.
- *     NO llama resend.emails.send ni UPDATE. Útil para que el PO vea
- *     a cuántos afectaría antes de encender la flag.
- *   - Live mode (flag ON + dryRun=0): envía + UPDATE
- *     email_reactivacion_at.
+ *   - Query vía RPC `proveedores_candidatos_reactivacion(p_dias_antiguedad=14)`:
+ *     retorna proveedores aprobados con ≥14 días desde signup, sin servicios
+ *     activos, email_reactivacion_at IS NULL, agrupados por segmento:
+ *       - A: last_sign_in_at NOT NULL → ingresó alguna vez pero no publicó.
+ *       - B: last_sign_in_at IS NULL → nunca ingresó después del signup.
+ *   - Idempotencia: UPDATE email_reactivacion_at al enviar (un solo correo
+ *     por proveedor en este tramo del journey).
+ *   - Feature flag `FIX_B_ENABLED` (server-only, NO NEXT_PUBLIC_). Default
+ *     'false'. El PO lo pone 'true' en Vercel scope Production tras GO.
+ *   - dryRun mode (?dryRun=1): retorna lista enmascarada + conteo + breakdown
+ *     por segmento. Cero resend.emails.send, cero UPDATE.
+ *   - Live mode (flag ON + dryRun=0): envía con Reply-To contacto@pawnecta.com,
+ *     CTA /proveedor?abrirServicio=1&src=reactivacion_{a|b}, segmento B incluye
+ *     párrafo recuperar clave con link a /forgot-password (sin PII en URL).
  *
- * PRECONDICIÓN SQL (ejecuta el PO antes del primer live run):
+ * PRECONDICIÓN SQL (migration 20261208 — aplicar antes del primer live):
+ *   - ALTER proveedores ADD COLUMN email_reactivacion_at timestamptz.
+ *   - CREATE OR REPLACE RPC proveedores_candidatos_reactivacion(integer, integer)
+ *     con search_path=public,auth + REVOKE PUBLIC/anon/authenticated + GRANT
+ *     service_role (SECURITY DEFINER).
+ *   - Ver migrations/20261208_fix_b_reactivacion_column_rpc.sql.
  *
- *   ALTER TABLE proveedores
- *     ADD COLUMN IF NOT EXISTS email_reactivacion_at timestamptz;
- *
- *   -- RPC que cruza auth.users.last_sign_in_at con proveedores (el
- *   -- schema auth NO es accesible vía REST, por eso un RPC SECURITY
- *   -- DEFINER con SET search_path TO 'public, auth' + GRANT EXECUTE
- *   -- a service_role).
- *   CREATE OR REPLACE FUNCTION public.proveedores_candidatos_reactivacion(
- *     p_dias_inactivo integer DEFAULT 30,
- *     p_limit integer DEFAULT 30
- *   )
- *   RETURNS TABLE (
- *     id uuid, auth_user_id uuid, nombre text, email text,
- *     last_sign_in_at timestamptz, dias_inactivo integer
- *   )
- *   LANGUAGE plpgsql
- *   SECURITY DEFINER
- *   SET search_path TO 'public, auth'
- *   AS $$
- *   BEGIN
- *     RETURN QUERY
- *     SELECT
- *       p.id, p.auth_user_id, p.nombre, u.email,
- *       u.last_sign_in_at,
- *       GREATEST(0, EXTRACT(DAY FROM (now() - u.last_sign_in_at)))::integer AS dias_inactivo
- *     FROM public.proveedores p
- *     JOIN auth.users u ON u.id = p.auth_user_id
- *     WHERE p.estado = 'aprobado'
- *       AND p.email_reactivacion_at IS NULL
- *       AND u.last_sign_in_at IS NOT NULL
- *       AND u.last_sign_in_at < now() - (p_dias_inactivo || ' days')::interval
- *     ORDER BY u.last_sign_in_at ASC
- *     LIMIT p_limit;
- *   END; $$;
- *
- *   GRANT EXECUTE ON FUNCTION public.proveedores_candidatos_reactivacion(integer, integer)
- *     TO service_role;
- *
- * Schedule: pendiente agregar a vercel.json cuando el PO encienda la
- * flag. Propuesta inicial: `0 14 * * 1` (lunes 14:00 UTC = 11:00 CLT
- * — ventana laboral, no spam fin de semana).
+ * Schedule: pendiente agregar a vercel.json cuando el PO encienda. Alternativa:
+ * disparo único manual con GO explícito del PO.
  */
 
 const FIX_B_ENABLED = process.env.FIX_B_ENABLED === 'true';
@@ -128,7 +92,7 @@ async function handler(
         // cron semanal da ventana ancha).
         const { data: candidatos, error: rpcErr } = await supabaseAdmin.rpc(
             'proveedores_candidatos_reactivacion',
-            { p_dias_inactivo: 30, p_limit: 30 }
+            { p_dias_antiguedad: 14, p_limit: 30 }
         );
         if (rpcErr) throw rpcErr;
 
@@ -137,20 +101,27 @@ async function handler(
             auth_user_id: string;
             nombre: string;
             email: string;
-            last_sign_in_at: string;
-            dias_inactivo: number;
+            last_sign_in_at: string | null;
+            segmento: 'A' | 'B';
+            dias_desde_signup: number;
         }>;
 
-        // Modo dryRun: devolver lista enmascarada + conteo, cero envío.
+        // Modo dryRun: devolver lista enmascarada + conteo + breakdown por segmento, cero envío.
         if (isDryRun) {
             const enmascarados = lista.map(c => ({
                 nombre: c.nombre,
                 email: maskEmailLocal(c.email),
-                dias_inactivo: c.dias_inactivo,
+                segmento: c.segmento,
+                dias_desde_signup: c.dias_desde_signup,
             }));
+            const porSegmento = {
+                A: lista.filter(c => c.segmento === 'A').length,
+                B: lista.filter(c => c.segmento === 'B').length,
+            };
             await ctx.recordEnd('success', {
                 mode: 'dryRun',
                 count: lista.length,
+                por_segmento: porSegmento,
                 flag_enabled: FIX_B_ENABLED,
             });
             return res.status(200).json({
@@ -158,6 +129,7 @@ async function handler(
                 mode: 'dryRun',
                 flag_enabled: FIX_B_ENABLED,
                 count: lista.length,
+                por_segmento: porSegmento,
                 candidatos: enmascarados,
             });
         }
@@ -174,21 +146,25 @@ async function handler(
                 const unsubscribeUrl = unsubToken
                     ? `${siteUrl}/api/unsubscribe?token=${unsubToken}`
                     : undefined;
-                const panelUrl = `${siteUrl}/proveedor`;
+                const srcSuffix = c.segmento.toLowerCase();
+                const panelUrl = `${siteUrl}/proveedor?abrirServicio=1&src=reactivacion_${srcSuffix}`;
+                const recuperarUrl = `${siteUrl}/forgot-password`;
 
                 const html = await render(
                     ReactivacionEmail({
                         nombre: c.nombre,
-                        diasInactivo: c.dias_inactivo,
+                        segmento: c.segmento,
                         panelUrl,
+                        recuperarUrl,
                         unsubscribeUrl,
                     })
                 );
 
                 const { error: sendErr } = await resend.emails.send({
                     from: 'Pawnecta <noreply@send.pawnecta.com>',
+                    replyTo: 'contacto@pawnecta.com',
                     to: c.email,
-                    subject: `${c.nombre}, tu perfil de Pawnecta te espera`,
+                    subject: `${c.nombre}, tu perfil en Pawnecta está listo. Solo falta tu servicio`,
                     html,
                 });
                 if (sendErr) {
@@ -207,8 +183,12 @@ async function handler(
             }
         }
 
-        await ctx.recordEnd('success', { mode: 'live', sent, errors, candidatos_total: lista.length });
-        return res.status(200).json({ ok: true, mode: 'live', sent, errors, candidatos_total: lista.length });
+        const porSegmentoLive = {
+            A: lista.filter(c => c.segmento === 'A').length,
+            B: lista.filter(c => c.segmento === 'B').length,
+        };
+        await ctx.recordEnd('success', { mode: 'live', sent, errors, candidatos_total: lista.length, por_segmento: porSegmentoLive });
+        return res.status(200).json({ ok: true, mode: 'live', sent, errors, candidatos_total: lista.length, por_segmento: porSegmentoLive });
     } catch (err) {
         await ctx.recordEnd('error', { reason: 'catch_outer', message: (err as Error).message });
         return res.status(500).json({ error: (err as Error).message });
