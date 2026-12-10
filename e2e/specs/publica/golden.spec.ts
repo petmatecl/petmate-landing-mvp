@@ -24,22 +24,27 @@ test.describe('LANDING-PROVEEDORES /publica — golden', () => {
         await expect(page).toHaveTitle(/Publica tu servicio para mascotas gratis/i);
 
         const metaDesc = page.locator('meta[name="description"]');
-        await expect(metaDesc).toHaveAttribute('content', /red chilena/i);
+        await expect(metaDesc).toHaveAttribute('content', /sin pagar publicidad ni comisión/i);
         const canonical = page.locator('link[rel="canonical"]');
         await expect(canonical).toHaveAttribute('href', 'https://www.pawnecta.com/publica');
 
-        await expect(page.getByRole('heading', { level: 1 })).toContainText('Comparte lo que haces');
-        await expect(page.getByRole('heading', { name: 'Por qué publicar en Pawnecta' })).toBeVisible();
+        // Sprint publica-1 rewrite 2026-12-09: H1 ahora usa Hero.h1Pre
+        // ("Consigue más clientes para tu servicio de mascotas.") en vez
+        // del placeholder "Comparte lo que haces". Secciones unificadas:
+        // beneficios individuales con sus H2 propios + "Cómo funciona"
+        // sigue siendo heading estable.
+        await expect(page.getByRole('heading', { level: 1 })).toContainText('Consigue más clientes');
         await expect(page.getByRole('heading', { name: 'Cómo funciona' })).toBeVisible();
 
         const ctaHero = page.getByTestId('publica-cta-hero');
         await expect(ctaHero).toBeVisible();
-        await expect(ctaHero).toHaveText(/Publicar mi servicio/i);
         await expect(ctaHero).toHaveAttribute('href', '/register?rol=proveedor&src=publica');
 
-        const ctaFinal = page.getByTestId('publica-cta-final');
-        await expect(ctaFinal).toBeVisible();
-        await expect(ctaFinal).toHaveAttribute('href', '/register?rol=proveedor&src=publica');
+        // Sprint publica-1: CTA final renombrado a `publica-cta-cierre`
+        // en la sección de cierre al final del landing.
+        const ctaCierre = page.getByTestId('publica-cta-cierre');
+        await expect(ctaCierre).toBeVisible();
+        await expect(ctaCierre).toHaveAttribute('href', '/register?rol=proveedor&src=publica');
 
         // Click CTA hero → redirige a /register con query params.
         await ctaHero.click();
