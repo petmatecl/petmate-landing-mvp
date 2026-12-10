@@ -41,6 +41,10 @@ export interface LandingImage {
     // `public/landing/CREDITS.md`, no en la página.
     fuente?: string;
     licencia?: string;
+    // Sprint landing-captures Phase 1 (2026-12-10) — marca una imagen
+    // como captura real del producto con datos ficticios seed. La
+    // página renderiza "Imágenes referenciales" debajo. Decisión PO.
+    isCapture?: boolean;
 }
 
 export const LandingImages: Record<string, LandingImage> = {
@@ -67,18 +71,18 @@ export const LandingImages: Record<string, LandingImage> = {
         alt: 'Captura real del panel de solicitudes del proveedor con reservas pendientes',
         fuente: 'Captura propia staging Pawnecta — cuenta QA, datos ficticios',
         licencia: 'Propia',
+        isCapture: true,
     },
     seccion3_chat: {
         src: '/landing/seccion3-chat.webp',
         alt: 'Captura real del chat entre proveedor y tutor coordinando una reserva',
         fuente: 'Captura propia staging Pawnecta — cuenta QA, mensajes ficticios',
         licencia: 'Propia',
+        isCapture: true,
     },
     seccion4_stats: {
-        src: '/landing/seccion4-stats.webp',
-        alt: 'Captura real del panel de estadísticas del proveedor con vistas, mensajes, contactos y rating',
-        fuente: 'Captura propia staging Pawnecta — cuenta QA, datos ficticios',
-        licencia: 'Propia',
+        src: null,
+        alt: 'Captura real de estadísticas de la ficha: visitas y contactos recibidos',
     },
     seccion5_resenas: {
         src: null,
