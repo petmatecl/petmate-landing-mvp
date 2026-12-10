@@ -225,7 +225,7 @@ export const Faq: FaqItem[] = [
         a: 'Sí. Publicar no tiene costo y no cobraremos comisión por reserva.',
     },
     {
-        q: '¿Cómo gana plata Pawnecta?',
+        q: '¿Cómo se va a financiar Pawnecta?',
         a: 'Pawnecta no cobra comisión ni participa de tus pagos. Nos financiaremos con publicidad de marcas relacionadas con mascotas y con opciones voluntarias para destacar tu ficha. Publicar y recibir clientes seguirá siendo gratis.',
     },
     {
