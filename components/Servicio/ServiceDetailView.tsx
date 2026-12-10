@@ -265,11 +265,35 @@ export default function ServiceDetailView({
     // evento con referrer/metadata para métricas — distinto del contador).
     React.useEffect(() => {
         if (isExample || !service?.id) return;
-        void supabase.from('eventos_tracking').insert({
+        // Sprint eventos-fix (2026-12-10) — PostgrestBuilder es un thenable:
+        // `void supabase.from(...).insert({...})` crea el builder y lo descarta
+        // sin llamar `.then()`, por lo que el fetch NUNCA se dispara (verificado
+        // leyendo node_modules/@supabase/postgrest-js/dist/cjs/PostgrestBuilder.js:72
+        // + Network tab prod anon: cero POST a /rest/v1/eventos_tracking).
+        // Fix: .then() con handler real activa el thenable + loguea errores
+        // (consola + Sentry). El silencio es lo que ocultó este bug meses.
+        supabase.from('eventos_tracking').insert({
             tipo: 'vista_servicio',
             servicio_id: service.id,
             metadata: { source: typeof document !== 'undefined' ? document.referrer : '' },
-        });
+        }).then(
+            ({ error }) => {
+                if (error) {
+                    console.warn('[eventos_tracking] vista_servicio insert failed:', error.message);
+                    Sentry.captureMessage('eventos_tracking vista_servicio insert failed', {
+                        level: 'warning',
+                        tags: { subsystem: 'eventos_tracking', tipo: 'vista_servicio' },
+                        extra: { code: error.code, message: error.message, hint: error.hint },
+                    });
+                }
+            },
+            (networkErr) => {
+                console.warn('[eventos_tracking] vista_servicio network error:', networkErr);
+                Sentry.captureException(networkErr, {
+                    tags: { subsystem: 'eventos_tracking', tipo: 'vista_servicio' },
+                });
+            },
+        );
     }, [isExample, service?.id]);
 
     // Derived state
@@ -347,12 +371,32 @@ export default function ServiceDetailView({
         try {
             const userId = session.user.id;
 
-            // Registrar evento click_chat
-            void supabase.from('eventos_tracking').insert({
+            // Registrar evento click_chat — Sprint eventos-fix (2026-12-10):
+            // .then() con handler real activa el thenable + loguea errores.
+            // El `void` previo descartaba el builder sin activarlo. Ver
+            // vista_servicio arriba.
+            supabase.from('eventos_tracking').insert({
                 tipo: 'click_chat',
                 user_id: userId,
                 servicio_id: service.id,
-            });
+            }).then(
+                ({ error }) => {
+                    if (error) {
+                        console.warn('[eventos_tracking] click_chat insert failed:', error.message);
+                        Sentry.captureMessage('eventos_tracking click_chat insert failed', {
+                            level: 'warning',
+                            tags: { subsystem: 'eventos_tracking', tipo: 'click_chat' },
+                            extra: { code: error.code, message: error.message, hint: error.hint },
+                        });
+                    }
+                },
+                (networkErr) => {
+                    console.warn('[eventos_tracking] click_chat network error:', networkErr);
+                    Sentry.captureException(networkErr, {
+                        tags: { subsystem: 'eventos_tracking', tipo: 'click_chat' },
+                    });
+                },
+            );
 
             // Sprint CHAT-LAZY-CREATE (2026-11-23) — refactor: el click NO
             // crea conv. Lookup existente; si hay, abre directo. Si no hay,
@@ -419,12 +463,32 @@ export default function ServiceDetailView({
             return;
         }
         if (!proveedor.telefono) return;
-        void supabase.from('eventos_tracking').insert({
+        // Sprint eventos-fix (2026-12-10) — .then() con handler real activa
+        // el thenable + loguea errores. El `void` previo descartaba el
+        // builder sin activarlo. Ver vista_servicio arriba.
+        supabase.from('eventos_tracking').insert({
             tipo: 'click_whatsapp',
             servicio_id: service.id,
             user_id: session.user.id,
             metadata: { proveedor_id: proveedor.id },
-        });
+        }).then(
+            ({ error }) => {
+                if (error) {
+                    console.warn('[eventos_tracking] click_whatsapp insert failed:', error.message);
+                    Sentry.captureMessage('eventos_tracking click_whatsapp insert failed', {
+                        level: 'warning',
+                        tags: { subsystem: 'eventos_tracking', tipo: 'click_whatsapp' },
+                        extra: { code: error.code, message: error.message, hint: error.hint },
+                    });
+                }
+            },
+            (networkErr) => {
+                console.warn('[eventos_tracking] click_whatsapp network error:', networkErr);
+                Sentry.captureException(networkErr, {
+                    tags: { subsystem: 'eventos_tracking', tipo: 'click_whatsapp' },
+                });
+            },
+        );
         trackContacto('whatsapp');
         const phone = proveedor.telefono.replace(/\D/g, '');
         const text = encodeURIComponent(`Hola ${displayNameOf(proveedor)}, te contacto desde Pawnecta por tu servicio de "${service.titulo}".`);
