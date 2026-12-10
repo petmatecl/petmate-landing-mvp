@@ -592,10 +592,10 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
                   + tooltip. Mobile + desktop: queda bajo el buscador sin
                   empujar las categorías. */}
               <p
-                className="mt-1.5 flex items-center justify-center lg:justify-start gap-1.5 text-xs text-slate-500"
+                className="mt-2 flex items-center justify-center lg:justify-start gap-2 text-sm text-slate-500"
                 title="Sin comisiones: el precio lo acuerdas directo con quien presta el servicio."
               >
-                <Check size={13} className="text-accent-600 shrink-0" aria-hidden="true" />
+                <Check size={16} className="text-accent-600 shrink-0" aria-hidden="true" />
                 Gratis para tutores y proveedores · Sin comisiones
               </p>
             </div>
