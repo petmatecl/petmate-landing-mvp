@@ -63,16 +63,22 @@ export const LandingImages: Record<string, LandingImage> = {
         licencia: 'Unsplash License',
     },
     seccion2_agenda: {
-        src: null,
-        alt: 'Captura real del panel de agenda del proveedor con horarios configurados',
+        src: '/landing/seccion2-agenda.webp',
+        alt: 'Captura real del panel de solicitudes del proveedor con reservas pendientes',
+        fuente: 'Captura propia staging Pawnecta — cuenta QA, datos ficticios',
+        licencia: 'Propia',
     },
     seccion3_chat: {
-        src: null,
-        alt: 'Captura real del chat interno entre proveedor y tutor coordinando una reserva',
+        src: '/landing/seccion3-chat.webp',
+        alt: 'Captura real del chat entre proveedor y tutor coordinando una reserva',
+        fuente: 'Captura propia staging Pawnecta — cuenta QA, mensajes ficticios',
+        licencia: 'Propia',
     },
     seccion4_stats: {
-        src: null,
-        alt: 'Captura real de estadísticas de la ficha: visitas y contactos recibidos',
+        src: '/landing/seccion4-stats.webp',
+        alt: 'Captura real del panel de estadísticas del proveedor con vistas, mensajes, contactos y rating',
+        fuente: 'Captura propia staging Pawnecta — cuenta QA, datos ficticios',
+        licencia: 'Propia',
     },
     seccion5_resenas: {
         src: null,
