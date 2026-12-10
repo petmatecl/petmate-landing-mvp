@@ -78,15 +78,9 @@ Contexto: captura de las métricas del proveedor en dashboard (visitas + contact
 - **Candidata 1**: captura Playwright del dashboard proveedor staging.
 - **Candidata 2**: (misma captura con rango temporal distinto).
 
-### 7. seccion5_resenas — "Reseñas que te recomiendan" — PINNED (servicio variedad)
+### 7. seccion5_resenas — "Reseñas que te recomiendan" — PLACEHOLDER
 
-- **Archivo**: `public/landing/seccion2-traslado.webp` (51.9 KB, 1200x900 webp q80).
-- **Fuente**: https://www.pexels.com/photo/dog-on-the-backseat-in-the-car-9217953/
-- **Autor**: Mau Torres V (@mauroignaciotorres).
-- **Licencia**: Pexels License (uso comercial libre).
-- **Fecha consulta**: 2026-12-10.
-- **Verificación visual**: perro grande (parece mastín/boxer) asomándose desde el baúl de un auto con equipaje visible abajo; SIN persona; perro real; cero logos/marcas.
-- **Nota**: slot "seccion5_resenas" del componente, foto reasignada a servicio "traslado" (segundo del par de 2 servicios variedad pedidos por PO). El beneficio textual "Reseñas que te recomiendan" en la landing queda; la foto ilustra la diversidad de servicios, no el beneficio específico.
+Esperando captura real de reseñas desde ficha staging (sub-sprint siguiente). La foto de traslado quedó descartada de la landing por regla PO 2026-12-10: "cada foto debe ir en una sección con la que tenga relación. Si reseñas no tiene una foto que calce, mejor deja ahí el fondo de color." Traslado se reserva para HOME-MOVIL-V2 categoría "Traslado" (ahí sí calza semánticamente).
 
 ### 8. seccion6_perfil — "Perfil propio para compartir"
 

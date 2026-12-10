@@ -75,10 +75,8 @@ export const LandingImages: Record<string, LandingImage> = {
         alt: 'Captura real de estadísticas de la ficha: visitas y contactos recibidos',
     },
     seccion5_resenas: {
-        src: '/landing/seccion2-traslado.webp',
-        alt: 'Perro grande asomándose desde el baúl de un auto, listo para un traslado',
-        fuente: 'Pexels — Mau Torres V, https://www.pexels.com/photo/9217953/',
-        licencia: 'Pexels License (uso comercial libre)',
+        src: null,
+        alt: 'Captura real de reseñas publicadas en una ficha de proveedor',
     },
     seccion6_perfil: {
         src: null,
