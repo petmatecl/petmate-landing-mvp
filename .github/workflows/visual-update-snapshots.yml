@@ -177,16 +177,27 @@ jobs:
         # step falla loud → workflow rojo → nadie commitea PNG falsas.
         #
         # Threshold: el spec tiene ~14 tests entre viewports. Pedimos al
-        # menos 10 passed y menos de 3 did_not_run (margen para skips
+        # menos 8 passed y menos de 3 did_not_run (margen para skips
         # legítimos de baselineMissing durante bootstrap).
+        #
+        # Sprint home-gratis-de (2026-12-10) — threshold bajado de 10 a 8.
+        # Motivo: 4 grupos de test.fixme permanente × 2 viewports = 8 test
+        # instances skipped en el spec (ficha de servicio · panel proveedor ·
+        # panel admin · mis-reservas — ver e2e/specs/visual/paginas-clave.spec.ts
+        # L312, L387, L394, L420). Máximo pasable hoy = 6 specs activos + 2
+        # setup auth (proveedor + tutor) = 8. Threshold previo 10 era
+        # inalcanzable estructuralmente.
+        #
+        # TODO revertir a 10 cuando 2+ fixmes se estabilicen (ficha es la
+        # próxima candidata — ver backlog "visual-ficha-estabilizar").
         run: |
           PASSED=$(grep -oE '^\s+[0-9]+\s+passed' /tmp/playwright-out.log | head -1 | grep -oE '[0-9]+' || echo "0")
           DID_NOT_RUN=$(grep -oE '^\s+[0-9]+\s+did not run' /tmp/playwright-out.log | head -1 | grep -oE '[0-9]+' || echo "0")
           FAILED=$(grep -oE '^\s+[0-9]+\s+failed' /tmp/playwright-out.log | head -1 | grep -oE '[0-9]+' || echo "0")
           echo "=== Resumen: passed=$PASSED failed=$FAILED did_not_run=$DID_NOT_RUN ==="
-          if [ "$PASSED" -lt 10 ] || [ "$DID_NOT_RUN" -ge 3 ]; then
+          if [ "$PASSED" -lt 8 ] || [ "$DID_NOT_RUN" -ge 3 ]; then
             echo "FAIL: setup o specs no corrieron suficientes tests."
-            echo "  passed=$PASSED (mín 10), did_not_run=$DID_NOT_RUN (máx 2)"
+            echo "  passed=$PASSED (mín 8), did_not_run=$DID_NOT_RUN (máx 2)"
             echo "=== Últimas 40 líneas del log de Playwright ==="
             tail -40 /tmp/playwright-out.log
             exit 1
