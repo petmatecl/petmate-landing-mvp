@@ -22,6 +22,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
     Megaphone, CalendarCheck2, MessageSquare, LineChart, Star, Share2,
     UserPlus, ListChecks, Inbox,
+    Compass, TrendingUp, Store,
 } from 'lucide-react';
 
 export type HeroVariant = 'A' | 'B';
@@ -147,6 +148,38 @@ export const Beneficios: Beneficio[] = [
     },
 ];
 
+// ── ¿Por qué es gratis? (3 bloques + compromiso) ─────────────────────
+// Textos aprobados por PO 2026-12-09 vespertino. NO modificar sin GO:
+// cada palabra calzó con una decisión de modelo de negocio. Cero promesas,
+// plazos ni cifras.
+export interface PorQueGratisBloque {
+    icon: LucideIcon;
+    title: string;
+    body: string;
+}
+
+export const PorQueGratis = {
+    h2: '¿Por qué es gratis?',
+    bloques: [
+        {
+            icon: Compass,
+            title: 'Qué queremos ser',
+            body: 'La plataforma más completa de servicios para mascotas en Chile: un solo lugar donde los tutores encuentran y eligen con reseñas reales.',
+        },
+        {
+            icon: TrendingUp,
+            title: 'Por qué te conviene estar desde ahora',
+            body: 'Quienes llegan primero acumulan reseñas y visibilidad antes que el resto. Tu ficha empieza a trabajar por ti desde el primer día.',
+        },
+        {
+            icon: Store,
+            title: 'Cómo nos financiamos',
+            body: 'Con publicidad de marcas del rubro y con opciones de mayor visibilidad para quien las quiera. No cobramos comisión por tus clientes.',
+        },
+    ] satisfies PorQueGratisBloque[],
+    compromiso: 'Nuestro compromiso: publicar tu servicio y recibir clientes seguirá siendo gratis. Lo que sea pagado será siempre opcional.',
+} as const;
+
 // ── Cómo funciona (3 pasos) ──────────────────────────────────────────
 export interface Paso {
     icon: LucideIcon;
@@ -190,6 +223,10 @@ export const Faq: FaqItem[] = [
     {
         q: '¿De verdad es gratis?',
         a: 'Sí. Publicar no tiene costo y no cobramos comisión por reserva.',
+    },
+    {
+        q: '¿Cómo gana plata Pawnecta?',
+        a: 'Pawnecta no cobra comisión ni participa de tus pagos. Nos financiaremos con publicidad de marcas relacionadas con mascotas y con opciones voluntarias para destacar tu ficha. Publicar y recibir clientes seguirá siendo gratis.',
     },
     {
         q: '¿Cómo me pagan?',

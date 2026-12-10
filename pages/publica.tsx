@@ -33,6 +33,7 @@ import { LandingTokens } from '../lib/landingTokens';
 import {
     Hero,
     Beneficios,
+    PorQueGratis,
     Pasos,
     Faq,
     Cierre,
@@ -274,6 +275,48 @@ function BenefitRow({ beneficio, index, ctaHref }: { beneficio: Beneficio; index
     );
 }
 
+// ── Sección "¿Por qué es gratis?" (3 bloques + compromiso) ────────────
+// Copy aprobado PO 2026-12-09 vespertino. Cero promesas, plazos ni cifras.
+// Va DESPUÉS de los beneficios y ANTES de "Cómo funciona".
+
+function PorQueGratisSection() {
+    return (
+        <section className={`${LandingTokens.bg.base} ${LandingTokens.section.pad}`}>
+            <div className={LandingTokens.section.container}>
+                <h2 className={`${LandingTokens.typography.h2} ${LandingTokens.text.primary} text-center mb-10`}>
+                    {PorQueGratis.h2}
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 mb-10">
+                    {PorQueGratis.bloques.map((b) => {
+                        const Icon = b.icon;
+                        return (
+                            <div
+                                key={b.title}
+                                className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm"
+                            >
+                                <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent-50 text-accent-700 mb-4">
+                                    <Icon className="w-6 h-6" aria-hidden="true" />
+                                </div>
+                                <h3 className={`${LandingTokens.typography.h3} ${LandingTokens.text.primary} mb-2`}>
+                                    {b.title}
+                                </h3>
+                                <p className={`${LandingTokens.typography.bodySmall} ${LandingTokens.text.secondary}`}>
+                                    {b.body}
+                                </p>
+                            </div>
+                        );
+                    })}
+                </div>
+                <div className="bg-accent-50 border border-accent-200 rounded-2xl p-6 md:p-8 text-center">
+                    <p className={`${LandingTokens.typography.body} text-accent-900 font-medium`}>
+                        {PorQueGratis.compromiso}
+                    </p>
+                </div>
+            </div>
+        </section>
+    );
+}
+
 // ── Sección Cómo funciona (3 pasos) ───────────────────────────────────
 
 function ComoFunciona() {
@@ -459,6 +502,8 @@ export default function PublicaPage({ totalProveedores: _total }: PublicaProps) 
                 {Beneficios.map((b, i) => (
                     <BenefitRow key={b.title} beneficio={b} index={i} ctaHref={ctaHref} />
                 ))}
+
+                <PorQueGratisSection />
 
                 <ComoFunciona />
                 <FaqSection />
