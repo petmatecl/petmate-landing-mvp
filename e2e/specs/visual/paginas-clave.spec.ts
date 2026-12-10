@@ -260,7 +260,10 @@ test.describe('visual público', () => {
                 // Deuda: VIS-MASK-DATATESTID (BACKLOG) propone data-testid en
                 // vez de selectors Tailwind, aplicaría acá también.
                 const barraLocator = page.locator('div.flex.flex-col.sm\\:flex-row.items-start.sm\\:items-center.justify-between').first();
-                const gridLocator = page.locator('div.grid.gap-5.grid-cols-1.sm\\:grid-cols-2.xl\\:grid-cols-3').first();
+                // Sprint CARDS-MOVIL (2026-12-10) — selector actualizado tras
+                // cambio de grid-cols-1 sm:grid-cols-2 → grid-cols-2 (mobile 2
+                // cols) + gap-5 → gap-4 sm:gap-5. pages/explorar.tsx L1000.
+                const gridLocator = page.locator('div.grid.gap-4.grid-cols-2.xl\\:grid-cols-3').first();
                 // Sidebar filtros (desktop) + móvil mobile toggle de filtros:
                 // contiene counts dinámicos de categorías ("N resultados") y
                 // chips de filtro que varían con la data staging. Enmascarado
