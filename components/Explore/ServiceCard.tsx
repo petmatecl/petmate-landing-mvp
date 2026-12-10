@@ -113,120 +113,96 @@ interface Props {
  * <640px (< sm). Reset visual: sin caja (border/bg/padding), foto
  * cuadrada con esquinas redondeadas, solo corazón arriba-derecha
  * sobre la foto (sin chip de categoría ni rating sobre imagen), 4
- * ítems de texto debajo de la foto (título 2 líneas, categoría·comuna
- * en gris, precio "Desde", estrella+nota o "Nuevo"). Avatar + nombre
- * + vistas del proveedor VAN FUERA del área clickeable, debajo de la
- * tarjeta, por decisión PO. Los trust badges + chips de inclusiones
- * del desktop NO se renderizan acá — el detalle vive al entrar.
+ * ítems de texto debajo de la foto (título 2 líneas, categoría [·
+ * comuna si existe] en gris, precio "Desde", estrella+nota o "Nuevo").
+ *
+ * Fix PR #323 iter 2 (GO condicionado PO 2026-12-10):
+ *  1. Avatar + nombre proveedor + contador vistas REMOVIDOS por pedido PO
+ *     (iter 1 los tenía fuera del Link; ahora fuera del card entero).
+ *  2. onError sobre next/Image → fallback color+ícono cuando la imagen
+ *     se rompe (URL caída, 4xx/5xx). Igual que una card sin foto.
+ *  3. Si no hay proveedor_comuna, muestra solo categoría (sin "·" colgando).
+ *  4. Overlap feedback floating button se resuelve a nivel grid padre
+ *     (pb-24 sm:pb-0) en /explorar, /index, /[categoria], no acá.
  */
 function MobileServiceCard({ service }: Props) {
     const coverImage = service.fotos?.[0] || service.proveedor_foto || null;
     const FallbackIcon = SLUG_ICONS_FALLBACK[service.categoria_slug] ?? LayoutGrid;
     const fallbackColors = SLUG_FALLBACK_COLORS[service.categoria_slug] ?? SLUG_FALLBACK_FALLBACK;
     const hasReviews = (service.total_evaluaciones ?? 0) > 0;
+    const hasComuna = !!service.proveedor_comuna?.trim();
+
+    // Fix PR #323 iter 2 PO punto 2 — estado para fallback cuando onError
+    // del next/Image dispara. React re-render → mostramos div color+ícono.
+    const [imgError, setImgError] = React.useState(false);
+    const showFallback = !coverImage || imgError;
 
     return (
-        <div className="flex flex-col">
-            <Link
-                href={`/servicio/${service.servicio_id}`}
-                className="group block"
-            >
-                {/* Foto cuadrada con esquinas redondeadas. Si no hay foto,
-                    fondo de color por categoría + ícono grande. */}
-                <div className={`relative aspect-square w-full overflow-hidden rounded-xl ${coverImage ? 'bg-slate-100' : fallbackColors}`}>
-                    {coverImage ? (
-                        <Image
-                            src={coverImage}
-                            alt={service.titulo}
-                            fill
-                            sizes="(max-width: 640px) 50vw, 33vw"
-                            unoptimized={isPreOptimizedHost(coverImage)}
-                            className="object-cover"
-                        />
-                    ) : (
-                        <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
-                            <FallbackIcon size={48} strokeWidth={1.5} />
-                        </div>
-                    )}
-
-                    {/* Única superposición sobre la foto: corazón favorito
-                        arriba-derecha. NO va la etiqueta de categoría ni el
-                        chip de rating acá (decisión PO CARDS-MOVIL). */}
-                    <div className="absolute top-2 right-2 z-10 bg-white/90 rounded-full shadow-sm">
-                        <FavoritoButton
-                            entidad_tipo="servicio"
-                            entidad_id={service.servicio_id}
-                            contador_inicial={service.favoritos_total ?? 0}
-                            es_ejemplo={!!service.proveedor_es_ejemplo}
-                            variant="icon"
-                        />
-                    </div>
-                </div>
-
-                {/* 4 ítems de texto debajo de la foto. "mayúscula inicial solo
-                    visual" = `first-letter:uppercase` CSS pseudo (no muta la
-                    string). line-clamp-2 permite hasta 2 líneas. */}
-                <div className="pt-2 space-y-0.5">
-                    <h2
-                        title={service.titulo}
-                        className="text-sm font-medium text-slate-900 leading-snug line-clamp-2 first-letter:uppercase group-hover:text-accent-600 transition-colors"
-                    >
-                        {service.titulo}
-                    </h2>
-                    <p className="text-xs text-slate-500 truncate">
-                        {service.categoria_nombre} · {service.proveedor_comuna}
-                    </p>
-                    <p className="text-sm font-semibold text-slate-900">
-                        Desde ${service.precio_desde?.toLocaleString('es-CL')}
-                        <span className="text-xs font-normal text-slate-500"> / {service.unidad_precio}</span>
-                    </p>
-                    {hasReviews ? (
-                        <p className="text-xs text-slate-700 flex items-center gap-1">
-                            <Star size={12} className="fill-amber-400 text-amber-400 shrink-0" aria-hidden="true" />
-                            {Number(service.rating_promedio).toFixed(1)}
-                            <span className="text-slate-500 font-normal">({service.total_evaluaciones})</span>
-                        </p>
-                    ) : (
-                        <p className="text-xs text-slate-500">Nuevo</p>
-                    )}
-                </div>
-            </Link>
-
-            {/* FUERA de la tarjeta (por diseño PO): avatar + nombre
-                truncado + contador de vistas. Esto NO es parte del Link
-                clickeable del servicio — permite al usuario ver autor
-                sin invadir visualmente el área de la card. El avatar
-                usa <svg> fallback para la ausencia de foto, mismo patrón
-                que el DesktopServiceCard. */}
-            <div className="flex items-center gap-1.5 mt-1.5 text-xs text-slate-500">
-                <div className="w-5 h-5 rounded-full overflow-hidden bg-slate-200 shrink-0">
-                    {service.proveedor_foto ? (
-                        <Image
-                            src={service.proveedor_foto}
-                            alt={service.proveedor_nombre}
-                            width={20}
-                            height={20}
-                            unoptimized={isPreOptimizedHost(service.proveedor_foto)}
-                            className="w-full h-full object-cover"
-                        />
-                    ) : (
-                        <svg className="w-full h-full text-slate-500 p-0.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M24 20.993V24H0v-2.996A14.977 14.977 0 0112.004 15c4.904 0 9.26 2.354 11.996 5.993zM16.002 8.999a4 4 0 11-8 0 4 4 0 018 0z" />
-                        </svg>
-                    )}
-                </div>
-                <span className="truncate flex-1" title={service.proveedor_nombre}>
-                    {service.proveedor_nombre}
-                </span>
-                {(service.visitas_mes ?? 0) > 0 && (
-                    <VisitCounter
-                        total={service.visitas_total ?? 0}
-                        mes={service.visitas_mes ?? 0}
-                        variant="compact"
+        <Link
+            href={`/servicio/${service.servicio_id}`}
+            className="group block"
+        >
+            {/* Foto cuadrada con esquinas redondeadas. Si no hay foto O
+                la carga fall, fondo de color por categoría + ícono grande. */}
+            <div className={`relative aspect-square w-full overflow-hidden rounded-xl ${showFallback ? fallbackColors : 'bg-slate-100'}`}>
+                {!showFallback && coverImage ? (
+                    <Image
+                        src={coverImage}
+                        alt={service.titulo}
+                        fill
+                        sizes="(max-width: 640px) 50vw, 33vw"
+                        unoptimized={isPreOptimizedHost(coverImage)}
+                        className="object-cover"
+                        onError={() => setImgError(true)}
                     />
+                ) : (
+                    <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                        <FallbackIcon size={48} strokeWidth={1.5} />
+                    </div>
+                )}
+
+                {/* Única superposición sobre la foto: corazón favorito
+                    arriba-derecha. NO va la etiqueta de categoría ni el
+                    chip de rating acá (decisión PO CARDS-MOVIL). */}
+                <div className="absolute top-2 right-2 z-10 bg-white/90 rounded-full shadow-sm">
+                    <FavoritoButton
+                        entidad_tipo="servicio"
+                        entidad_id={service.servicio_id}
+                        contador_inicial={service.favoritos_total ?? 0}
+                        es_ejemplo={!!service.proveedor_es_ejemplo}
+                        variant="icon"
+                    />
+                </div>
+            </div>
+
+            {/* 4 ítems de texto debajo de la foto. "mayúscula inicial solo
+                visual" = `first-letter:uppercase` CSS pseudo (no muta la
+                string). line-clamp-2 permite hasta 2 líneas. */}
+            <div className="pt-2 space-y-0.5">
+                <h2
+                    title={service.titulo}
+                    className="text-sm font-medium text-slate-900 leading-snug line-clamp-2 first-letter:uppercase group-hover:text-accent-600 transition-colors"
+                >
+                    {service.titulo}
+                </h2>
+                <p className="text-xs text-slate-500 truncate">
+                    {service.categoria_nombre}{hasComuna ? ` · ${service.proveedor_comuna}` : ''}
+                </p>
+                <p className="text-sm font-semibold text-slate-900">
+                    Desde ${service.precio_desde?.toLocaleString('es-CL')}
+                    <span className="text-xs font-normal text-slate-500"> / {service.unidad_precio}</span>
+                </p>
+                {hasReviews ? (
+                    <p className="text-xs text-slate-700 flex items-center gap-1">
+                        <Star size={12} className="fill-amber-400 text-amber-400 shrink-0" aria-hidden="true" />
+                        {Number(service.rating_promedio).toFixed(1)}
+                        <span className="text-slate-500 font-normal">({service.total_evaluaciones})</span>
+                    </p>
+                ) : (
+                    <p className="text-xs text-slate-500">Nuevo</p>
                 )}
             </div>
-        </div>
+        </Link>
     );
 }
 
