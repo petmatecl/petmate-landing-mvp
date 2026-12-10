@@ -42,7 +42,7 @@ export default function PrimerServicioCTA({ onPublish }: Props) {
                     </li>
                     <li className="flex items-start gap-2">
                         <span className="text-accent-600 font-bold shrink-0">·</span>
-                        <span>No cobramos comisión; lo que cobras queda entre tú y el tutor.</span>
+                        <span>No cobraremos comisión; lo que cobras queda entre tú y el tutor.</span>
                     </li>
                     <li className="flex items-start gap-2">
                         <span className="text-accent-600 font-bold shrink-0">·</span>

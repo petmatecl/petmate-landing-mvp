@@ -173,8 +173,8 @@ export const PorQueGratis = {
         },
         {
             icon: Store,
-            title: 'Cómo nos financiamos',
-            body: 'Con publicidad de marcas del rubro y con opciones de mayor visibilidad para quien las quiera. No cobramos comisión por tus clientes.',
+            title: 'Cómo nos financiaremos',
+            body: 'Hoy no cobramos nada. Más adelante nos financiaremos con publicidad de marcas del rubro y con opciones de mayor visibilidad para quien las quiera. No cobraremos comisión por tus clientes.',
         },
     ] satisfies PorQueGratisBloque[],
     compromiso: 'Nuestro compromiso: publicar tu servicio y recibir clientes seguirá siendo gratis. Lo que sea pagado será siempre opcional.',
@@ -222,7 +222,7 @@ export interface FaqItem {
 export const Faq: FaqItem[] = [
     {
         q: '¿De verdad es gratis?',
-        a: 'Sí. Publicar no tiene costo y no cobramos comisión por reserva.',
+        a: 'Sí. Publicar no tiene costo y no cobraremos comisión por reserva.',
     },
     {
         q: '¿Cómo gana plata Pawnecta?',

@@ -868,7 +868,7 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
               {
                 Icon: BadgeCheck,
                 titulo: 'Sin comisión en el lanzamiento',
-                desc: 'No cobramos comisión; lo que acuerdas con el proveedor queda entre ustedes',
+                desc: 'No cobraremos comisión; lo que acuerdas con el proveedor queda entre ustedes',
               },
               {
                 Icon: MessageCircle,
