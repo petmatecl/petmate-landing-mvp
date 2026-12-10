@@ -89,8 +89,12 @@ export const LandingImages: Record<string, LandingImage> = {
         deviceType: 'desktop',
     },
     seccion4_stats: {
-        src: null,
-        alt: 'Captura real de estadísticas de la ficha: visitas y contactos recibidos',
+        src: '/landing/seccion4-stats.webp',
+        alt: 'Captura real del panel de estadísticas con 182 vistas, 28 clics WhatsApp, 12 contactos y rating 4.7',
+        fuente: 'Captura propia staging Pawnecta — proveedor demo "Daniela F." (non-admin), números creíbles seed',
+        licencia: 'Propia',
+        isCapture: true,
+        deviceType: 'desktop',
     },
     seccion5_resenas: {
         src: '/landing/seccion5-resenas.webp',

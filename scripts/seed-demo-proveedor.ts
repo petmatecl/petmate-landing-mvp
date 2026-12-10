@@ -180,6 +180,107 @@ async function ensureEvaluacion(proveedorId: string, servicioId: string, usuario
     if (error) throw error;
 }
 
+// Sprint HOME-MOVIL-V2 stats fix (2026-12-10) — números target creíbles
+// y coherentes entre sí para Daniela demo. Fórmula del dashboard:
+// conversion = contactos/vistas * 100%. Target: ~180 vistas 7d, ~25
+// whatsapp 30d, ~12 contactos 30d → conversión ≈ 6.7% (dígito único OK).
+const DEMO_STATS_TARGETS = {
+    VISTAS_7D: 182,
+    VISTAS_PREV_7D: 145,  // trend +25% semana (positive signal razonable)
+    WHATSAPP_30D: 28,
+    CONTACTOS_30D: 12,
+};
+
+async function seedDemoEventosTracking(servicioId: string) {
+    const now = Date.now();
+    const seedTag = 'seed-demo-stats-v1';
+
+    // 1. Vistas 7d (target 182) — distribuir aleatoriamente en últimos 7 días.
+    const { count: vExisting } = await admin
+        .from('eventos_tracking')
+        .select('id', { head: true, count: 'exact' })
+        .eq('tipo', 'vista_servicio')
+        .eq('servicio_id', servicioId)
+        .gte('created_at', new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString());
+    const vNeed = Math.max(0, DEMO_STATS_TARGETS.VISTAS_7D - (vExisting || 0));
+    if (vNeed > 0) {
+        const rows: any[] = [];
+        for (let i = 0; i < vNeed; i++) {
+            const daysAgo = Math.random() * 6.9;
+            rows.push({ tipo: 'vista_servicio', servicio_id: servicioId, metadata: { seed: seedTag }, created_at: new Date(now - daysAgo * 86400 * 1000).toISOString() });
+        }
+        for (let i = 0; i < rows.length; i += 50) {
+            await admin.from('eventos_tracking').insert(rows.slice(i, i + 50));
+        }
+        console.log(`  [vistas 7d] +${vNeed} seeded (target ${DEMO_STATS_TARGETS.VISTAS_7D})`);
+    } else console.log(`  [vistas 7d] skip (${vExisting} already present)`);
+
+    // 2. Vistas prev 7-14d (target 145) — para trend.
+    const { count: vPrevExisting } = await admin
+        .from('eventos_tracking')
+        .select('id', { head: true, count: 'exact' })
+        .eq('tipo', 'vista_servicio')
+        .eq('servicio_id', servicioId)
+        .gte('created_at', new Date(now - 14 * 86400 * 1000).toISOString())
+        .lt('created_at', new Date(now - 7 * 86400 * 1000).toISOString());
+    const vPrevNeed = Math.max(0, DEMO_STATS_TARGETS.VISTAS_PREV_7D - (vPrevExisting || 0));
+    if (vPrevNeed > 0) {
+        const rows: any[] = [];
+        for (let i = 0; i < vPrevNeed; i++) {
+            const daysAgo = 7 + Math.random() * 6.9;
+            rows.push({ tipo: 'vista_servicio', servicio_id: servicioId, metadata: { seed: seedTag }, created_at: new Date(now - daysAgo * 86400 * 1000).toISOString() });
+        }
+        for (let i = 0; i < rows.length; i += 50) {
+            await admin.from('eventos_tracking').insert(rows.slice(i, i + 50));
+        }
+        console.log(`  [vistas prev 7-14d] +${vPrevNeed} seeded`);
+    } else console.log(`  [vistas prev] skip (${vPrevExisting} already)`);
+
+    // 3. WhatsApp clicks 30d (target 28).
+    const { count: wpExisting } = await admin
+        .from('eventos_tracking')
+        .select('id', { head: true, count: 'exact' })
+        .eq('tipo', 'click_whatsapp')
+        .eq('servicio_id', servicioId)
+        .gte('created_at', new Date(now - 30 * 86400 * 1000).toISOString());
+    const wpNeed = Math.max(0, DEMO_STATS_TARGETS.WHATSAPP_30D - (wpExisting || 0));
+    if (wpNeed > 0) {
+        const rows: any[] = [];
+        for (let i = 0; i < wpNeed; i++) {
+            const daysAgo = Math.random() * 29;
+            rows.push({ tipo: 'click_whatsapp', servicio_id: servicioId, metadata: { seed: seedTag }, created_at: new Date(now - daysAgo * 86400 * 1000).toISOString() });
+        }
+        await admin.from('eventos_tracking').insert(rows);
+        console.log(`  [whatsapp 30d] +${wpNeed} seeded (target ${DEMO_STATS_TARGETS.WHATSAPP_30D})`);
+    } else console.log(`  [whatsapp] skip (${wpExisting})`);
+}
+
+async function seedDemoContactos(proveedorId: string, servicioId: string, tutorAuthId: string) {
+    const now = Date.now();
+    const canales = ['mensaje', 'whatsapp', 'llamada', 'email_copiado'];
+    const { count: existing } = await admin
+        .from('contactos')
+        .select('id', { head: true, count: 'exact' })
+        .eq('proveedor_id', proveedorId)
+        .gte('created_at', new Date(now - 30 * 86400 * 1000).toISOString());
+    const need = Math.max(0, DEMO_STATS_TARGETS.CONTACTOS_30D - (existing || 0));
+    if (need > 0) {
+        const rows: any[] = [];
+        for (let i = 0; i < need; i++) {
+            const daysAgo = Math.random() * 29;
+            rows.push({
+                proveedor_id: proveedorId,
+                servicio_id: servicioId,
+                auth_user_id: tutorAuthId,
+                canal: canales[i % canales.length],
+                created_at: new Date(now - daysAgo * 86400 * 1000).toISOString(),
+            });
+        }
+        await admin.from('contactos').insert(rows);
+        console.log(`  [contactos 30d] +${need} seeded (target ${DEMO_STATS_TARGETS.CONTACTOS_30D})`);
+    } else console.log(`  [contactos] skip (${existing})`);
+}
+
 async function main() {
     console.log(`→ ${SUPABASE_URL}\n`);
     console.log('== Demo proveedor ==');
@@ -196,12 +297,18 @@ async function main() {
     console.log(`  servicio 2 = ${svc2} (${DEMO_SERVICIOS[1].titulo})`);
 
     console.log('\n== Reseñas (3 tutores ficticios) ==');
+    const tutoresAuth: string[] = [];
     for (const r of TUTORES_FICTICIOS_RESENAS) {
         const tutAuthId = await ensureAuthUser(r.email, r.password);
+        tutoresAuth.push(tutAuthId);
         const tutUsrId = await ensureUsuarioBuscador(tutAuthId, r.nombre);
         await ensureEvaluacion(provId, svc1, tutAuthId, r.rating, r.comentario, r.nombre);
         console.log(`  ${r.nombre} (${r.rating}★) → OK  (usuario_buscador.id=${tutUsrId})`);
     }
+
+    console.log('\n== Stats (creíbles coherentes PO 2026-12-10) ==');
+    await seedDemoEventosTracking(svc1);
+    await seedDemoContactos(provId, svc1, tutoresAuth[0]);
 
     console.log(`\n✓ Demo proveedor listo. Login:`);
     console.log(`  email:    ${DEMO.email}`);
