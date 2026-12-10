@@ -360,6 +360,16 @@ export default function RegisterWizard() {
         showError('Por favor completa los campos obligatorios (Comuna).');
         return;
       }
+      // Sprint COMUNA-STRICT (2026-12-10) — must-match contra la lista oficial.
+      // El combobox del typeahead sugiere, pero no fuerza selección. Si el user
+      // deja texto libre que no coincide con COMUNAS_CHILE, bloqueamos el submit
+      // con mensaje accionable. Defensa en profundidad server-side: signup.ts +
+      // complete-registration.ts rechazan con Zod refine en caso que un client
+      // viejo o modificado mande texto libre.
+      if (!COMUNAS_CHILE.includes(comunaQuery.trim())) {
+        showError('Elige una comuna de la lista. Empieza a escribir y selecciona una sugerencia.');
+        return;
+      }
       // Sprint orphan-fix (2026-08-18) — validación del mínimo 50 caracteres
       // en la descripción. Antes se anunciaba "Mínimo 50 caracteres" en la
       // ayuda pero no se enforceaba — el campo submitteaba con 33/500 sin
