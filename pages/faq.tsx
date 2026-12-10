@@ -8,6 +8,10 @@ const faqs = [
         answer: "No. Puedes explorar todos los servicios y perfiles sin registrarte. Solo necesitas una cuenta cuando quieras contactar a un proveedor o dejar una evaluación."
     },
     {
+        question: "¿Usar Pawnecta tiene costo?",
+        answer: "No. Buscar, contactar y reservar es gratis. Solo pagas el servicio, directo a quien lo presta."
+    },
+    {
         question: "¿Cómo sé que los proveedores son de confianza?",
         answer: "Los proveedores pueden verificar su identidad subiendo su RUT y foto de carnet — los verificados muestran el badge de identidad verificada en su ficha. Además, solo pueden escribir evaluaciones los usuarios que contactaron al proveedor, y cada evaluación pasa por moderación antes de publicarse."
     },
@@ -26,6 +30,10 @@ const faqs = [
     {
         question: "¿Cuánto cuesta publicar en Pawnecta?",
         answer: "Publicar es completamente gratis. Puedes crear tu perfil y publicar tus servicios sin pagar nada. En el futuro ofreceremos opciones de mayor visibilidad para quienes quieran destacarse, pero la presencia básica siempre será gratuita."
+    },
+    {
+        question: "¿Cómo gana plata Pawnecta?",
+        answer: "Pawnecta no cobra comisión ni participa de tus pagos. Nos financiaremos con publicidad de marcas relacionadas con mascotas y con opciones voluntarias para destacar tu ficha. Publicar y recibir clientes seguirá siendo gratis."
     },
     {
         question: "¿Cómo me registro como proveedor?",
