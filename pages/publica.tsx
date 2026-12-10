@@ -237,6 +237,10 @@ function BenefitRow({ beneficio, index, ctaHref }: { beneficio: Beneficio; index
     const Icon = beneficio.icon;
     const invert = index % 2 === 1; // par: img izq / impar: img der
     const bgCls = index % 2 === 0 ? LandingTokens.bg.base : LandingTokens.bg.soft;
+    // Sprint landing-captures Phase 1 (2026-12-10) — caption "Imágenes
+    // referenciales" bajo capturas reales de producto con datos ficticios
+    // (PO condition para Phase 1 merge).
+    const isCapture = LandingImages[beneficio.imageKey]?.isCapture === true;
     return (
         <section className={`${bgCls} ${LandingTokens.section.pad}`}>
             <div className={LandingTokens.section.container}>
@@ -245,6 +249,11 @@ function BenefitRow({ beneficio, index, ctaHref }: { beneficio: Beneficio; index
                         <div className={t.imageWrapper}>
                             <LandingImageBlock imageKey={beneficio.imageKey} icon={Icon} />
                         </div>
+                        {isCapture && (
+                            <p className="text-xs text-slate-500 mt-2 italic">
+                                Imágenes referenciales
+                            </p>
+                        )}
                     </div>
                     <div className={invert ? 'md:order-1' : ''}>
                         <div className={t.iconChip}>
