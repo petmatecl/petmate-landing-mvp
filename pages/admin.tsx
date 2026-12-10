@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import { supabase } from '../lib/supabaseClient';
 import { BarChart3, Users, UserCheck, MessageSquareWarning, MessageSquareText, TrendingUp } from 'lucide-react';
 
@@ -7,6 +8,7 @@ import dynamic from 'next/dynamic';
 import RoleGuard from '../components/Shared/RoleGuard';
 import AdminLayout from '../components/Admin/AdminLayout';
 import { useScrollToTopOnTabChange } from '../lib/hooks/useScrollToTopOnTabChange';
+import AdminSidebar from '../components/Admin/AdminSidebar';
 
 const AdminMetrics = dynamic(() => import('../components/Admin/AdminMetrics'), { ssr: false });
 const ProveedorApprovalList = dynamic(() => import('../components/Admin/ProveedorApprovalList'), { ssr: false });
@@ -54,8 +56,26 @@ export default function AdminDashboard() {
 }
 
 function AdminDashboardInner() {
+    const router = useRouter();
+
     // Pestaña activa ('dashboard', 'aprobaciones', 'moderacion', 'proveedores')
     const [activeTab, setActiveTab] = useState('dashboard');
+
+    // Sprint admin-sidebar-ref Opción III (2026-11-20) — leer `?tab=X` de
+    // la URL para activar la tab correspondiente al aterrizar con query
+    // param. Los links del AdminSidebar en sub-rutas apuntan a
+    // /admin?tab=conversion, etc.
+    useEffect(() => {
+        if (!router.isReady) return;
+        const q = router.query.tab;
+        const tab = Array.isArray(q) ? q[0] : q;
+        if (!tab) return;
+        const valid = ['dashboard', 'conversion', 'aprobaciones', 'moderacion', 'proveedores', 'feedback'];
+        if (valid.includes(tab) && tab !== activeTab) {
+            setActiveTab(tab);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [router.isReady, router.query.tab]);
     // Sprint d-ui-paneles SCROLL-TAB (2026-09-15) — scroll al top al cambiar
     // de tab; sin esto el contenido del tab nuevo arranca en el offset del
     // anterior, obligando al user a scrollear manual arriba.
@@ -150,16 +170,18 @@ function AdminDashboardInner() {
                 <title>Administración | Pawnecta</title>
             </Head>
 
-            {/* Sprint ADMIN-SIDEBAR-UNIFY-A (2026-11-24) — wrap con AdminLayout
-                compartido; sidebar inline removido. Las 6 tabs SPA internas
+            {/* Sprint ADMIN-SIDEBAR-UNIFY-A (2026-11-24) + rebase 2026-12-03:
+                wrap con AdminLayout compartido (patrón unificado preferido
+                por el PO 2026-12-03 punto 1 destrabe ruleset). El AdminLayout
+                renderiza AdminSidebar en modo page (link-mode) con las rutas
+                admin reales. Para la SPA interna de /admin con las 6 tabs
                 (dashboard/conversion/aprobaciones/moderacion/proveedores/
-                feedback) se mantienen como sub-nav horizontal top dentro
-                del content del AdminLayout (ex-versión mobile extendida a
-                todo breakpoint para consistencia visual). Para las rutas
-                reales admin (Evaluaciones, Notificaciones, Métricas,
-                Eventos, Proveedores) el usuario navega via sidebar lateral
-                del AdminLayout; las tabs de arriba son sub-navegación
-                interna de esta página /admin. */}
+                feedback) usamos este sub-nav horizontal top dentro del content
+                del AdminLayout — NO renderizamos AdminSidebar en modo SPA
+                inline para evitar duplicar la navegación lateral del
+                AdminLayout. Así la navegación global (rutas) vive en el
+                sidebar unificado y la navegación local (sub-secciones de
+                /admin) vive en el sub-nav horizontal. */}
             <div role="tablist" aria-label="Secciones de administración" className="bg-white border border-slate-200 rounded-xl px-2 py-2 mb-6 flex gap-1.5 overflow-x-auto hide-scrollbar">
                 {tabs.map((tab) => {
                     const Icon = tab.icon;
