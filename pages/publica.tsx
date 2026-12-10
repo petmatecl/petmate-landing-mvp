@@ -119,16 +119,53 @@ interface LandingImageBlockProps {
 function LandingImageBlock({ imageKey, icon: Icon, className }: LandingImageBlockProps) {
     const img = LandingImages[imageKey];
     if (img.src) {
-        return (
+        // Sprint landing-captures Phase 2 (2026-12-10) — frame CSS para
+        // capturas del producto. 'mobile' = frame de celular (notch
+        // superior); 'desktop' = frame de browser (3 dots). Si
+        // deviceType no está seteado, renderiza sin frame (hero y fotos
+        // Unsplash/Pexels no se enmarcan).
+        const base = (
             // eslint-disable-next-line @next/next/no-img-element
             <img
                 src={img.src}
                 alt={img.alt}
-                className={`w-full h-full object-cover ${className ?? ''}`.trim()}
+                className="w-full h-full object-cover"
                 loading="lazy"
                 width={1200}
                 height={900}
             />
+        );
+        if (img.deviceType === 'mobile') {
+            return (
+                <div className={`relative mx-auto max-w-[280px] rounded-[2.2rem] bg-slate-900 p-2 shadow-xl ${className ?? ''}`.trim()}>
+                    {/* Notch superior */}
+                    <div className="absolute left-1/2 top-2 z-10 h-5 w-20 -translate-x-1/2 rounded-b-xl bg-slate-900" aria-hidden="true" />
+                    <div className="overflow-hidden rounded-[1.6rem] bg-white">
+                        {base}
+                    </div>
+                </div>
+            );
+        }
+        if (img.deviceType === 'desktop') {
+            return (
+                <div className={`relative rounded-xl bg-slate-100 shadow-lg ring-1 ring-slate-200 ${className ?? ''}`.trim()}>
+                    {/* Browser top bar con 3 dots */}
+                    <div className="flex items-center gap-1.5 px-3 py-2 border-b border-slate-200 rounded-t-xl bg-slate-50" aria-hidden="true">
+                        <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                    </div>
+                    <div className="overflow-hidden rounded-b-xl">
+                        {base}
+                    </div>
+                </div>
+            );
+        }
+        // Sin frame (hero, fotos banco libre).
+        return (
+            <div className={`w-full h-full ${className ?? ''}`.trim()}>
+                {base}
+            </div>
         );
     }
     // Placeholder: gradiente sobrio + ícono + leyenda del alt como pista.

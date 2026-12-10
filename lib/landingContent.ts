@@ -45,6 +45,12 @@ export interface LandingImage {
     // como captura real del producto con datos ficticios seed. La
     // página renderiza "Imágenes referenciales" debajo. Decisión PO.
     isCapture?: boolean;
+    // Sprint landing-captures Phase 2 (2026-12-10) — tipo de frame CSS a
+    // envolver sobre la imagen (solo cuando isCapture=true). 'mobile' usa
+    // frame rounded + notch (estilo celular); 'desktop' usa frame rounded
+    // + 3 window dots (estilo browser). Decisión PO: "marcos simples de
+    // celular/navegador en CSS o SVG".
+    deviceType?: 'mobile' | 'desktop';
 }
 
 export const LandingImages: Record<string, LandingImage> = {
@@ -72,6 +78,7 @@ export const LandingImages: Record<string, LandingImage> = {
         fuente: 'Captura propia staging Pawnecta — cuenta QA, datos ficticios',
         licencia: 'Propia',
         isCapture: true,
+        deviceType: 'desktop',
     },
     seccion3_chat: {
         src: '/landing/seccion3-chat.webp',
@@ -79,22 +86,39 @@ export const LandingImages: Record<string, LandingImage> = {
         fuente: 'Captura propia staging Pawnecta — cuenta QA, mensajes ficticios',
         licencia: 'Propia',
         isCapture: true,
+        deviceType: 'desktop',
     },
     seccion4_stats: {
-        src: null,
-        alt: 'Captura real de estadísticas de la ficha: visitas y contactos recibidos',
+        src: '/landing/seccion4-stats.webp',
+        alt: 'Captura real del panel de estadísticas con 182 vistas, 28 clics WhatsApp, 12 contactos y rating 4.7',
+        fuente: 'Captura propia staging Pawnecta — proveedor demo "Daniela F." (non-admin), números creíbles seed',
+        licencia: 'Propia',
+        isCapture: true,
+        deviceType: 'desktop',
     },
     seccion5_resenas: {
-        src: null,
-        alt: 'Captura real de reseñas publicadas en una ficha de proveedor',
+        src: '/landing/seccion5-resenas.webp',
+        alt: 'Vista móvil del perfil público de una proveedora con badge "4.7 · 3 evaluaciones"',
+        fuente: 'Captura propia staging Pawnecta — proveedor demo "Daniela F.", datos ficticios',
+        licencia: 'Propia',
+        isCapture: true,
+        deviceType: 'mobile',
     },
     seccion6_perfil: {
-        src: null,
-        alt: 'Captura real de un perfil público compartible del proveedor',
+        src: '/landing/seccion6-perfil.webp',
+        alt: 'Vista escritorio del perfil público de una proveedora con bio, credenciales y servicios activos',
+        fuente: 'Captura propia staging Pawnecta — proveedor demo "Daniela F.", datos ficticios',
+        licencia: 'Propia',
+        isCapture: true,
+        deviceType: 'desktop',
     },
     paso1: {
-        src: null,
-        alt: 'Captura del formulario de registro corto',
+        src: '/landing/paso1-registro.webp',
+        alt: 'Captura móvil del formulario de registro de proveedor',
+        fuente: 'Captura propia staging Pawnecta — formulario /register',
+        licencia: 'Propia',
+        isCapture: true,
+        deviceType: 'mobile',
     },
     paso2: {
         src: null,
