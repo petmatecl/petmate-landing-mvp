@@ -135,7 +135,7 @@ export default function CategoryPage({ categoria, services }: CategoryPageProps)
                                 {services.length} resultado{services.length !== 1 ? 's' : ''}
                             </p>
                         </div>
-                        <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        <div className="grid gap-4 sm:gap-6 grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pb-24 sm:pb-0">
                             {services.map((service) => (
                                 <ServiceCard key={service.servicio_id} service={service} />
                             ))}

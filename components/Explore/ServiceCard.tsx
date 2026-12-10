@@ -108,10 +108,112 @@ interface Props {
     priority?: boolean;
 }
 
-export default function ServiceCard({ service, priority = false }: Props) {
-    // Sprint prim-serv-b bloqueante PO 2026-12-04 — fallback NO es imagen de
-    // persona. Si no hay foto del servicio NI foto_perfil del proveedor,
-    // renderizamos un div con color de la categoría + ícono grande.
+/**
+ * Sprint CARDS-MOVIL (2026-12-10) — card de servicio para viewports
+ * <640px (< sm). Reset visual: sin caja (border/bg/padding), foto
+ * cuadrada con esquinas redondeadas, solo corazón arriba-derecha
+ * sobre la foto (sin chip de categoría ni rating sobre imagen), 4
+ * ítems de texto debajo de la foto (título 2 líneas, categoría [·
+ * comuna si existe] en gris, precio "Desde", estrella+nota o "Nuevo").
+ *
+ * Fix PR #323 iter 2 (GO condicionado PO 2026-12-10):
+ *  1. Avatar + nombre proveedor + contador vistas REMOVIDOS por pedido PO
+ *     (iter 1 los tenía fuera del Link; ahora fuera del card entero).
+ *  2. onError sobre next/Image → fallback color+ícono cuando la imagen
+ *     se rompe (URL caída, 4xx/5xx). Igual que una card sin foto.
+ *  3. Si no hay proveedor_comuna, muestra solo categoría (sin "·" colgando).
+ *  4. Overlap feedback floating button se resuelve a nivel grid padre
+ *     (pb-24 sm:pb-0) en /explorar, /index, /[categoria], no acá.
+ */
+function MobileServiceCard({ service }: Props) {
+    const coverImage = service.fotos?.[0] || service.proveedor_foto || null;
+    const FallbackIcon = SLUG_ICONS_FALLBACK[service.categoria_slug] ?? LayoutGrid;
+    const fallbackColors = SLUG_FALLBACK_COLORS[service.categoria_slug] ?? SLUG_FALLBACK_FALLBACK;
+    const hasReviews = (service.total_evaluaciones ?? 0) > 0;
+    const hasComuna = !!service.proveedor_comuna?.trim();
+
+    // Fix PR #323 iter 2 PO punto 2 — estado para fallback cuando onError
+    // del next/Image dispara. React re-render → mostramos div color+ícono.
+    const [imgError, setImgError] = React.useState(false);
+    const showFallback = !coverImage || imgError;
+
+    return (
+        <Link
+            href={`/servicio/${service.servicio_id}`}
+            className="group block"
+        >
+            {/* Foto cuadrada con esquinas redondeadas. Si no hay foto O
+                la carga fall, fondo de color por categoría + ícono grande. */}
+            <div className={`relative aspect-square w-full overflow-hidden rounded-xl ${showFallback ? fallbackColors : 'bg-slate-100'}`}>
+                {!showFallback && coverImage ? (
+                    <Image
+                        src={coverImage}
+                        alt={service.titulo}
+                        fill
+                        sizes="(max-width: 640px) 50vw, 33vw"
+                        unoptimized={isPreOptimizedHost(coverImage)}
+                        className="object-cover"
+                        onError={() => setImgError(true)}
+                    />
+                ) : (
+                    <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                        <FallbackIcon size={48} strokeWidth={1.5} />
+                    </div>
+                )}
+
+                {/* Única superposición sobre la foto: corazón favorito
+                    arriba-derecha. NO va la etiqueta de categoría ni el
+                    chip de rating acá (decisión PO CARDS-MOVIL). */}
+                <div className="absolute top-2 right-2 z-10 bg-white/90 rounded-full shadow-sm">
+                    <FavoritoButton
+                        entidad_tipo="servicio"
+                        entidad_id={service.servicio_id}
+                        contador_inicial={service.favoritos_total ?? 0}
+                        es_ejemplo={!!service.proveedor_es_ejemplo}
+                        variant="icon"
+                    />
+                </div>
+            </div>
+
+            {/* 4 ítems de texto debajo de la foto. "mayúscula inicial solo
+                visual" = `first-letter:uppercase` CSS pseudo (no muta la
+                string). line-clamp-2 permite hasta 2 líneas. */}
+            <div className="pt-2 space-y-0.5">
+                <h2
+                    title={service.titulo}
+                    className="text-sm font-medium text-slate-900 leading-snug line-clamp-2 first-letter:uppercase group-hover:text-accent-600 transition-colors"
+                >
+                    {service.titulo}
+                </h2>
+                <p className="text-xs text-slate-500 truncate">
+                    {service.categoria_nombre}{hasComuna ? ` · ${service.proveedor_comuna}` : ''}
+                </p>
+                <p className="text-sm font-semibold text-slate-900">
+                    Desde ${service.precio_desde?.toLocaleString('es-CL')}
+                    <span className="text-xs font-normal text-slate-500"> / {service.unidad_precio}</span>
+                </p>
+                {hasReviews ? (
+                    <p className="text-xs text-slate-700 flex items-center gap-1">
+                        <Star size={12} className="fill-amber-400 text-amber-400 shrink-0" aria-hidden="true" />
+                        {Number(service.rating_promedio).toFixed(1)}
+                        <span className="text-slate-500 font-normal">({service.total_evaluaciones})</span>
+                    </p>
+                ) : (
+                    <p className="text-xs text-slate-500">Nuevo</p>
+                )}
+            </div>
+        </Link>
+    );
+}
+
+/**
+ * Versión canónica desktop/tablet (≥640px). Diseño en caja con border,
+ * sombra, badges flotantes sobre la imagen (categoría, rating) y
+ * contenido en padding con trust badges + chips de inclusiones. Sin
+ * cambios estructurales desde el sprint SLIDER-ESTILO iter 2
+ * (2026-12-02); CARDS-MOVIL solo agregó el wrapper responsive.
+ */
+function DesktopServiceCard({ service, priority = false }: Props) {
     const coverImage = service.fotos?.[0] || service.proveedor_foto || null;
     const FallbackIcon = SLUG_ICONS_FALLBACK[service.categoria_slug] ?? LayoutGrid;
     const fallbackColors = SLUG_FALLBACK_COLORS[service.categoria_slug] ?? SLUG_FALLBACK_FALLBACK;
@@ -314,5 +416,27 @@ export default function ServiceCard({ service, priority = false }: Props) {
             </div>
 
         </Link>
+    );
+}
+
+/**
+ * Sprint CARDS-MOVIL (2026-12-10) — switch responsive entre la variante
+ * móvil y la desktop por media query Tailwind. Doble DOM render acotado:
+ * `sm:hidden` oculta el móvil al cruzar 640px; `hidden sm:block` al
+ * revés. Trade-off aceptado por decisión PO: simplicidad + diseño fully
+ * distinto (no CSS-only) + sin viewport JS prop drill. Cada variante
+ * mantiene su propio `<Link>` dentro — ambos apuntan al mismo
+ * `/servicio/{id}`, sin duplicar navegación.
+ */
+export default function ServiceCard(props: Props) {
+    return (
+        <>
+            <div className="sm:hidden">
+                <MobileServiceCard {...props} />
+            </div>
+            <div className="hidden sm:block h-full">
+                <DesktopServiceCard {...props} />
+            </div>
+        </>
     );
 }
