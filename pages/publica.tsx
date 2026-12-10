@@ -168,17 +168,17 @@ function LandingImageBlock({ imageKey, icon: Icon, className }: LandingImageBloc
             </div>
         );
     }
-    // Placeholder: gradiente sobrio + ícono + leyenda del alt como pista.
+    // Placeholder: gradiente sobrio + ícono. El `alt` sigue en aria-label
+    // para a11y, pero NO se renderiza como texto visible (sprint
+    // pub-placeholder 2026-12-10 — PO: "mientras no haya captura, el
+    // espacio muestra solo el ícono sobre el fondo verde, sin texto").
     return (
         <div
             role="img"
             aria-label={img.alt}
-            className={`w-full h-full bg-gradient-to-br from-accent-100 to-accent-50 flex flex-col items-center justify-center text-accent-700 p-6 ${className ?? ''}`.trim()}
+            className={`w-full h-full bg-gradient-to-br from-accent-100 to-accent-50 flex items-center justify-center text-accent-700 p-6 ${className ?? ''}`.trim()}
         >
-            {Icon && <Icon className="w-10 h-10 mb-3 text-accent-500" />}
-            <span className="text-xs text-accent-700 text-center max-w-[20ch] opacity-70">
-                {img.alt}
-            </span>
+            {Icon && <Icon className="w-10 h-10 text-accent-500" />}
         </div>
     );
 }
