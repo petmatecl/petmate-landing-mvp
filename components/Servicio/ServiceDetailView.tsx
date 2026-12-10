@@ -53,6 +53,7 @@ import {
 import { toast } from 'sonner';
 import { getProxyImageUrl } from '../../lib/utils';
 import { trackEvent, firePrimeraAccionPostLogin } from '../../lib/gtag';
+import { trackContact, trackLead } from '../../lib/metaPixel';
 
 // Sprint 4 Fase 1: el mapa local DETALLE_LABELS desaparecio. La fuente unica
 // de labels/tipos por (categoria, key) vive en lib/camposPorCategoria.ts; el
@@ -275,7 +276,10 @@ export default function ServiceDetailView({
     const proveedor = service.proveedores;
     const categoria = service.categorias_servicio;
     const isOwner = !isExample && !!user && user.id === proveedor.auth_user_id;
-    const coverImage = service.fotos?.[0] || proveedor.foto_perfil || 'https://images.pexels.com/photos/733872/pexels-photo-733872.jpeg?auto=compress&cs=tinysrgb&w=1200';
+    // Sprint prim-serv-b bloqueante PO 2026-12-04 — eliminado fallback Pexels
+    // (retrato de persona real como imagen principal). Si no hay fotos propias
+    // ni foto_perfil, render fallback con color categoría + ícono grande.
+    const coverImage = service.fotos?.[0] || proveedor.foto_perfil || null;
 
     const totalReviews = reviews.length;
 
@@ -295,6 +299,10 @@ export default function ServiceDetailView({
                 : canal === 'llamada' ? 'telefono'
                 : canal;
             trackEvent('contacto_iniciado', { canal: canalNormalizado });
+            // Sprint eventos-pixel-cs (2026-12-07) — Contact pixel Meta
+            // client-side. Mapea canalNormalizado (chat|whatsapp|telefono|
+            // email_copiado) a content_category. Sin PII.
+            trackContact(canalNormalizado);
             fetch('/api/contactos/track', {
                 method: 'POST',
                 headers: {
@@ -508,6 +516,10 @@ export default function ServiceDetailView({
             tipo: tipoReserva,
             logged_in: !!user,
         });
+        // Sprint eventos-pixel-cs (2026-12-07) — Lead pixel Meta
+        // client-side. Soft intent (click al CTA Reservar, pre-login
+        // si aplica). content_category = tipo F1/F2/legacy.
+        trackLead(tipoReserva);
 
         if (isExample) { setExampleModalAction('agendamiento'); return; }
         const { data: { session } } = await supabase.auth.getSession();
@@ -770,21 +782,21 @@ export default function ServiceDetailView({
                                 aria-live="polite"
                                 className="w-full h-[340px] md:h-[500px] bg-slate-200 rounded-none lg:rounded-2xl overflow-hidden relative shadow-sm -mx-4 sm:-mx-6 lg:mx-0 w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] lg:w-full"
                             >
-                                {imgError ? (
-                                    <div className="w-full h-full flex items-center justify-center bg-slate-100">
-                                        {(() => { const I = SLUG_ICONS[categoria?.slug] ?? Grid2x2; return <I size={64} className="text-slate-300" />; })()}
-                                    </div>
-                                ) : (() => {
-                                    // Sprint perf-ficha (2026-11-12): migrado a next/image.
-                                    // `fill` + `sizes` sirven WebP responsive; `priority`
-                                    // solo en fotoActiva===0 (LCP). `quality=85` para que
-                                    // el hero no pierda detalle en re-encode WebP.
-                                    // `unoptimized` cuando el host ya entrega imágenes
-                                    // optimizadas (Unsplash/Pexels) — evita el double
-                                    // encoding JPEG→WebP q=75 que PO detectó pixelado
-                                    // con el fixture Unsplash `?w=400`. Container ya tiene
-                                    // h-[340px] md:h-[500px] → fill llena sin CLS.
-                                    const heroSrc = service.fotos?.[fotoActiva] || proveedor.foto_perfil || coverImage;
+                                {(() => {
+                                    const heroSrc = service.fotos?.[fotoActiva] || proveedor.foto_perfil || null;
+                                    // Sprint prim-serv-b bloqueante PO 2026-12-04: si no hay
+                                    // foto del servicio NI foto_perfil del proveedor, render
+                                    // fallback con color categoría + ícono grande (NO imagen
+                                    // de archivo con retrato de persona). Mismo criterio
+                                    // cuando el onError del Image dispara (imgError=true).
+                                    if (imgError || !heroSrc) {
+                                        const I = SLUG_ICONS[categoria?.slug] ?? Grid2x2;
+                                        return (
+                                            <div className="w-full h-full flex items-center justify-center bg-slate-100">
+                                                <I size={96} strokeWidth={1.5} className="text-slate-400" />
+                                            </div>
+                                        );
+                                    }
                                     return (
                                         <Image
                                             src={heroSrc}
