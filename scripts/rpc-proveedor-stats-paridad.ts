@@ -39,8 +39,13 @@ if (!SUPABASE_URL.includes('jmtadvdkicyylcwjcmcl')) {
     process.exit(1);
 }
 
-const QA_PROVEEDOR_EMAIL = 'acanocts@gmail.com';
-const QA_PROVEEDOR_PASSWORD = 'acc112416';
+// Sprint rpc-stats-fix (2026-12-10) — test usa el demo proveedor NON-ADMIN
+// (Daniela F.) como caller base. acanocts tiene rol admin en staging,
+// entonces is_admin()=true bypassea ownership → el test de forbidden_not_owner
+// no aplica con admin. Demo garantiza el test real.
+// Pre-requisito: scripts/seed-demo-proveedor.ts ejecutado en staging.
+const QA_PROVEEDOR_EMAIL = 'demo-landing@seed.pawnecta.com';
+const QA_PROVEEDOR_PASSWORD = 'DemoLanding2026!';
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
 
