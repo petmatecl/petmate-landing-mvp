@@ -1,10 +1,16 @@
 # /publica — créditos y candidatas de imágenes
 
-**Estado**: sprint PR #311 WIP (2026-12-09). Ninguna foto pin aún. El PO
-revisa 2 candidatas por cada slot antes de fijar la elegida. Mientras
-el `src` quede `null` en `lib/landingContent.ts`, el componente
-renderiza un placeholder sobrio (gradiente accent + ícono Lucide)
-que NO rompe el layout.
+**Estado**: sprint landing-fotos (2026-12-10). 4 fotos verified y pin
+(heroA, heroB, seccion1 peluquería, seccion5 traslado). seccion2/3/4
+(agenda/chat/stats) + seccion6 (perfil) + pasos siguen con placeholder
+color+ícono hasta que haya capturas reales de staging (siguiente sub-
+sprint). seccion3 (vet) rejected por cara frontal visible — queda con
+placeholder.
+
+Verificación visual del auditor (Read del .jpg descargado antes de
+pin): heroA sin cara visible (toma a espalda), heroB solo manos, seccion1
+sin cara visible (manos con tijeras solamente), seccion5 solo perro en
+auto (sin persona).
 
 Reglas (CLAUDE.md > blog-img-unsplash + pedido PO landing 2026-12-09):
 - Banco gratuito (Unsplash / Pexels / Pixabay) o fotos propias con permiso escrito.
@@ -23,26 +29,33 @@ Cada bloque lleva 2 candidatas. Al seleccionar una, el auditor:
 2. Pone el path en `lib/landingContent.ts` (`src: '/landing/<slug>.webp'`).
 3. Remueve el "sin elegir" + anota link + licencia + autor acá.
 
-### 1. heroA — foto a sangre de hero variante A
+### 1. heroA — foto a sangre de hero variante A — PINNED
 
-Contexto: paseador o cuidador(a) con perro en calle/plaza/casa. Toma de respaldo a espalda del humano. Para fondo con overlay oscuro.
+- **Archivo**: `public/landing/hero-a.webp` (176.5 KB, 1600x1067 webp q78).
+- **Fuente**: https://www.pexels.com/photo/unrecognizable-person-walking-pack-of-dogs-in-park-7210535/
+- **Autor**: Blue Bird (Pexels).
+- **Licencia**: Pexels License (uso comercial libre, atribución recomendada no obligatoria).
+- **Fecha consulta**: 2026-12-10.
+- **Verificación visual**: paseador llevando 4 perros con correas en parque soleado; solo torso visible, SIN cara (cropped above shoulder); vestimenta neutra; cero logos/marcas.
 
-- **Candidata 1**: https://unsplash.com/photos/a-black-dog-on-a-leash-being-walked-by-a-man-UdemCUeugJE — Unsplash License.
-- **Candidata 2**: https://unsplash.com/photos/brown-and-white-short-coated-dog-on-brown-sand-during-daytime-vqkqFz8AKZo — Unsplash License.
+### 2. heroB — foto a un lado de hero variante B — PINNED
 
-### 2. heroB — foto a un lado de hero variante B
+- **Archivo**: `public/landing/hero-b.webp` (115.8 KB, 1200x1500 webp q80).
+- **Fuente**: https://unsplash.com/photos/RmuJbMY0u-4
+- **Autor**: Vinícius Costa (@viniciusnevescosta).
+- **Licencia**: Unsplash License.
+- **Fecha consulta**: 2026-12-10.
+- **Verificación visual**: manos acariciando la cabeza de un perro feliz al sol; SOLO manos visibles, cero cara; perro real sin rasgos artificiales; cero logos.
 
-Contexto: proveedora recibiendo perro en su casa o cuidando gato. Vertical 4:5.
+### 3. seccion1 — "Clientes sin pagar publicidad" (visibilidad local) — PINNED
 
-- **Candidata 1**: https://unsplash.com/photos/a-woman-sitting-on-a-couch-with-a-dog-5kY8h3JlzaE — Unsplash License.
-- **Candidata 2**: https://unsplash.com/photos/woman-in-black-shirt-holding-brown-and-white-long-coated-small-dog-Qq9QqCSzWrk — Unsplash License.
-
-### 3. seccion1 — "Clientes sin pagar publicidad" (visibilidad local)
-
-Contexto: ilustra "tutores te encuentran por categoría y comuna".
-
-- **Candidata 1**: captura real del mapa / /explorar con chips de categoría (screenshot propio, hacerla con Playwright desde staging).
-- **Candidata 2**: https://unsplash.com/photos/a-person-looking-at-a-map-on-a-phone — Unsplash License.
+- **Archivo**: `public/landing/seccion1-peluqueria.webp` (53.7 KB, 1200x900 webp q80).
+- **Fuente**: https://unsplash.com/photos/LpK2xddrElI
+- **Autor**: Buddy AN (@stbuddyp).
+- **Licencia**: Unsplash License.
+- **Fecha consulta**: 2026-12-10.
+- **Verificación visual**: peluquero recortando pelo de poodle blanco con tijeras profesionales; SOLO manos del peluquero visibles (sin cara); perro real; fondo de peluquería con cercado/escritorio; cero logos.
+- **Nota**: aunque el slot se llama "seccion1" por el beneficio "Clientes sin pagar publicidad", la foto ilustra un servicio concreto (peluquería) cumpliendo el pedido PO 2026-12-10 "2-3 fotos de servicios distintos en las secciones alternadas".
 
 ### 4. seccion2_agenda — "Agenda incluida"
 
@@ -65,12 +78,15 @@ Contexto: captura de las métricas del proveedor en dashboard (visitas + contact
 - **Candidata 1**: captura Playwright del dashboard proveedor staging.
 - **Candidata 2**: (misma captura con rango temporal distinto).
 
-### 7. seccion5_resenas — "Reseñas que te recomiendan"
+### 7. seccion5_resenas — "Reseñas que te recomiendan" — PINNED (servicio variedad)
 
-Contexto: captura real de una ficha con 2-3 reseñas.
-
-- **Candidata 1**: captura Playwright de una ficha staging con reseñas sembradas.
-- **Candidata 2**: (recorte más chico, solo el bloque de reseñas).
+- **Archivo**: `public/landing/seccion2-traslado.webp` (51.9 KB, 1200x900 webp q80).
+- **Fuente**: https://www.pexels.com/photo/dog-on-the-backseat-in-the-car-9217953/
+- **Autor**: Mau Torres V (@mauroignaciotorres).
+- **Licencia**: Pexels License (uso comercial libre).
+- **Fecha consulta**: 2026-12-10.
+- **Verificación visual**: perro grande (parece mastín/boxer) asomándose desde el baúl de un auto con equipaje visible abajo; SIN persona; perro real; cero logos/marcas.
+- **Nota**: slot "seccion5_resenas" del componente, foto reasignada a servicio "traslado" (segundo del par de 2 servicios variedad pedidos por PO). El beneficio textual "Reseñas que te recomiendan" en la landing queda; la foto ilustra la diversidad de servicios, no el beneficio específico.
 
 ### 8. seccion6_perfil — "Perfil propio para compartir"
 

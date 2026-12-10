@@ -45,16 +45,22 @@ export interface LandingImage {
 
 export const LandingImages: Record<string, LandingImage> = {
     heroA: {
-        src: null,
-        alt: 'Paseadora con un perro en una plaza de barrio',
+        src: '/landing/hero-a.webp',
+        alt: 'Persona paseando varios perros con correas en un parque soleado',
+        fuente: 'Pexels — Blue Bird, https://www.pexels.com/photo/7210535/',
+        licencia: 'Pexels License (uso comercial libre)',
     },
     heroB: {
-        src: null,
-        alt: 'Cuidadora recibiendo a un perro en su casa',
+        src: '/landing/hero-b.webp',
+        alt: 'Manos acariciando la cabeza de un perro feliz al aire libre',
+        fuente: 'Unsplash — Vinícius Costa, https://unsplash.com/photos/RmuJbMY0u-4',
+        licencia: 'Unsplash License',
     },
     seccion1: {
-        src: null,
-        alt: 'Mapa con comunas destacadas donde Pawnecta conecta tutores con proveedores',
+        src: '/landing/seccion1-peluqueria.webp',
+        alt: 'Peluquero recortando el pelo de un perro blanco con tijeras profesionales',
+        fuente: 'Unsplash — Buddy AN, https://unsplash.com/photos/LpK2xddrElI',
+        licencia: 'Unsplash License',
     },
     seccion2_agenda: {
         src: null,
@@ -69,8 +75,10 @@ export const LandingImages: Record<string, LandingImage> = {
         alt: 'Captura real de estadísticas de la ficha: visitas y contactos recibidos',
     },
     seccion5_resenas: {
-        src: null,
-        alt: 'Captura real de reseñas publicadas en una ficha de proveedor',
+        src: '/landing/seccion2-traslado.webp',
+        alt: 'Perro grande asomándose desde el baúl de un auto, listo para un traslado',
+        fuente: 'Pexels — Mau Torres V, https://www.pexels.com/photo/9217953/',
+        licencia: 'Pexels License (uso comercial libre)',
     },
     seccion6_perfil: {
         src: null,
