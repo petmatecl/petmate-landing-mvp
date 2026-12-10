@@ -265,11 +265,17 @@ export default function ServiceDetailView({
     // evento con referrer/metadata para métricas — distinto del contador).
     React.useEffect(() => {
         if (isExample || !service?.id) return;
-        void supabase.from('eventos_tracking').insert({
+        // Sprint eventos-fix (2026-12-10) — PostgrestBuilder es un thenable:
+        // `void supabase.from(...).insert({...})` crea el builder y lo descarta
+        // sin llamar `.then()`, por lo que el fetch NUNCA se dispara (verificado
+        // leyendo node_modules/@supabase/postgrest-js/dist/cjs/PostgrestBuilder.js:72
+        // + Network tab prod anon: cero POST a /rest/v1/eventos_tracking).
+        // Fix: .then() con noop activa el thenable fire-and-forget.
+        supabase.from('eventos_tracking').insert({
             tipo: 'vista_servicio',
             servicio_id: service.id,
             metadata: { source: typeof document !== 'undefined' ? document.referrer : '' },
-        });
+        }).then(() => {}, () => {});
     }, [isExample, service?.id]);
 
     // Derived state
@@ -347,12 +353,14 @@ export default function ServiceDetailView({
         try {
             const userId = session.user.id;
 
-            // Registrar evento click_chat
-            void supabase.from('eventos_tracking').insert({
+            // Registrar evento click_chat — Sprint eventos-fix (2026-12-10):
+            // .then() fire-and-forget. El `void` previo descartaba el builder
+            // thenable sin activarlo → fetch nunca salía. Ver nota en vista_servicio.
+            supabase.from('eventos_tracking').insert({
                 tipo: 'click_chat',
                 user_id: userId,
                 servicio_id: service.id,
-            });
+            }).then(() => {}, () => {});
 
             // Sprint CHAT-LAZY-CREATE (2026-11-23) — refactor: el click NO
             // crea conv. Lookup existente; si hay, abre directo. Si no hay,
@@ -419,12 +427,14 @@ export default function ServiceDetailView({
             return;
         }
         if (!proveedor.telefono) return;
-        void supabase.from('eventos_tracking').insert({
+        // Sprint eventos-fix (2026-12-10) — .then() fire-and-forget; el `void`
+        // previo descartaba el builder thenable sin activarlo. Ver vista_servicio.
+        supabase.from('eventos_tracking').insert({
             tipo: 'click_whatsapp',
             servicio_id: service.id,
             user_id: session.user.id,
             metadata: { proveedor_id: proveedor.id },
-        });
+        }).then(() => {}, () => {});
         trackContacto('whatsapp');
         const phone = proveedor.telefono.replace(/\D/g, '');
         const text = encodeURIComponent(`Hola ${displayNameOf(proveedor)}, te contacto desde Pawnecta por tu servicio de "${service.titulo}".`);
