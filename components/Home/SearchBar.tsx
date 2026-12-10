@@ -175,11 +175,10 @@ export default function SearchBar({ variant = "inline", showCategoria = true, on
             role="search"
             aria-label="Buscar servicios para mascotas"
             className={`
-                flex flex-col sm:flex-row items-stretch sm:items-center w-full
-                rounded-2xl overflow-visible shadow-xl
+                w-full overflow-visible shadow-xl
                 ${variant === "hero"
-                    ? "bg-white border-0 max-w-2xl mx-auto"
-                    : "bg-white border border-slate-200"}
+                    ? "flex flex-row items-center rounded-full sm:rounded-2xl bg-white border-0 max-w-2xl mx-auto"
+                    : "flex flex-col sm:flex-row items-stretch sm:items-center rounded-2xl bg-white border border-slate-200"}
             `}
         >
             {showCategoria && (
@@ -229,8 +228,10 @@ export default function SearchBar({ variant = "inline", showCategoria = true, on
                 </div>
             )}
 
-            {/* Campo Comuna */}
-            <div ref={comunaRef} className="relative flex items-center flex-1 px-4 py-3 gap-3 min-w-0">
+            {/* Campo Comuna. Sprint HOME-MOVIL-V2 sub-item 2 (2026-12-10) —
+                en variante hero móvil, el padding se reduce para encajar
+                el pill (sm:py-3 preserva desktop). */}
+            <div ref={comunaRef} className={`relative flex items-center flex-1 gap-3 min-w-0 ${variant === "hero" ? "pl-5 pr-2 py-2.5 sm:py-3" : "px-4 py-3"}`}>
                 <MapPin className="w-5 h-5 text-slate-500 shrink-0" />
                 <label htmlFor="hero-comuna-input" className="sr-only">Comuna</label>
                 <input
@@ -304,13 +305,19 @@ export default function SearchBar({ variant = "inline", showCategoria = true, on
                 )}
             </div>
 
-            {/* Botón buscar */}
+            {/* Botón buscar. Sprint HOME-MOVIL-V2 sub-item 2 (2026-12-10) —
+                en variante hero móvil, el botón se vuelve icon-only circular
+                (pill compacta); en sm+ y variante inline mantiene ancho con
+                texto "Buscar". */}
             <button
                 type="submit"
-                className="flex items-center justify-center gap-2 bg-accent-600 hover:bg-accent-700 text-white font-medium tracking-wide px-6 py-3 sm:py-2.5 sm:my-1.5 sm:mr-1.5 rounded-xl transition-colors shrink-0 text-sm"
+                aria-label="Buscar"
+                className={`flex items-center justify-center gap-2 bg-accent-600 hover:bg-accent-700 text-white font-medium tracking-wide transition-colors shrink-0 text-sm ${variant === "hero"
+                    ? "w-11 h-11 sm:w-auto sm:h-auto sm:px-6 sm:py-2.5 sm:my-1.5 sm:mr-1.5 rounded-full sm:rounded-xl mr-1.5"
+                    : "px-6 py-3 sm:py-2.5 sm:my-1.5 sm:mr-1.5 rounded-xl"}`}
             >
                 <Search className="w-5 h-5" />
-                <span>Buscar</span>
+                <span className={variant === "hero" ? "hidden sm:inline" : ""}>Buscar</span>
             </button>
         </form>
         {/* Sprint slider-stl v3.1 (2026-12-03) — mensaje de error bajo el
