@@ -597,6 +597,26 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
         </div>
       </section>
 
+      {/* Sprint HOME-GRATIS-AMBOS (2026-12-09): franja de confianza bajo el
+          buscador. Por ahora un solo dato porque los otros dos no se sostienen
+          hoy en prod (0 reseñas aprobadas · 1/31 proveedores verificados —
+          regla PO: "Los dos últimos solo si hoy se cumplen"). Cuando ambas
+          métricas crezcan, sumar los otros bloques siguiendo este mismo
+          patrón. */}
+      <section className="bg-white border-b border-slate-200" aria-label="Datos clave de Pawnecta">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+          <div className="flex items-center justify-center gap-2 text-sm text-slate-600">
+            <ShieldCheck size={16} className="text-accent-600 shrink-0" aria-hidden="true" />
+            <span
+              className="font-medium"
+              title="Sin comisiones: el precio lo acuerdas directo con quien presta el servicio."
+            >
+              Gratis para tutores y proveedores
+            </span>
+          </div>
+        </div>
+      </section>
+
       {selectedComuna && (
         <div className="bg-accent-50 border-b border-accent-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-3 flex-wrap">
