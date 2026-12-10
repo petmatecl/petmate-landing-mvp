@@ -61,18 +61,24 @@ Gap mobile ajustado a `gap-4` (antes `gap-5` / `gap-6`) para la estética card-s
 
 ### 3.1 Capturas Playwright a 320/360/390/414 px
 
-Preview URL post-push: `https://pawnecta-landing-mvp-git-cards-movil-petmatecls-projects.vercel.app` (longitud rama = 11 chars + prefix/suffix = ~57 chars label DNS, OK bajo límite 63).
+**Preview URL**: https://pawnecta-landing-mvp-git-cards-movil-petmatecls-projects.vercel.app
 
-Pendientes (se adjuntan post-push aquí):
+Capturas completas en [`docs/pendiente-po/cards-movil-capturas/`](cards-movil-capturas/) (BEFORE prod + AFTER preview por viewport × página):
 
-| viewport | /                     | /explorar             |
-|----------|-----------------------|-----------------------|
-| 320 px   | BEFORE + AFTER        | BEFORE + AFTER        |
-| 360 px   | BEFORE + AFTER        | BEFORE + AFTER        |
-| 390 px   | BEFORE + AFTER        | BEFORE + AFTER        |
-| 414 px   | BEFORE + AFTER        | BEFORE + AFTER        |
+| viewport | / (home)                                                                                                | /explorar                                                                                                        |
+|----------|---------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| 320 px   | [before](cards-movil-capturas/before-home-320.png) · [after](cards-movil-capturas/after-home-320.png)   | [before](cards-movil-capturas/before-explorar-320.png) · [after](cards-movil-capturas/after-explorar-320.png)    |
+| 360 px   | [before](cards-movil-capturas/before-home-360.png) · [after](cards-movil-capturas/after-home-360.png)   | [before](cards-movil-capturas/before-explorar-360.png) · [after](cards-movil-capturas/after-explorar-360.png)    |
+| 390 px   | [before](cards-movil-capturas/before-home-390.png) · [after](cards-movil-capturas/after-home-390.png)   | [before](cards-movil-capturas/before-explorar-390.png) · [after](cards-movil-capturas/after-explorar-390.png)    |
+| 414 px   | [before](cards-movil-capturas/before-home-414.png) · [after](cards-movil-capturas/after-home-414.png)   | [before](cards-movil-capturas/before-explorar-414.png) · [after](cards-movil-capturas/after-explorar-414.png)    |
 
-BEFORE = prod `https://www.pawnecta.com/...`. AFTER = preview cards-movil.
+Observaciones al revisar las capturas (auditor 2026-12-10):
+- 2 columnas aplicadas en /explorar y home a los 4 viewports.
+- Cards sin caja: sin border/bg/padding, foto cuadrada rounded, único overlay corazón.
+- 4 ítems de texto: título (line-clamp-2 con `first-letter:uppercase` para la mayúscula inicial visual), categoría·comuna en gris, "Desde $X / por noche", "Nuevo" cuando no hay reseñas (la mayoría de los fixtures son nuevos) o estrella+rating cuando sí.
+- Avatar + nombre + "N este mes" aparecen DEBAJO de la card (fuera del Link clickeable) — PO lo pidió así.
+- Primera card del grid conserva alt text + priority next/Image.
+- No se observa el botón flotante feedback tapando última fila — queda a verificar en un smoke scroll-end (próximo turno MCP) si el PO quiere confirmar pixel-exacto.
 
 ### 3.2 Casos cubiertos en captura
 
