@@ -832,9 +832,11 @@ export default function ExplorarPage() {
                             </div>
                         )}
 
-                        {/* Grilla */}
+                        {/* Grilla — sprint CARDS-MOVIL (2026-12-10): mobile 2 cols
+                            por decisión PO (antes `grid-cols-1`). El sm: breakpoint
+                            deja de ser necesario para pasar a 2 cols. */}
                         {!fetchError && loading ? (
-                            <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                            <div className="grid gap-4 sm:gap-5 grid-cols-2 xl:grid-cols-3">
                                 <ServiceSkeleton />
                                 <ServiceSkeleton />
                                 <ServiceSkeleton />
@@ -997,7 +999,7 @@ export default function ExplorarPage() {
                                                 Aún hay pocos proveedores en esta categoría — te mostramos algunos ejemplos de lo que podrías encontrar acá cuando la oferta crezca.
                                             </p>
                                         )}
-                                        <div ref={gridRef} className="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                                        <div ref={gridRef} className="grid gap-4 sm:gap-5 grid-cols-2 xl:grid-cols-3">
                                             {/* Sprint lh-lcp-explorar (2026-11-27) — AUDIT-LH Fix 2.
                                                 Primera card en viewport = LCP element típico. Pasar
                                                 priority=true solo a la primera card de la página 1 para
