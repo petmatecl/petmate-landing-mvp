@@ -389,11 +389,20 @@ function ComoFunciona() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
                     {Pasos.map((p) => {
                         const Icon = p.icon;
+                        // Sprint publica-fase3 (2026-12-10) — caption "Imágenes
+                        // referenciales" bajo capturas reales de producto con
+                        // datos ficticios (PO rule, igual que BenefitRow).
+                        const isCapture = LandingImages[p.imageKey]?.isCapture === true;
                         return (
                             <div key={p.n} className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                                 <div className="aspect-[4/3] bg-slate-100">
                                     <LandingImageBlock imageKey={p.imageKey} icon={Icon} />
                                 </div>
+                                {isCapture && (
+                                    <p className="text-xs text-slate-500 italic px-6 pt-3">
+                                        Imágenes referenciales
+                                    </p>
+                                )}
                                 <div className="p-6">
                                     <div className="flex items-center gap-3 mb-3">
                                         <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-accent-600 text-white font-bold text-sm">
