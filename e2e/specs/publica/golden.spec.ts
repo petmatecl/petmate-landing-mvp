@@ -21,7 +21,7 @@ test.describe('LANDING-PROVEEDORES /publica — golden', () => {
     test('[desktop] página carga con SEO + CTA hero redirige a /register', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.goto('/publica');
-        await expect(page).toHaveTitle(/Publica tu servicio para mascotas en Pawnecta/i);
+        await expect(page).toHaveTitle(/Publica tu servicio para mascotas gratis/i);
 
         const metaDesc = page.locator('meta[name="description"]');
         await expect(metaDesc).toHaveAttribute('content', /red chilena/i);
@@ -54,7 +54,11 @@ test.describe('LANDING-PROVEEDORES /publica — golden', () => {
         await expect(ctaHero).toBeVisible();
     });
 
-    test('[desktop] secundary link a /explorar visible', async ({ page }) => {
+    // Sprint publica-1 rewrite (2026-12-09): el link secundario "Explora Pawnecta"
+    // fue removido al reescribir el copy de venta (commit 8a059ef). El landing hoy
+    // solo expone CTA hero + CTA final al wizard /register. Si el PO decide volver
+    // a incluir un link secundario, reactivar este test.
+    test.fixme('[desktop] secundary link a /explorar visible — removido por sprint publica-1 rewrite', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.goto('/publica');
         const exploraLink = page.getByRole('link', { name: /Explora Pawnecta/i });
