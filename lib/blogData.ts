@@ -1070,7 +1070,7 @@ const RAW_POSTS: BlogPost[] = [
 
             <h3 class="text-xl font-bold text-slate-800 mt-8 mb-4">Cómo te ayuda Pawnecta</h3>
             <p class="mb-6 text-base leading-relaxed text-slate-600">
-                Pawnecta es una plataforma chilena que conecta tutores con proveedores de servicios para mascotas. Publicar es gratis y no cobramos comisión: lo que cobras queda entre tú y el tutor.
+                Pawnecta es una plataforma chilena que conecta tutores con proveedores de servicios para mascotas. Publicar es gratis y no cobraremos comisión: lo que cobras queda entre tú y el tutor.
             </p>
             <ul class="list-disc list-inside mb-6 text-base leading-relaxed text-slate-600 space-y-2">
                 <li>Publicas tu servicio en pocos minutos y lo completas después.</li>

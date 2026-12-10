@@ -10,7 +10,7 @@ import { COMUNAS_CHILE } from "../lib/comunas";
 import {
   Home, Sun, Footprints, MapPin, Scissors, Award, Stethoscope, Car, Camera,
   ShieldCheck, UserCheck, MessageCircle, Search, FileText, UserPlus, PlusCircle, Users,
-  BadgeCheck, Sparkles, ChevronLeft, ChevronRight
+  BadgeCheck, Sparkles, ChevronLeft, ChevronRight, Gift, Star
 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { fetchProveedoresPublicosByIds } from "../lib/supabase/queries/proveedoresPublicos";
@@ -513,7 +513,7 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
     <div className="min-h-screen bg-white">
       <Head>
         <title>Pawnecta — Marketplace de servicios para mascotas</title>
-        <meta name="description" content="Encuentra paseadores, cuidadores y veterinarios cerca de ti. Busca por comuna y contacta directo. Gratis en lanzamiento." />
+        <meta name="description" content="Encuentra paseadores, cuidadores y veterinarios cerca de ti. Busca por comuna y contacta directo. Gratis para tutores y proveedores." />
         <link rel="canonical" href="https://pawnecta.com" />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://pawnecta.com" />
@@ -858,22 +858,27 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
           <h2 id="trust-heading" className="text-3xl md:text-4xl font-semibold text-slate-900 text-center mb-12 tracking-tight">
             Por qué confiar en Pawnecta
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {[
+              {
+                Icon: Gift,
+                titulo: 'Gratis para tutores y proveedores',
+                desc: 'Buscar, contactar y publicar no tiene costo. No cobramos comisión.',
+              },
               {
                 Icon: ShieldCheck,
                 titulo: 'Identidad verificable',
-                desc: 'Los proveedores pueden verificar su identidad con RUT y mostrar una insignia en su ficha',
-              },
-              {
-                Icon: BadgeCheck,
-                titulo: 'Sin comisión en el lanzamiento',
-                desc: 'No cobramos comisión; lo que acuerdas con el proveedor queda entre ustedes',
+                desc: 'Los proveedores pueden verificar su identidad y mostrar una insignia en su ficha.',
               },
               {
                 Icon: MessageCircle,
                 titulo: 'Contacto directo',
-                desc: 'Coordinas y pagas directamente con el proveedor, sin intermediarios',
+                desc: 'Coordinas y pagas directamente con el proveedor, sin intermediarios.',
+              },
+              {
+                Icon: Star,
+                titulo: 'Reseñas de clientes',
+                desc: 'Quienes contratan un servicio pueden evaluarlo, para que elijas con más información.',
               },
             ].map(({ Icon, titulo, desc }) => (
               <div key={titulo} className="bg-slate-50 border border-slate-100 rounded-2xl p-6 text-center">

@@ -32,7 +32,7 @@ const faqs = [
         answer: "Publicar es completamente gratis. Puedes crear tu perfil y publicar tus servicios sin pagar nada. En el futuro ofreceremos opciones de mayor visibilidad para quienes quieran destacarse, pero la presencia básica siempre será gratuita."
     },
     {
-        question: "¿Cómo gana plata Pawnecta?",
+        question: "¿Cómo se va a financiar Pawnecta?",
         answer: "Pawnecta no cobra comisión ni participa de tus pagos. Nos financiaremos con publicidad de marcas relacionadas con mascotas y con opciones voluntarias para destacar tu ficha. Publicar y recibir clientes seguirá siendo gratis."
     },
     {
