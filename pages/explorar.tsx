@@ -133,7 +133,7 @@ function ExplorarPrelaunch() {
                 Estamos activando proveedores en tu zona
             </h3>
             <p className="text-slate-500 max-w-md mx-auto text-sm mb-8">
-                Pawnecta está en pleno lanzamiento. Estamos incorporando y verificando proveedores en cada categoría y comuna. Deja tu correo y te avisamos en cuanto haya opciones cerca tuyo.
+                Estamos sumando y verificando nuevos proveedores cada semana. Deja tu correo y te avisamos en cuanto haya opciones cerca tuyo.
             </p>
 
             {done ? (
