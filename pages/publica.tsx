@@ -136,12 +136,28 @@ function LandingImageBlock({ imageKey, icon: Icon, className }: LandingImageBloc
             />
         );
         if (img.deviceType === 'mobile') {
+            // Sprint publica-fase3 (2026-12-10) — el frame se ajusta al alto
+            // del card contenedor (aspect-[4/3] en "Cómo funciona"), para
+            // que las 3 tarjetas tengan la misma altura visual. El img
+            // adentro usa object-cover + object-top para que la parte
+            // superior del contenido (título, pasos, tipo de cuenta) siga
+            // siendo visible cuando la captura es más alta que el frame.
             return (
-                <div className={`relative mx-auto max-w-[280px] rounded-[2.2rem] bg-slate-900 p-2 shadow-xl ${className ?? ''}`.trim()}>
-                    {/* Notch superior */}
-                    <div className="absolute left-1/2 top-2 z-10 h-5 w-20 -translate-x-1/2 rounded-b-xl bg-slate-900" aria-hidden="true" />
-                    <div className="overflow-hidden rounded-[1.6rem] bg-white">
-                        {base}
+                <div className={`h-full w-full flex items-center justify-center p-3 ${className ?? ''}`.trim()}>
+                    <div className="relative h-full aspect-[9/16] rounded-[1.5rem] bg-slate-900 p-1.5 shadow-xl">
+                        {/* Notch superior */}
+                        <div className="absolute left-1/2 top-1.5 z-10 h-3 w-14 -translate-x-1/2 rounded-b-xl bg-slate-900" aria-hidden="true" />
+                        <div className="h-full w-full overflow-hidden rounded-[1.2rem] bg-white">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={img.src}
+                                alt={img.alt}
+                                className="h-full w-full object-cover object-top"
+                                loading="lazy"
+                                width={1200}
+                                height={900}
+                            />
+                        </div>
                     </div>
                 </div>
             );
