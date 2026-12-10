@@ -2065,6 +2065,17 @@ Cron mensual (o post-deploy) que corre Lighthouse contra 5 páginas clave (home,
 
 **Estado**: fix productivo cerrado (main `0255d3a`). Deuda queda como anotación histórica + decisión producto si se envía algo compensatorio.
 
+### VISUAL-REGRESSION-FIXMES — abierto · prioridad **BAJA** · sin fecha (no urgente)
+
+Sprint home-gratis-de (2026-12-10) — 4 grupos de `test.fixme` en [e2e/specs/visual/paginas-clave.spec.ts](e2e/specs/visual/paginas-clave.spec.ts) dejan superficies productivas sin cobertura visual de regresión. Mientras siguen fixme'd, el threshold del guard P8 en `.github/workflows/visual-update-snapshots.yml` queda en 8 (en vez del 10 original). Cada uno se puede destrabar independiente con un sprint chico que identifique + enmascare la zona dinámica.
+
+- **[baja] visual-ficha-estabilizar** ([`e2e/specs/visual/paginas-clave.spec.ts:312`](e2e/specs/visual/paginas-clave.spec.ts#L312)) — ficha de servicio. Fail observado: carrusel fotos en posición random + elemento dinámico que pasa threshold 2% en diff pero `--update-snapshots` lo regenera igual al baseline existente (pixel exacto varía entre run y update). Fix candidato: máscara sobre el carrusel + algún otro dinámico identificable. Candidato prioritario de los 4 — con solo este cerrado, threshold puede volver a 9 ó 10.
+- **[baja] visual-proveedor-estabilizar** ([`e2e/specs/visual/paginas-clave.spec.ts:387`](e2e/specs/visual/paginas-clave.spec.ts#L387)) — panel proveedor. Contadores dinámicos del dashboard (stats reales), timestamps "hace X minutos", listado de reservas recientes cambian entre corridas → drift ~8936 px. Fix candidato: máscara sobre bloque de stats + listado, o navegación a una sub-vista estática.
+- **[baja] visual-admin-estabilizar** ([`e2e/specs/visual/paginas-clave.spec.ts:394`](e2e/specs/visual/paginas-clave.spec.ts#L394)) — panel admin. Mismo patrón que proveedor: contadores dinámicos + timestamps. Fix candidato: máscara + navegación a sub-vista.
+- **[baja] visual-mis-reservas-estabilizar** ([`e2e/specs/visual/paginas-clave.spec.ts:420`](e2e/specs/visual/paginas-clave.spec.ts#L420)) — tutor /mis-reservas. Drift por listado dinámico + estados derivados. Fix candidato: máscara sobre el listado, o fijar fixture con reserva estable.
+
+Al cerrar 2 de los 4, revertir threshold del guard a 10 en `visual-update-snapshots.yml` (la nota `TODO revertir a 10` está en el propio yml).
+
 ### PROVEEDOR-FUNNEL-PRE-CAMPAÑA — abierto · prioridad media · sin fecha (gatillo ≥50 proveedores activos)
 
 Cross-reference: aceptado 2026-11-22 como ítem de [`## Sprints Pre-Campañas`](#sprints-pre-campañas) al tope. Sin fecha de ejecución porque el volumen de signup proveedor hoy es bajo. Top 5 fricciones del wizard multi-step signup proveedor documentadas en [`docs/auditorias/signup-proveedor-20261122.md`](docs/auditorias/signup-proveedor-20261122.md) § Top 5. Ejecución cuando el volumen justifique (≥50 proveedores activos).
