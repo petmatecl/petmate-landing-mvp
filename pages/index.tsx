@@ -10,7 +10,7 @@ import { COMUNAS_CHILE } from "../lib/comunas";
 import {
   Home, Sun, Footprints, MapPin, Scissors, Award, Stethoscope, Car, Camera,
   ShieldCheck, UserCheck, MessageCircle, Search, FileText, UserPlus, PlusCircle, Users,
-  BadgeCheck, Sparkles, ChevronLeft, ChevronRight, Gift, Star
+  BadgeCheck, Sparkles, ChevronLeft, ChevronRight, Gift, Star, Check
 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { fetchProveedoresPublicosByIds } from "../lib/supabase/queries/proveedoresPublicos";
@@ -585,6 +585,19 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
             </h1>
             <div className="flex-1 lg:max-w-xl w-full">
               <SearchBar variant="hero" showCategoria={false} onSubmitInline={setSelectedComuna} />
+              {/* Sprint hero-microcopy (2026-12-10) — ex-franja "Gratis para
+                  tutores y proveedores" (section propia bajo el hero) convertida
+                  a microcopy inline bajo el buscador, dentro del hero. El PO
+                  pidió quitar la fila/fondo/borde propios y preservar el dato
+                  + tooltip. Mobile + desktop: queda bajo el buscador sin
+                  empujar las categorías. */}
+              <p
+                className="mt-1.5 flex items-center justify-center lg:justify-start gap-1.5 text-xs text-slate-500"
+                title="Sin comisiones: el precio lo acuerdas directo con quien presta el servicio."
+              >
+                <Check size={13} className="text-accent-600 shrink-0" aria-hidden="true" />
+                Gratis para tutores y proveedores · Sin comisiones
+              </p>
             </div>
             <p className="text-sm text-slate-500 shrink-0">
               ¿Ofreces servicios?{" "}
@@ -593,26 +606,6 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
                 Publica gratis →
               </Link>
             </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Sprint HOME-GRATIS-AMBOS (2026-12-09): franja de confianza bajo el
-          buscador. Por ahora un solo dato porque los otros dos no se sostienen
-          hoy en prod (0 reseñas aprobadas · 1/31 proveedores verificados —
-          regla PO: "Los dos últimos solo si hoy se cumplen"). Cuando ambas
-          métricas crezcan, sumar los otros bloques siguiendo este mismo
-          patrón. */}
-      <section className="bg-white border-b border-slate-200" aria-label="Datos clave de Pawnecta">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-          <div className="flex items-center justify-center gap-2 text-sm text-slate-600">
-            <ShieldCheck size={16} className="text-accent-600 shrink-0" aria-hidden="true" />
-            <span
-              className="font-medium"
-              title="Sin comisiones: el precio lo acuerdas directo con quien presta el servicio."
-            >
-              Gratis para tutores y proveedores
-            </span>
           </div>
         </div>
       </section>
