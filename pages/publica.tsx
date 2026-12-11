@@ -136,12 +136,28 @@ function LandingImageBlock({ imageKey, icon: Icon, className }: LandingImageBloc
             />
         );
         if (img.deviceType === 'mobile') {
+            // Sprint publica-fase3 (2026-12-10) — el frame se ajusta al alto
+            // del card contenedor (aspect-[4/3] en "Cómo funciona"), para
+            // que las 3 tarjetas tengan la misma altura visual. El img
+            // adentro usa object-cover + object-top para que la parte
+            // superior del contenido (título, pasos, tipo de cuenta) siga
+            // siendo visible cuando la captura es más alta que el frame.
             return (
-                <div className={`relative mx-auto max-w-[280px] rounded-[2.2rem] bg-slate-900 p-2 shadow-xl ${className ?? ''}`.trim()}>
-                    {/* Notch superior */}
-                    <div className="absolute left-1/2 top-2 z-10 h-5 w-20 -translate-x-1/2 rounded-b-xl bg-slate-900" aria-hidden="true" />
-                    <div className="overflow-hidden rounded-[1.6rem] bg-white">
-                        {base}
+                <div className={`h-full w-full flex items-center justify-center p-3 ${className ?? ''}`.trim()}>
+                    <div className="relative h-full aspect-[9/16] rounded-[1.5rem] bg-slate-900 p-1.5 shadow-xl">
+                        {/* Notch superior */}
+                        <div className="absolute left-1/2 top-1.5 z-10 h-3 w-14 -translate-x-1/2 rounded-b-xl bg-slate-900" aria-hidden="true" />
+                        <div className="h-full w-full overflow-hidden rounded-[1.2rem] bg-white">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={img.src}
+                                alt={img.alt}
+                                className="h-full w-full object-cover object-top"
+                                loading="lazy"
+                                width={1200}
+                                height={900}
+                            />
+                        </div>
                     </div>
                 </div>
             );
@@ -373,11 +389,20 @@ function ComoFunciona() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
                     {Pasos.map((p) => {
                         const Icon = p.icon;
+                        // Sprint publica-fase3 (2026-12-10) — caption "Imágenes
+                        // referenciales" bajo capturas reales de producto con
+                        // datos ficticios (PO rule, igual que BenefitRow).
+                        const isCapture = LandingImages[p.imageKey]?.isCapture === true;
                         return (
                             <div key={p.n} className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                                 <div className="aspect-[4/3] bg-slate-100">
                                     <LandingImageBlock imageKey={p.imageKey} icon={Icon} />
                                 </div>
+                                {isCapture && (
+                                    <p className="text-xs text-slate-500 italic px-6 pt-3">
+                                        Imágenes referenciales
+                                    </p>
+                                )}
                                 <div className="p-6">
                                     <div className="flex items-center gap-3 mb-3">
                                         <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-accent-600 text-white font-bold text-sm">
