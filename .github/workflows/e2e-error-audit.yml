@@ -583,6 +583,6 @@ jobs:
       - name: Run cleanup
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_KEY }}
           CLEANUP_CUTOFF_HOURS: '24'
         run: node scripts/ci/cleanup-e2e-24h.cjs
