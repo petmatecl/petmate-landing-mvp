@@ -110,6 +110,9 @@ export default function RegisterWizard() {
   // fallback estático para primer render + resiliencia ante fetch fail.
   const [categoriesList, setCategoriesList] = useState<CategoriaOption[]>(CATEGORIES_FALLBACK);
   const [descripcion, setDescripcion] = useState('');
+  // Sprint COMUNA-ONLINE-FLAG (2026-12-10) — booleano enviado al signup
+  // endpoint + persistido en proveedores.atiende_online. Default false.
+  const [atiendeOnline, setAtiendeOnline] = useState(false);
   const [aceptaPolitica, setAceptaPolitica] = useState(false);
 
   // Sprint TIENDAS opción A PR C (2026-12-01) — captura mínima de tienda
@@ -436,6 +439,9 @@ export default function RegisterWizard() {
             // Commit 3: deprecado). Los detalles del rubro se llenan al crear
             // el primer servicio.
             descripcion: descripcion.trim() || undefined,
+            // Sprint COMUNA-ONLINE-FLAG (2026-12-10). Solo enviar si true
+            // (default BD es false; omitir cuando false evita UPDATE innecesario).
+            ...(atiendeOnline ? { atiende_online: true } : {}),
             // Sprint TIENDAS opción A PR C (2026-12-01) — campos tienda.
             // Solo enviados si tipo_perfil !== 'servicios' (el default). El
             // backend valida + aterriza en INSERT inicial a proveedores.
@@ -877,6 +883,29 @@ export default function RegisterWizard() {
             {step === 3 && rol === 'proveedor' && (
               <div className="animate-fade-in space-y-5">
                 <h2 className="text-lg font-semibold text-slate-700 border-b border-slate-100 pb-2">Cuéntanos sobre tu servicio</h2>
+
+                {/* Sprint COMUNA-ONLINE-FLAG (2026-12-10) — casilla booleano.
+                    No cambia búsqueda por comuna; solo activa etiqueta
+                    visible en perfil + ficha ("Atiendo online o en todo
+                    Chile"). */}
+                <div>
+                  <label className="flex items-start gap-3 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={atiendeOnline}
+                      onChange={e => setAtiendeOnline(e.target.checked)}
+                      className="mt-1 w-4 h-4 text-accent-600 border-slate-300 rounded focus:ring-accent-500"
+                    />
+                    <span className="text-sm text-slate-700">
+                      <span className="font-medium">Atiendo online o en todo Chile</span>
+                      <span className="block text-xs text-slate-500 mt-0.5">
+                        Marca esto si ofreces el servicio a distancia (consultas
+                        online, videos, etc.) o si viajas a cualquier comuna.
+                        Verás una etiqueta en tu perfil y ficha.
+                      </span>
+                    </span>
+                  </label>
+                </div>
 
                 {/* Combobox de comunas */}
                 <div ref={comunaRef}>

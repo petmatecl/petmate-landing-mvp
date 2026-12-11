@@ -45,6 +45,10 @@ const signupSchema = z.object({
   tienda_direccion: z.string().max(200).optional(),
   tienda_sitio_web: z.string().max(500).optional(),
   tienda_zona_despacho: z.array(z.string().max(100)).max(50).optional(),
+  // Sprint COMUNA-ONLINE-FLAG (2026-12-10) — booleano "Atiendo online o en
+  // todo Chile". Persisted via UPDATE post-RPC. NO cambia la búsqueda por
+  // comuna; solo renderiza etiqueta en perfil + ficha.
+  atiende_online: z.boolean().optional(),
   // Sprint ORIGEN-DE-REGISTROS (2026-12-08) — atribución campaña. Cinco
   // campos opcionales capturados en el cliente desde sessionStorage
   // (ver lib/campaignAttribution.ts). Regex coincide con la validación
@@ -72,6 +76,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { email, password, rol, nombre, apellido_p, apellido_m, rut,
     comuna, tipo_entidad, razon_social, rut_empresa, nombre_fantasia, giro, descripcion,
     tipo_perfil, tienda_tipo, tienda_direccion, tienda_sitio_web, tienda_zona_despacho,
+    atiende_online,
     utm_source, utm_medium, utm_campaign, utm_content, src_interno } = parsed.data;
 
   // Sprint ORIGEN-DE-REGISTROS (2026-12-08) — helper que arma el objeto
@@ -217,6 +222,24 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
             // su dashboard. Solo logueamos para visibilidad.
             console.warn('Failed to set initial bio (non-blocking):', bioErr.message);
           }
+        }
+
+        // Sprint COMUNA-ONLINE-FLAG (2026-12-10) — persistir atiende_online
+        // vía UPDATE post-RPC. La migration
+        // `migrations/20261210_atiende_online.sql` agrega la columna con
+        // default FALSE, así que el UPDATE es idempotente si llega true;
+        // si false (default), el UPDATE es no-op y se omite.
+        if (atiende_online === true) {
+            const { error: onlineErr } = await supabaseAdmin
+                .from('proveedores')
+                .update({ atiende_online: true })
+                .eq('auth_user_id', userId);
+            if (onlineErr) {
+                // No bloqueante: puede editar desde su panel. Si la columna
+                // no existe aún en la BD (migration pendiente de apply),
+                // PostgREST devuelve 42703 y seguimos sin romper el signup.
+                console.warn('Failed to set atiende_online (non-blocking):', onlineErr.message);
+            }
         }
 
         // Sprint TIENDAS opción A PR C (2026-12-01) — persistir campos
