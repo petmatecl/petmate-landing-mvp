@@ -217,6 +217,13 @@ function DesktopServiceCard({ service, priority = false }: Props) {
     const coverImage = service.fotos?.[0] || service.proveedor_foto || null;
     const FallbackIcon = SLUG_ICONS_FALLBACK[service.categoria_slug] ?? LayoutGrid;
     const fallbackColors = SLUG_FALLBACK_COLORS[service.categoria_slug] ?? SLUG_FALLBACK_FALLBACK;
+    // Sprint card-dk-fb (2026-12-11) — mismo patrón que MobileServiceCard
+    // (iter 2 PO punto 2 del #323): si next/Image falla al cargar (URL
+    // rota, 404, host caído) caemos al fallback color+ícono en vez del
+    // placeholder quebrado del browser. Reportado PO sobre card desktop
+    // "Sesión fotográfica exterior 1 hora".
+    const [imgError, setImgError] = React.useState(false);
+    const showFallback = !coverImage || imgError;
 
     return (
         <Link
@@ -246,8 +253,8 @@ function DesktopServiceCard({ service, priority = false }: Props) {
                 para WebP + srcset. Sprint prim-serv-b bloqueante PO 2026-12-04:
                 cuando no hay foto propia ni foto_perfil, fallback a div con
                 color categoría + ícono grande (NO imagen de archivo). */}
-            <div className={`relative aspect-[4/3] w-full overflow-hidden ${coverImage ? 'bg-slate-100' : fallbackColors}`}>
-                {coverImage ? (
+            <div className={`relative aspect-[4/3] w-full overflow-hidden ${showFallback ? fallbackColors : 'bg-slate-100'}`}>
+                {!showFallback && coverImage ? (
                     <Image
                         src={coverImage}
                         alt={service.titulo}
@@ -255,6 +262,7 @@ function DesktopServiceCard({ service, priority = false }: Props) {
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         unoptimized={isPreOptimizedHost(coverImage)}
                         priority={priority}
+                        onError={() => setImgError(true)}
                         className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                 ) : (
