@@ -95,7 +95,15 @@ test.describe('R3 SENTRY-1 — CSP + gate', () => {
         }
     });
 
-    test('3) endpoint server reporta gate correcto (complementario)', async ({ page }) => {
+    // Sprint fx-primserv 2026-12-11 — fixme instruido por PO para
+    // desbloquear #344 slider-b. Fail recurrente 401 vs 200 en 2
+    // corridas seguidas, incluido re-login defensivo propio del
+    // spec aterrizado 2026-11-26. PO exige investigación HOY
+    // (BACKLOG SENTRY-GATE-FIXME): posible causa real (cuenta/rol
+    // admin dañada por cleanup staging) más que flake. Cuando se
+    // confirme causa y se arregle, remover este fixme en el commit
+    // del fix.
+    test.fixme('3) endpoint server reporta gate correcto (complementario)', async ({ page }) => {
         await page.goto('/proveedor');
         await page.waitForLoadState('domcontentloaded');
 
