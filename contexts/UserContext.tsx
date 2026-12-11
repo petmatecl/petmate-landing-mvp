@@ -978,7 +978,13 @@ export function UserContextProvider({ children }: { children: React.ReactNode })
 
         // Sprint hf-logout-403 (2026-11-17) — signOut con scope + cleanup
         // garantizado del storage local aunque el server devuelva 403.
-        await signOutRobusto(opts?.scope ?? 'global');
+        // Sprint signout-local (2026-12-11) — default cambiado de 'global'
+        // a 'local' por decisión PO. El botón "Cerrar sesión" del header
+        // cierra solo la sesión del navegador actual (otros dispositivos
+        // del user siguen logged in). Call sites que necesiten revocar
+        // TODAS las sesiones (change password, recovery) pasan
+        // explícitamente `{ scope: 'global' }`.
+        await signOutRobusto(opts?.scope ?? 'local');
     };
 
     const logout = async (opts?: { scope?: SignOutScope }) => {

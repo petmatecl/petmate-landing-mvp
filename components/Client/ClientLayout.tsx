@@ -133,11 +133,14 @@ export default function ClientLayout({ children, userId, title = "Panel Usuario 
     };
 
     const handleLogout = async () => {
-        // Sprint hf-logout-403 (2026-11-17) — scope=global (intención manual
-        // del user al cerrar sesión desde el layout); helper garantiza
-        // cleanup del localStorage `sb-*-auth-token` aun si el server
-        // devuelve 403 session_not_found (sesión zombi).
-        await signOutRobusto('global');
+        // Sprint signout-local (2026-12-11) — scope='local' por decisión PO
+        // (reemplaza el 'global' del sprint hf-logout-403 2026-11-17). El
+        // botón "Cerrar sesión" del ClientLayout cierra solo la sesión del
+        // navegador actual; otros dispositivos del user siguen logged in.
+        // Para revocar TODAS las sesiones hay que cambiar o recuperar la
+        // contraseña — ambos flows usan scope='global' explícito (ver
+        // `pages/update-password.tsx` y el flow de recuperación).
+        await signOutRobusto('local');
         router.push("/login");
     };
 
