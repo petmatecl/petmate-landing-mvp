@@ -907,8 +907,7 @@ export const getStaticProps: GetStaticProps = async (context) => {
                 email_publico, mostrar_email,
                 mostrar_whatsapp, mostrar_telefono, telefono, whatsapp,
                 galeria, estado, created_at, perfil_completo, es_ejemplo,
-                visitas_total, visitas_mes, favoritos_total,
-                atiende_online
+                visitas_total, visitas_mes, favoritos_total
             `)
             .eq('id', id)
             .maybeSingle();

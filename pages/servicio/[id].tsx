@@ -146,8 +146,7 @@ export const getStaticProps: GetStaticProps = async (context) => {
                 `id, auth_user_id, nombre, apellido_p, nombre_publico, rut_verificado, foto_perfil, comuna,
                  mostrar_whatsapp, mostrar_telefono, mostrar_email, telefono, email_publico, created_at,
                  tipo_entidad, razon_social, nombre_fantasia, giro, anios_experiencia,
-                 certificaciones, sitio_web, instagram, primera_ayuda, galeria, perfil_completo, bio, es_ejemplo,
-                 atiende_online`,
+                 certificaciones, sitio_web, instagram, primera_ayuda, galeria, perfil_completo, bio, es_ejemplo`,
             ),
             // Fetch Reviews de este servicio (para el hero + Zona C).
             supabase
