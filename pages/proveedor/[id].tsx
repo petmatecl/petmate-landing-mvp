@@ -392,6 +392,19 @@ export default function ProveedorPage({ proveedor, servicios, globalRatingPromed
                                 {proveedor.region ? `, ${proveedor.region}` : ''}
                             </p>
 
+                            {/* Sprint COMUNA-ONLINE-FLAG (2026-12-10) —
+                                etiqueta visible cuando el proveedor marcó
+                                atiende_online. No reemplaza la comuna; es
+                                adicional. NO afecta búsqueda. */}
+                            {proveedor.atiende_online === true && (
+                                <p className="text-sm mb-4 flex items-center gap-1.5 justify-center sm:justify-start">
+                                    <span className="inline-flex items-center gap-1.5 bg-accent-50 border border-accent-200 text-accent-700 font-medium px-3 py-1 rounded-full text-xs">
+                                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                                        Atiendo online o en todo Chile
+                                    </span>
+                                </p>
+                            )}
+
                             {/* Stat chips */}
                             <div className="flex flex-wrap gap-2 justify-center sm:justify-start">
                                 <span className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 text-slate-600 text-xs font-medium px-3 py-1.5 rounded-full">
@@ -856,6 +869,12 @@ export default function ProveedorPage({ proveedor, servicios, globalRatingPromed
 // primera visita HIT inmediato. `fallback: 'blocking'` sigue para
 // proveedores nuevos aprobados entre builds.
 export const getStaticPaths: GetStaticPaths = async () => {
+    // Sprint pv-no-static (2026-12-11) — skip static generation en
+    // previews para proteger el Disk IO Budget de Supabase staging
+    // (incidente 2026-12-10/11). Prod sigue pre-generando.
+    if (process.env.VERCEL_ENV === 'preview') {
+        return { paths: [], fallback: 'blocking' };
+    }
     try {
         const { data, error } = await supabase
             .from('proveedores_publicos')
@@ -888,7 +907,8 @@ export const getStaticProps: GetStaticProps = async (context) => {
                 email_publico, mostrar_email,
                 mostrar_whatsapp, mostrar_telefono, telefono, whatsapp,
                 galeria, estado, created_at, perfil_completo, es_ejemplo,
-                visitas_total, visitas_mes, favoritos_total
+                visitas_total, visitas_mes, favoritos_total,
+                atiende_online
             `)
             .eq('id', id)
             .maybeSingle();

@@ -183,6 +183,11 @@ export default function TiendasPorComunaPage({ comunaSlug, comunaLabel, tiendas 
 }
 
 export const getStaticPaths: GetStaticPaths = async () => {
+    // Sprint pv-no-static (2026-12-11) — skip static generation en previews
+    // para proteger el Disk IO Budget de Supabase staging.
+    if (process.env.VERCEL_ENV === 'preview') {
+        return { paths: [], fallback: 'blocking' };
+    }
     // Sprint tiendas-off (2026-12-03) — gate TIENDAS_ENABLED. En prod cero
     // paths pre-generados → cualquier request a /tiendas/[comuna] cae a
     // getStaticProps que también lo bloquea. Staging + previews encendido.

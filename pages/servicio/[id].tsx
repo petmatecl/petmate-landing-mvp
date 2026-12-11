@@ -54,6 +54,15 @@ export default function ServicioPage(props: ServiceDetailProps) {
 // en pages/proveedor/[id].tsx. `fallback: 'blocking'` sigue para servicios
 // creados entre builds.
 export const getStaticPaths: GetStaticPaths = async () => {
+    // Sprint pv-no-static (2026-12-11) — en previews Vercel, saltar la
+    // generación estática masiva para no tumbar el Disk IO Budget de
+    // Supabase staging (incidente 2026-12-10/11: all previews fallaron
+    // con "deployment is building" por timeout de queries al query
+    // proveedores_publicos + servicios_publicados en getStaticPaths).
+    // Prod sigue pre-generando todas las fichas en build.
+    if (process.env.VERCEL_ENV === 'preview') {
+        return { paths: [], fallback: 'blocking' };
+    }
     try {
         // Fetch servicios activos cuyo proveedor esté aprobado (cruce vía
         // proveedores_publicos — la view ya filtra por estado='aprobado').
@@ -137,7 +146,8 @@ export const getStaticProps: GetStaticProps = async (context) => {
                 `id, auth_user_id, nombre, apellido_p, nombre_publico, rut_verificado, foto_perfil, comuna,
                  mostrar_whatsapp, mostrar_telefono, mostrar_email, telefono, email_publico, created_at,
                  tipo_entidad, razon_social, nombre_fantasia, giro, anios_experiencia,
-                 certificaciones, sitio_web, instagram, primera_ayuda, galeria, perfil_completo, bio, es_ejemplo`,
+                 certificaciones, sitio_web, instagram, primera_ayuda, galeria, perfil_completo, bio, es_ejemplo,
+                 atiende_online`,
             ),
             // Fetch Reviews de este servicio (para el hero + Zona C).
             supabase

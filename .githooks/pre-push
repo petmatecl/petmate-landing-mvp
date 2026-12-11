@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# .githooks/pre-push
+# ---------------------------------------------------------------------------
+# Rechaza pushes a ramas con nombre > 18 caracteres.
+#
+# Motivo: los Vercel preview URLs se construyen como
+# `pawnecta-landing-mvp-git-<branch>-petmatecls-projects.vercel.app`. Con
+# proyecto (20) + "-git-" (5) + "-petmatecls-projects" (20) = 45 chars fijos.
+# DNS label limit = 63 → presupuesto para el nombre de rama = 18 chars.
+# Ramas más largas producen hostname > 63 → el DNS del preview NO resuelve
+# (`ERR_NAME_NOT_RESOLVED`), el workflow `wait-for-preview-ready.sh` cuelga
+# los ~10 min del timeout, y el CI falla con causa confusa.
+#
+# Activado via `npm run prepare` (git config core.hooksPath .githooks).
+# Si necesitás bypass puntual: `git push --no-verify` (NO recomendado).
+#
+# Ver: CLAUDE.md > "Longitud de nombres de rama".
+# ---------------------------------------------------------------------------
+set -euo pipefail
+
+MAX_LEN=18
+
+while read -r local_ref local_sha remote_ref _; do
+    # Extraer nombre de rama remota ("refs/heads/foo" → "foo").
+    branch="${remote_ref##refs/heads/}"
+    # Saltar deletes (local_sha=0 means delete).
+    if [[ "$local_sha" == "0000000000000000000000000000000000000000" ]]; then
+        continue
+    fi
+    # Saltar ramas principales (main, master, staging, release/*).
+    case "$branch" in
+        main|master|staging|release/*)
+            continue
+            ;;
+    esac
+    len=${#branch}
+    if (( len > MAX_LEN )); then
+        echo ""
+        echo "✗ pre-push BLOQUEADO: rama '$branch' ($len chars) excede límite de $MAX_LEN."
+        echo ""
+        echo "  El Vercel preview URL requiere subdominio DNS ≤ 63 chars."
+        echo "  Presupuesto para el nombre de rama = 18 chars."
+        echo ""
+        echo "  Fix: renombrá la rama ANTES de pushear:"
+        echo "    git branch -m $branch <nombre-corto>"
+        echo "    git push -u origin <nombre-corto>"
+        echo ""
+        echo "  Ver CLAUDE.md > 'Longitud de nombres de rama'."
+        exit 1
+    fi
+done
+
+exit 0
