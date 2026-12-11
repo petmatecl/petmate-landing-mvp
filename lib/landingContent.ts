@@ -121,12 +121,20 @@ export const LandingImages: Record<string, LandingImage> = {
         deviceType: 'mobile',
     },
     paso2: {
-        src: null,
-        alt: 'Captura del wizard de publicación de servicio',
+        src: '/landing/paso2-wizard.webp',
+        alt: 'Captura del formulario para publicar un servicio con los campos de categoría, título, descripción y precio',
+        fuente: 'Captura propia staging Pawnecta — cuenta demo proveedor, datos ficticios',
+        licencia: 'Propia',
+        isCapture: true,
+        deviceType: 'mobile',
     },
     paso3: {
-        src: null,
-        alt: 'Captura de la bandeja de solicitudes del proveedor',
+        src: '/landing/paso3-bandeja.webp',
+        alt: 'Captura de la bandeja de solicitudes del proveedor mostrando reservas pendientes de confirmación',
+        fuente: 'Captura propia staging Pawnecta — cuenta demo proveedor, solicitudes ficticias',
+        licencia: 'Propia',
+        isCapture: true,
+        deviceType: 'mobile',
     },
 };
 

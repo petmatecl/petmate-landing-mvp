@@ -243,6 +243,14 @@ export default function CategoriaComuna({ categoria, comuna, services, errorLoad
 }
 
 export const getStaticPaths: import('next').GetStaticPaths = async () => {
+    // Sprint pv-no-static (2026-12-11) — skip static generation en
+    // previews. Prod pre-genera 120 paths (8 cats × 15 comunas), cada
+    // uno con 2 queries Supabase en getStaticProps = 240 queries al
+    // build. En previews eso tumbaba el Disk IO Budget de Supabase
+    // staging. `fallback: 'blocking'` cubre cualquier request on-demand.
+    if (process.env.VERCEL_ENV === 'preview') {
+        return { paths: [], fallback: 'blocking' };
+    }
     // Legacy slugs (hospedaje, visita-domicilio) se redirigen a /cuidado/<comuna> via next.config.js.
     // Sprint SERVICIOS-FUNERARIOS (2026-12-01) PR 4 — agregado 'servicios-funerarios'
     // post SQL prod.

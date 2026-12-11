@@ -255,6 +255,68 @@ async function seedDemoEventosTracking(servicioId: string) {
     } else console.log(`  [whatsapp] skip (${wpExisting})`);
 }
 
+// Sprint publica-fase3 (2026-12-10) — agendamientos/solicitudes para
+// capturar la bandeja de solicitudes del paso 3 de /publica. Mezcla
+// de estados (pendiente + confirmada) y fechas futuras/pasadas para
+// un render visualmente realista. Idempotente por `mensaje` tag.
+async function seedDemoAgendamientos(proveedorId: string, servicioId: string, tutoresBuscadoresIds: string[]) {
+    if (tutoresBuscadoresIds.length === 0) {
+        console.log('  [agendamientos] skip — sin tutores');
+        return;
+    }
+    // 4 agendamientos: 2 pendientes + 2 confirmadas, mensajes realistas pero
+    // ficticios. Idempotencia via metadata.seed_tag (query por JSONB).
+    const seedTag = 'publica-fase3-demo';
+    const items: Array<{ diasOffset: number; hora: number; estado: string; tutorIdx: number; mensaje: string }> = [
+        { diasOffset: +2, hora: 11, estado: 'pendiente', tutorIdx: 0, mensaje: 'Hola, ¿tienes disponibilidad para 2 días?' },
+        { diasOffset: +3, hora: 16, estado: 'pendiente', tutorIdx: 1, mensaje: 'Consulta por cuidado de fin de semana.' },
+        { diasOffset: +5, hora: 10, estado: 'confirmada', tutorIdx: 2, mensaje: 'Confirmada para viaje corto, gracias.' },
+        { diasOffset: +7, hora: 15, estado: 'confirmada', tutorIdx: 0, mensaje: '¡Nos vemos la próxima semana!' },
+    ];
+    let seeded = 0;
+    for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        // Idempotencia por tutor + servicio + fecha_preferida bucket (día) —
+        // evita duplicados si el script se re-ejecuta con el mismo dataset.
+        const fecha = new Date();
+        fecha.setDate(fecha.getDate() + it.diasOffset);
+        fecha.setHours(it.hora, 0, 0, 0);
+        const dayStart = new Date(fecha); dayStart.setHours(0, 0, 0, 0);
+        const dayEnd = new Date(fecha); dayEnd.setHours(23, 59, 59, 999);
+        const tutorId = tutoresBuscadoresIds[it.tutorIdx % tutoresBuscadoresIds.length];
+        const { data: existing } = await admin
+            .from('agendamientos')
+            .select('id, mensaje')
+            .eq('servicio_id', servicioId)
+            .eq('tutor_id', tutorId)
+            .gte('fecha_preferida', dayStart.toISOString())
+            .lte('fecha_preferida', dayEnd.toISOString())
+            .maybeSingle();
+        if (existing) {
+            // Si existe pero el mensaje es la versión vieja (seedTag), actualizar.
+            if (existing.mensaje && existing.mensaje.startsWith('seed-demo-publica-fase3')) {
+                await admin.from('agendamientos').update({ mensaje: it.mensaje }).eq('id', existing.id);
+                console.log(`  [agendamiento ${i + 1}] UPDATE mensaje realista`);
+            }
+            continue;
+        }
+        const { error } = await admin.from('agendamientos').insert({
+            servicio_id: servicioId,
+            proveedor_id: proveedorId,
+            tutor_id: tutorId,
+            fecha_preferida: fecha.toISOString(),
+            mensaje: it.mensaje,
+            estado: it.estado,
+        });
+        if (error) {
+            console.error(`  [agendamiento ${i + 1}] INSERT fail:`, error.message);
+            continue;
+        }
+        seeded++;
+    }
+    console.log(`  [agendamientos] +${seeded}/${items.length} seeded (tag=${seedTag})`);
+}
+
 async function seedDemoContactos(proveedorId: string, servicioId: string, tutorAuthId: string) {
     const now = Date.now();
     const canales = ['mensaje', 'whatsapp', 'llamada', 'email_copiado'];
@@ -298,10 +360,12 @@ async function main() {
 
     console.log('\n== Reseñas (3 tutores ficticios) ==');
     const tutoresAuth: string[] = [];
+    const tutoresBuscadores: string[] = [];
     for (const r of TUTORES_FICTICIOS_RESENAS) {
         const tutAuthId = await ensureAuthUser(r.email, r.password);
         tutoresAuth.push(tutAuthId);
         const tutUsrId = await ensureUsuarioBuscador(tutAuthId, r.nombre);
+        tutoresBuscadores.push(tutUsrId);
         await ensureEvaluacion(provId, svc1, tutAuthId, r.rating, r.comentario, r.nombre);
         console.log(`  ${r.nombre} (${r.rating}★) → OK  (usuario_buscador.id=${tutUsrId})`);
     }
@@ -309,6 +373,9 @@ async function main() {
     console.log('\n== Stats (creíbles coherentes PO 2026-12-10) ==');
     await seedDemoEventosTracking(svc1);
     await seedDemoContactos(provId, svc1, tutoresAuth[0]);
+
+    console.log('\n== Agendamientos / solicitudes (publica-fase3 paso 3) ==');
+    await seedDemoAgendamientos(provId, svc1, tutoresBuscadores);
 
     console.log(`\n✓ Demo proveedor listo. Login:`);
     console.log(`  email:    ${DEMO.email}`);
