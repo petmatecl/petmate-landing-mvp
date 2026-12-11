@@ -557,3 +557,32 @@ jobs:
           name: playwright-test-results-f2-${{ github.run_id }}
           path: test-results
           retention-days: 7
+
+  # Sprint e2e-teardown (2026-12-11) — PO item #1: job que corre SIEMPRE
+  # al final del CI y borra leftovers E2E de staging con más de 24 h.
+  # Protege el Disk IO Budget de Supabase staging (incidente del
+  # 2026-12-10/11) + cierra el loop del teardown por-spec que puede
+  # fallar en specs individuales.
+  cleanup-e2e-24h:
+    name: Cleanup E2E leftovers > 24h (staging)
+    runs-on: ubuntu-latest
+    needs: [e2e-rapido, e2e-f2]
+    if: always() && (vars.STAGING_CLEANUP_ENABLED == 'true' || vars.STAGING_CLEANUP_ENABLED == null)
+    # Nota: el concurrency `staging-exclusive` del workflow completo cubre
+    # también este job (sin re-declarar acá para no provocar deadlock
+    # job-vs-workflow). Como needs: [e2e-rapido, e2e-f2], corre DESPUÉS
+    # de que ambos terminen, así que la cola staging-exclusive del
+    # workflow queda libre antes de que empiece.
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Run cleanup
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_KEY }}
+          CLEANUP_CUTOFF_HOURS: '24'
+        run: node scripts/ci/cleanup-e2e-24h.cjs
