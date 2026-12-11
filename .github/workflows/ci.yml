@@ -20,6 +20,36 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Sprint branch-check (2026-12-10) — falla el CI temprano si la rama
+      # del PR excede el límite de 18 chars (DNS Vercel preview URL budget).
+      # Rama más larga = preview nunca resuelve (ERR_NAME_NOT_RESOLVED),
+      # wait-for-preview-ready.sh cuelga el timeout, Playwright falla con
+      # causa confusa. Fallar acá ahorra 10+ min de reloj.
+      - name: Branch name length check (≤18 chars)
+        if: github.event_name == 'pull_request'
+        run: |
+          BRANCH="${{ github.head_ref }}"
+          MAX=18
+          LEN=${#BRANCH}
+          if (( LEN > MAX )); then
+            echo "::error title=Branch name too long::'$BRANCH' tiene $LEN caracteres — máximo $MAX."
+            echo ""
+            echo "Motivo: los Vercel preview URLs son"
+            echo "  pawnecta-landing-mvp-git-<branch>-petmatecls-projects.vercel.app"
+            echo "Con proyecto (20) + '-git-' (5) + '-petmatecls-projects' (20) = 45 chars fijos."
+            echo "DNS label limit = 63 → presupuesto para el nombre de rama = 18 chars."
+            echo "Ramas más largas producen hostname > 63 → DNS no resuelve."
+            echo ""
+            echo "Fix: renombrá la rama antes de pushear a este PR:"
+            echo "  git branch -m $BRANCH <nombre-corto>"
+            echo "  git push -u origin <nombre-corto>"
+            echo "  git push origin --delete $BRANCH"
+            echo ""
+            echo "Ver CLAUDE.md > 'Longitud de nombres de rama'."
+            exit 1
+          fi
+          echo "✓ Branch '$BRANCH' ($LEN chars) está dentro del límite ($MAX)."
+
       - uses: actions/setup-node@v5
         with:
           node-version: 22.x

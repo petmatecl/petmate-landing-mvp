@@ -869,6 +869,12 @@ export default function ProveedorPage({ proveedor, servicios, globalRatingPromed
 // primera visita HIT inmediato. `fallback: 'blocking'` sigue para
 // proveedores nuevos aprobados entre builds.
 export const getStaticPaths: GetStaticPaths = async () => {
+    // Sprint pv-no-static (2026-12-11) — skip static generation en
+    // previews para proteger el Disk IO Budget de Supabase staging
+    // (incidente 2026-12-10/11). Prod sigue pre-generando.
+    if (process.env.VERCEL_ENV === 'preview') {
+        return { paths: [], fallback: 'blocking' };
+    }
     try {
         const { data, error } = await supabase
             .from('proveedores_publicos')
