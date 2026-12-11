@@ -24,6 +24,15 @@
 //   DELETE FROM conversations WHERE last_message ILIKE 'Seed-Cap-%';
 //   DELETE FROM evaluaciones WHERE comentario ILIKE 'Seed-Cap-%';
 //   DELETE FROM servicios_publicados WHERE titulo ILIKE 'Seed-Cap-%';
+//
+// NOTA 2026-12-11: durante el cleanup de 504 servicios E2E en staging
+// (scripts/cleanup-e2e-lote[1-3].cjs), la cascada sobre `conversations`
+// pudo borrar también la conversación de ejemplo de este seed porque el
+// script borraba conversations por `servicio_id IN (...)` sin filtrar
+// por `last_message ILIKE 'Seed-Cap-%'`. Si la captura de chat
+// (public/landing/seccion3-chat.webp) se vuelve a regenerar y la
+// conversación ya no existe, re-correr este seed → `seedConversation`
+// re-crea la conv + mensajes idempotentes.
 // ---------------------------------------------------------------------------
 import { createClient } from '@supabase/supabase-js';
 
