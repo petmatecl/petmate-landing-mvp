@@ -40,6 +40,24 @@ const SLUG_ICONS: Record<string, LucideIcon> = {
     domicilio: MapPin,
 };
 
+// Sprint slider-b (2026-12-10) — PO opción (b): círculos con foto
+// verificada (del banco de fotos propias aterrizado en #329 home-mov-cats,
+// public/categorias/*.webp). Cada entrada aquí es una foto curada del
+// equipo (fuente en public/categorias/CREDITS.md). Slugs sin foto propia
+// siguen con el círculo de color + Lucide icon (fallback consistente).
+const SLUG_PHOTOS: Record<string, string> = {
+    cuidado: '/categorias/cuidado.webp',
+    fotografia: '/categorias/fotografia.webp',
+    guarderia: '/categorias/guarderia.webp',
+    paseos: '/categorias/paseos.webp',
+    peluqueria: '/categorias/peluqueria.webp',
+    traslado: '/categorias/traslado.webp',
+    veterinario: '/categorias/veterinario.webp',
+    // Aliases legacy consistentes con SLUG_ICONS.
+    hospedaje: '/categorias/cuidado.webp',
+    domicilio: '/categorias/veterinario.webp',
+};
+
 // Sprint SLIDER-ESTILO iter 3 variante C (2026-12-03). Feedback PO sobre
 // variante B (iter 2 con bg sólido color vivo): "demasiado colorida",
 // "regla de vecinos no se cumplió" (3 anaranjados seguidos). Rediseño:
@@ -333,6 +351,12 @@ interface ChipProps {
 // blanco ≥3.4:1, nombre familia-800 ≥7:1 sobre fondo blanco de la página).
 function CategoryChip({ label, Icon, slug, active, onClick, variant }: ChipProps) {
     const colors = colorsForSlug(slug);
+    // Sprint slider-b (2026-12-10) — PO opción (b): si hay foto propia
+    // curada para el slug, renderizar círculo con foto (object-cover) en
+    // lugar del ícono Lucide. Preserva el anillo del color familia como
+    // marker de "elegida". Fallback al círculo de color + ícono cuando
+    // no hay foto propia (adiestramiento, etologia, retratos, etc.).
+    const photoSrc = slug ? SLUG_PHOTOS[slug] : null;
 
     if (variant === 'vitrina') {
         return (
@@ -348,19 +372,38 @@ function CategoryChip({ label, Icon, slug, active, onClick, variant }: ChipProps
                     active ? 'motion-safe:scale-[1.03]' : 'motion-safe:hover:scale-[1.02]',
                 ].join(' ')}
             >
-                {/* Opción 1 (2026-12-03): círculo de color vivo SIN casilla.
-                    Nombre debajo. Elegido: anillo del color familia con
-                    offset. Sin bg suave de tile. */}
-                <span
-                    className={[
-                        'inline-flex items-center justify-center w-14 h-14 md:w-16 md:h-16 rounded-full shadow-sm',
-                        colors.iconCircle,
-                        active ? `ring-4 ring-offset-2 ${colors.ring}` : 'ring-0',
-                    ].join(' ')}
-                    aria-hidden="true"
-                >
-                    <Icon size={28} className="text-white" strokeWidth={2} />
-                </span>
+                {photoSrc ? (
+                    <span
+                        className={[
+                            'inline-flex items-center justify-center w-14 h-14 md:w-16 md:h-16 rounded-full overflow-hidden shadow-sm bg-slate-100',
+                            active ? `ring-4 ring-offset-2 ${colors.ring}` : 'ring-1 ring-black/5',
+                        ].join(' ')}
+                        aria-hidden="true"
+                    >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            src={photoSrc}
+                            alt=""
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                            width={128}
+                            height={128}
+                        />
+                    </span>
+                ) : (
+                    // Opción 1 (2026-12-03): círculo de color vivo SIN casilla —
+                    // fallback para slugs sin foto propia aún.
+                    <span
+                        className={[
+                            'inline-flex items-center justify-center w-14 h-14 md:w-16 md:h-16 rounded-full shadow-sm',
+                            colors.iconCircle,
+                            active ? `ring-4 ring-offset-2 ${colors.ring}` : 'ring-0',
+                        ].join(' ')}
+                        aria-hidden="true"
+                    >
+                        <Icon size={28} className="text-white" strokeWidth={2} />
+                    </span>
+                )}
                 <span
                     className={[
                         'text-[11px] md:text-xs leading-tight text-center px-1 line-clamp-2',
