@@ -53,6 +53,13 @@ const SLUG_PHOTOS: Record<string, string> = {
     peluqueria: '/categorias/peluqueria.webp',
     traslado: '/categorias/traslado.webp',
     veterinario: '/categorias/veterinario.webp',
+    // Sprint #344 slider-b iter 2 (2026-12-11) — PO GO 3 fotos Pexels:
+    // Adiestramiento (Helena Lopes), Retratos (Ixchel Aguilar),
+    // Funerarios (levsi). Etología sin candidato que cumpla "profesional
+    // observando con calma" sin ser stock-genérico → mantiene ícono.
+    adiestramiento: '/categorias/adiestramiento.webp',
+    retratos: '/categorias/retratos.webp',
+    'servicios-funerarios': '/categorias/funerarios.webp',
     // Aliases legacy consistentes con SLUG_ICONS.
     hospedaje: '/categorias/cuidado.webp',
     domicilio: '/categorias/veterinario.webp',
