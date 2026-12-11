@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "prepare": "git config --local core.hooksPath .githooks 2>/dev/null || true",
     "prebuild": "node scripts/write-sw-demolisher.js",
     "build": "next build",
     "start": "next start",
