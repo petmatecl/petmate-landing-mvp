@@ -102,13 +102,13 @@ test.describe('prim-serv-b B5b — e2e edit parcial por UI (modal Agregar más d
         await admin.from('servicios_publicados').delete().eq('id', servicioId);
     });
 
-    // Sprint fx-primserv 2026-12-11 — fixme instruido por PO. Mismo
-    // root flake que unidad-preserva-al-guardar: `abrirEditorServicio`
-    // depende de que el botón `Agregar más detalles` sea clickeable y
-    // el modal `#servicio-titulo` aparezca tras el click; ambas
-    // esperas timeouteaban en PRs no-relacionados. BACKLOG
-    // PRIM-SERV-B-FIXME gatillo 2026-12-18.
-    test.fixme('[B5b-01] proveedor abre modal "Agregar más detalles" → edita descripción → guarda → persiste', async ({ page }) => {
+    // Sprint fx-prim2 2026-12-12 — fixme removido tras diagnóstico de
+    // la familia: el flake venía de saturación Disk IO en Supabase
+    // staging (fetch del list demoraba >20s). Smoke manual contra
+    // preview sano midió fetch <2s + modal 625ms. Fix aplicado en
+    // `e2e/fixtures/panel-proveedor.ts`: waitForResponse del endpoint
+    // `/rest/v1/servicios_publicados` con 45s antes de buscar botón.
+    test('[B5b-01] proveedor abre modal "Agregar más detalles" → edita descripción → guarda → persiste', async ({ page }) => {
         // Abre el modal via el fixture canónico (clickea el botón
         // aria-label="Agregar más detalles" en la card del servicio).
         await abrirEditorServicio(page, tituloEfimero);

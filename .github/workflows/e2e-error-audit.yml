@@ -50,8 +50,15 @@ on:
   # en lib/, components/Shared/ o hooks/* también debe pasar por la suite.
   # 2 minutos por PR es barato vs. riesgo de regression sin CI. El workflow
   # corre en TODO pull_request a main, no en push.
+  #
+  # Sprint ci-load (2026-12-11) — types explícitos incluyendo
+  # `ready_for_review` para que el workflow dispare al convertir un draft
+  # a ready. Los jobs chequean `draft == false` para evitar correr en
+  # drafts activos. La suite corre solo cuando el PR está listo para
+  # review — decisión PO para bajar carga CI sobre staging.
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       preview_url:
@@ -60,48 +67,32 @@ on:
         default: 'https://pawnecta-landing-mvp-git-staging-petmatecls-projects.vercel.app'
 
 concurrency:
-  # Sprint L1-1 (2026-09-09) — serialización cross-PR contra staging.
+  # Sprint ci-load (2026-12-11) — concurrency a 2 niveles por decisión PO.
   #
-  # Group fijo `staging-exclusive` (NO por `github.ref`) → solo 1 run de
-  # un workflow que toque staging corre a la vez, sin importar de qué
-  # PR viene y sin importar qué workflow sea. Los demás quedan encolados
-  # en `pending` y arrancan al terminar el actual.
+  # Nivel workflow (acá): `${{ github.workflow }}-${{ github.ref }}` +
+  # `cancel-in-progress: true` → PER BRANCH, cada push cancela el run
+  # anterior del mismo branch. Baja carga: en épocas de push rápido
+  # consecutivo (ej. fixes del auditor en loops cortos), solo el último
+  # push paga compute + consume staging IO. Trade-off aceptado: los
+  # cancels mid-run dejan huérfanos efímeros en staging; cubierto por
+  # `cleanup-staging-e2e.yml` periódico.
   #
-  # Sprint ci-conc-guard (2026-11-23, Opción D de docs/analisis/
-  # ci-concurrency-e2e-20261123.md) — renombrado de `e2e-staging` →
-  # `staging-exclusive` como work-around Fase 1 cross-workflow. Motivo:
-  # el nombre anterior solo serializaba este workflow + visual-update-
-  # snapshots, dejando smoke-auth-templates y cleanup-staging-e2e con
-  # grupos propios → podían correr en paralelo con la suite Playwright
-  # tocando la misma BD. Opción D agrupa los 4 bajo el mismo
-  # `staging-exclusive` para una cola FIFO estricta cross-workflow.
+  # Nivel job (en cada job Playwright abajo): `staging-exclusive` cross-
+  # workflow con `cancel-in-progress: false` → serializa cualquier run
+  # que toque staging cross-PR + cross-branch, sin importar workflow
+  # (e2e-error-audit, visual-update-snapshots, smoke-auth-templates,
+  # cleanup-staging-e2e). Un run entra a staging solo cuando su turno
+  # llega en la cola FIFO global — protege la BD contra contención
+  # paralela.
   #
-  # `cancel-in-progress: false` → cancelar el run activo al llegar uno
-  # nuevo destrozaría el cleanup de servicios efímeros a mitad y
-  # dejaría huérfanos en staging. Preferimos cola con espera al riesgo
-  # de aumentar la contención por half-cleanup.
-  #
-  # Motivo del cambio original: con `${{ github.ref }}` cada PR tenía
-  # su cola independiente y múltiples PRs corrían en paralelo sobre la
-  # misma base de datos → `beforeAll` timeouts en f2-3 por saturación
-  # de Supabase (verificado empíricamente en PR #15 con 4 reruns,
-  # subset de tests fallando cambiaba entre reruns).
-  #
-  # Workflows actuales en `staging-exclusive` (verificado 2026-11-23):
-  # e2e-error-audit.yml, visual-update-snapshots.yml,
-  # smoke-auth-templates.yml, cleanup-staging-e2e.yml. Si en el futuro
-  # aparece otro workflow que hitea Supabase staging, meterlo en este
-  # mismo group o justificar por qué no. ci.yml es typecheck+build sin
-  # backend, puede quedar fuera.
-  #
-  # Trade-off aceptado: en épocas de muchos PRs concurrentes, la suite
-  # espera más en cola. Preferible a rojo falso por contención.
-  #
-  # Typecheck no queda en este grupo — vive en `.github/workflows/ci.yml`
-  # con su propio concurrency por-ref, entonces sigue corriendo en
-  # paralelo entre PRs sin bloqueo.
-  group: staging-exclusive
-  cancel-in-progress: false
+  # Histórico: el single-level `staging-exclusive` + `cancel-in-progress:
+  # false` (sprint L1-1 2026-09-09, renombrado ci-conc-guard 2026-11-23)
+  # protegía bien cross-PR pero dejaba que 3 pushes rápidos al mismo
+  # branch encolaran 3 runs idénticos. En picos del PO (PRs en loop)
+  # saturaba el Disk IO Budget de Supabase staging. Split a 2 niveles
+  # mantiene la protección cross-branch y añade cancel por branch.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # ═══════════════════════════════════════════════════════════════════════
@@ -114,6 +105,19 @@ jobs:
     name: Playwright suite error-audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Sprint ci-load (2026-12-11) — skip PRs en draft. El auditor y el PO
+    # mantienen PRs en draft mientras iteran código local; correr la suite
+    # ahí gasta staging IO sin aportar signal útil. Al convertir a
+    # ready_for_review el workflow dispara (via `types` arriba) y la suite
+    # corre. `workflow_dispatch` ignora el check (es manual, intencional).
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    # Sprint ci-load (2026-12-11) — job-level concurrency cross-workflow
+    # sobre staging. El workflow-level cancela por branch; este job-level
+    # serializa entre branches + workflows (visual-update-snapshots,
+    # smoke-auth-templates, cleanup-staging-e2e). FIFO global sobre la BD.
+    concurrency:
+      group: staging-exclusive
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -411,6 +415,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     needs: e2e-rapido
+    # Sprint ci-load (2026-12-11) — mismo guard que e2e-rapido.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    # Sprint ci-load (2026-12-11) — mismo concurrency que e2e-rapido.
+    # Entra a staging solo cuando su turno llega en la cola FIFO global.
+    # `needs: e2e-rapido` ya garantiza orden intra-run; esto evita que
+    # el F2 de OTRO branch meta su workers=1 en paralelo con el nuestro.
+    concurrency:
+      group: staging-exclusive
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v5

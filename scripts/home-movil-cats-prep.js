@@ -59,6 +59,29 @@ const CANDIDATES = [
         author: 'benjamin lehman (@abject, Unsplash)',
         quality: 80,
     },
+    // Sprint #344 slider-b iter 2 (2026-12-11) — 3 fotos Pexels PO GO.
+    // Etología sin candidato que cumpla reglas → mantiene ícono (no agregar).
+    {
+        slug: 'adiestramiento',
+        url: 'https://images.pexels.com/photos/27177031/pexels-photo-27177031.jpeg?cs=srgb&fm=jpg&w=1600',
+        author: 'Helena Lopes (@helenalopes, Pexels)',
+        quality: 80,
+    },
+    {
+        slug: 'retratos',
+        url: 'https://images.pexels.com/photos/39135955/pexels-photo-39135955.jpeg?cs=srgb&fm=jpg&w=1600',
+        author: 'Ixchel Aguilar (@ixchelaguilar, Pexels)',
+        quality: 80,
+    },
+    {
+        // Slug del CategorySlider: "servicios-funerarios". El archivo local
+        // queda como funerarios.webp para brevedad; el SLUG_PHOTOS mapping
+        // en CategorySlider.tsx apunta "servicios-funerarios" → funerarios.webp.
+        slug: 'funerarios',
+        url: 'https://images.pexels.com/photos/38208965/pexels-photo-38208965.jpeg?cs=srgb&fm=jpg&w=1600',
+        author: 'levsi / levan simonshvili (Pexels)',
+        quality: 80,
+    },
 ];
 
 function download(url) {
