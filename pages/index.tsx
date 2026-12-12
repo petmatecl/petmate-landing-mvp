@@ -10,7 +10,7 @@ import { COMUNAS_CHILE } from "../lib/comunas";
 import {
   Home, Sun, Footprints, MapPin, Scissors, Award, Stethoscope, Car, Camera,
   ShieldCheck, UserCheck, MessageCircle, Search, FileText, UserPlus, PlusCircle, Users,
-  BadgeCheck, Sparkles, ChevronLeft, ChevronRight, Gift, Star, Check
+  BadgeCheck, Sparkles, ChevronLeft, ChevronRight, Gift, Star, Check, X
 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { fetchProveedoresPublicosByIds } from "../lib/supabase/queries/proveedoresPublicos";
@@ -671,6 +671,60 @@ export default function HomePage({ featuredServices, stats, totalVisitasMes, sli
             />
           </div>
         </section>
+      )}
+
+      {/* ═══════════════════════════════════════════
+          Sprint HOME-MOVIL-V2 opc B (hm-filt-active, 2026-12-11) —
+          fila de filtros activos sobre la grilla. Visible cuando al
+          menos una de (selectedCategory, selectedComuna) está activa.
+          Cada chip con × para quitar ese filtro; "Limpiar filtros"
+          resetea ambos. Móvil y escritorio.
+      ═══════════════════════════════════════════ */}
+      {(selectedCategory || selectedComuna) && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="region"
+            aria-label="Filtros activos"
+            data-testid="home-filtros-activos"
+          >
+            <span className="text-sm font-medium text-slate-600 shrink-0">Filtros activos:</span>
+            {selectedCategory && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(null)}
+                className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full bg-accent-50 text-accent-800 border border-accent-200 text-sm font-medium hover:bg-accent-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 transition-colors"
+                aria-label={`Quitar filtro de categoría ${selectedCategoryName}`}
+                data-testid="home-filtro-activo-categoria"
+              >
+                <span>{selectedCategoryName}</span>
+                <X size={14} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+            )}
+            {selectedComuna && (
+              <button
+                type="button"
+                onClick={() => setSelectedComuna('')}
+                className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full bg-accent-50 text-accent-800 border border-accent-200 text-sm font-medium hover:bg-accent-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 transition-colors"
+                aria-label={`Quitar filtro de comuna ${selectedComuna}`}
+                data-testid="home-filtro-activo-comuna"
+              >
+                <span>{selectedComuna}</span>
+                <X size={14} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+            )}
+            {selectedCategory && selectedComuna && (
+              <button
+                type="button"
+                onClick={() => { setSelectedCategory(null); setSelectedComuna(''); }}
+                className="text-sm font-medium text-slate-500 hover:text-slate-700 underline underline-offset-2 ml-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded"
+                data-testid="home-filtros-limpiar"
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       {/* ═══════════════════════════════════════════
