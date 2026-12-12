@@ -123,14 +123,14 @@ test.describe('[prim-serv-b] ServiceFormModal unidad_precio preserva al guardar'
     });
 
     for (const unidad of UNIDADES_PRECIO) {
-        // Sprint fx-primserv 2026-12-11 — fixme instruido por PO tras 4
-        // fails en PRs no-relacionados (#323, #331, #348 run1, #348 run2):
-        // el locator `getByRole('button', { name: /Agregar más detalles/i })`
-        // timeout 15s sin que ningún PR tocara ServiceFormModal. Patrón de
-        // flake de carga del modal o de la card (sub-botón que aparece
-        // asincrónicamente tras un fetch posterior al mount). Diagnóstico
-        // pendiente — BACKLOG `PRIM-SERV-B-FIXME` con gatillo 2026-12-18.
-        test.fixme(`[${unidad}] modal preserva unidad guardada al guardar sin tocar el select`, async ({ page, context }) => {
+        // Sprint fx-prim2 2026-12-12 — fixme removido tras diagnóstico:
+        // el timeout 15s del locator `Agregar más detalles` era saturación
+        // de Disk IO en Supabase staging (fetch del list tardando >20s).
+        // Smoke manual contra preview sano midió el fetch en <2s + modal
+        // en 625ms. Fix aplicado en `e2e/fixtures/panel-proveedor.ts`:
+        // `waitForResponse('/rest/v1/servicios_publicados')` con 45s
+        // antes de buscar el botón — cubre picos de IO sin tapar bugs.
+        test(`[${unidad}] modal preserva unidad guardada al guardar sin tocar el select`, async ({ page, context }) => {
             page.setDefaultTimeout(20_000);
             await page.setViewportSize({ width: 1280, height: 800 });
 

@@ -69,6 +69,20 @@ export default function ResetPasswordPage() {
                 console.error(error);
                 setMessage({ type: "error", text: "No se pudo actualizar la contraseña. El token puede haber expirado." });
             } else {
+                // Sprint signout-local (2026-12-11) — tras cambiar la
+                // contraseña, revocar TODAS las sesiones del user (scope
+                // 'global') por seguridad. Si la contraseña se cambió
+                // porque la cuenta fue comprometida, cualquier sesión
+                // ya iniciada en otro dispositivo queda invalidada. El
+                // user vuelve a /login y re-ingresa con la contraseña
+                // nueva — esta tab también pierde la sesión, correcto.
+                // Best-effort: si el signOut falla, seguimos con el
+                // redirect (el user igual tiene que re-loguearse).
+                try {
+                    await supabase.auth.signOut({ scope: 'global' });
+                } catch (soErr) {
+                    console.warn('[reset-password] signOut global fail (continuo):', soErr);
+                }
                 setMessage({ type: "success", text: "Contraseña actualizada correctamente. Redirigiendo..." });
                 setTimeout(() => { router.push("/login"); }, 2000);
             }
