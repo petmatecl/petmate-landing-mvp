@@ -10,12 +10,25 @@ import { Page, expect } from '@playwright/test';
  * retornar (usa #servicio-titulo como anchor único del modal).
  */
 export async function abrirEditorServicio(page: Page, titulo: string): Promise<void> {
-    await page.goto('/proveedor?tab=servicios');
+    // Armar waitForResponse ANTES del goto: el panel dispara un fetch
+    // `/rest/v1/servicios_publicados?select=*,categoria...` para poblar la
+    // lista de servicios (loadTabData en pages/proveedor/index.tsx:559).
+    // Bajo IO saturado de Supabase staging ese fetch puede pasar de los
+    // 20s que da el `toBeVisible` abajo — el positivo conocido (smoke
+    // 2026-12-12 contra preview staging con IO sana) mide ese fetch en
+    // <2s. Interceptar el response y esperarlo explícitamente da margen
+    // real sin depender del timing de render.
+    const listRespPromise = page.waitForResponse(
+        (resp) =>
+            resp.url().includes('/rest/v1/servicios_publicados') &&
+            resp.request().method() === 'GET' &&
+            resp.status() < 400,
+        { timeout: 45_000 },
+    ).catch(() => null);
 
-    // El card del servicio efímero puede tardar en aparecer — networkidle
-    // no es 100% confiable en Next.js con RSC + client fetches, pero da
-    // margen para que la lista se hidrate.
+    await page.goto('/proveedor?tab=servicios');
     await page.waitForLoadState('domcontentloaded');
+    await listRespPromise;
 
     // Locate the title text on the card. Título único por timestamp.
     const tituloLoc = page.getByText(titulo, { exact: true }).first();
